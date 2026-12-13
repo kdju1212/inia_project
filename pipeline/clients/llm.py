@@ -294,6 +294,7 @@ class OpenAICompatLLMClient:
         model_aliases: dict[str, str] | None = None,
         json_mode: bool = True,
         max_tokens: int = 8192,
+        supports_images: bool = False,
         session: Any = None,
     ):
         if session is None:
@@ -302,6 +303,7 @@ class OpenAICompatLLMClient:
             session = requests.Session()
         self._session = session
         self.supports_web_search = False  # 리서치 단계가 search 클라이언트로 먼저 검색한다
+        self.supports_images = supports_images  # False면 이미지 검수 단계를 건너뛴다
         self._api_key = api_key
         self._url = base_url.rstrip("/") + "/chat/completions"
         self.default_model = default_model
@@ -390,6 +392,8 @@ class OpenAICompatLLMClient:
             )
         prompt = render_prompt(prompt_name, variables)
         user_content: Any = prompt
+        if images and not self.supports_images:
+            raise LLMResponseError(f"{prompt_name}: 이 모델은 이미지 입력을 지원하지 않습니다 (llm_provider.vision: false)")
         if images:
             user_content = [
                 {"type": "image_url", "image_url": {"url": _data_uri(path)}} for path in images
@@ -466,6 +470,8 @@ def build_llm_client(settings: Any, env: Any) -> Any:
         default_model=main,
         model_aliases={models["llm"]: main, models.get("llm_cheap", models["llm"]): cheap},
         json_mode=bool(provider.get("json_mode", True)),
+        max_tokens=int(provider.get("max_tokens", 8192)),
+        supports_images=bool(provider.get("vision", False)),
     )
 
 

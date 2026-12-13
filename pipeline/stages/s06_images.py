@@ -109,8 +109,18 @@ def run(
 
         qc_log: list[dict] = []
         previous_ok: str | None = None
+        qc_enabled = getattr(llm, "supports_images", True)
+        if not qc_enabled:
+            logger.warning("LLM이 이미지 입력을 지원하지 않아 이미지 검수(QC)를 건너뜁니다. 이미지를 직접 확인하세요.")
         for group, request in zip(groups, requests):
             scene = group[0].image_prompt
+            if not qc_enabled:
+                relpath = request.out_path.relative_to(ep_dir).as_posix()
+                qc_log.append({"image": relpath, "sentences": [s.id for s in group], "passed": True,
+                               "reason": "QC 건너뜀 (이미지 입력 미지원 LLM)", "regenerations": 0})
+                for sentence in group:
+                    sentence.image_path = relpath
+                continue
             result = _qc(llm, request, scene, qc_model, qc_costs)
             attempts = 0
             while not result.passed and attempts < MAX_QC_REGENERATIONS:

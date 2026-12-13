@@ -238,3 +238,29 @@ def test_costs_are_logged_for_real_clients_but_not_for_mocks(mock_settings):
     units = {row[0] for row in conn.execute("SELECT unit FROM costs WHERE stage='s06_images'")}
     conn.close()
     assert units == {"images", "input_tokens", "output_tokens"}
+
+
+def test_s06_skips_qc_when_llm_has_no_vision(mock_settings):
+    import json as _json
+
+    from pipeline.clients.mock.llm import MockLLMClient
+    from pipeline.flow import run_episode_stages
+
+    class _NoVision(MockLLMClient):
+        supports_images = False
+
+        def complete_json(self, prompt_name, *args, **kwargs):
+            assert prompt_name != "image_qc", "QC를 건너뛰어야 한다"
+            return super().complete_json(prompt_name, *args, **kwargs)
+
+    from datetime import date as _date
+
+    from pipeline.stages import s01_topic
+
+    episode_dir = s01_topic.run(mock_settings, topic="amazon-fc-associate", today=_date(2026, 12, 13))
+    llm = _NoVision(FIXTURES_DIR)
+    episode = run_episode_stages(episode_dir, mock_settings, stop="s06_images", clients={"llm": llm})
+    assert episode.stages["s06_images"].status == "done"
+    log = _json.loads((episode_dir / "logs" / "image_qc.json").read_text(encoding="utf-8"))
+    assert log and all(e["passed"] and "건너뜀" in e["reason"] for e in log)
+    assert all(s.image_path for s in episode.all_sentences())
