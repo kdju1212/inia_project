@@ -17,6 +17,10 @@ on:
         description: "true 면 이미지를 임시 단색 이미지로 (Gemini 호출 안 함, 비용 없음)"
         type: boolean
         default: false
+      publish_web:
+        description: "true 면 완성된 영상을 GitHub Pages 웹페이지로 올림 (주소를 아는 누구나 볼 수 있음)"
+        type: boolean
+        default: true
       quick:
         description: "true 면 짧은 테스트 영상 (대본 약 30초, 숏폼 1개). 이 실행에서만 설정을 바꾼다"
         type: boolean
@@ -125,3 +129,28 @@ jobs:
             run.log
           if-no-files-found: warn
           retention-days: 14
+
+      - name: 웹 페이지 만들기
+        if: ${{ success() && inputs.publish_web }}
+        run: python scripts/build_site.py _site
+
+      - name: 웹 페이지 올릴 준비
+        if: ${{ success() && inputs.publish_web }}
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  publish-web:
+    # 완성된 영상을 GitHub Pages(https://<사용자>.github.io/<저장소>/)에 올린다. 가장 최근 실행 결과로 덮어쓴다.
+    needs: make-video
+    if: ${{ inputs.publish_web }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
