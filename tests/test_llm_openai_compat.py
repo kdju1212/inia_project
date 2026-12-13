@@ -110,7 +110,7 @@ def test_images_are_sent_as_data_uris(tmp_path: Path):
     img = tmp_path / "a.png"
     img.write_bytes(b"\x89PNG-fake")
     session = _Session(_ok('{"answer": "a"}'))
-    _client(session).complete_json("image_qc", _prompt_vars(), _Out, images=[img])
+    _client(session, supports_images=True).complete_json("image_qc", _prompt_vars(), _Out, images=[img])
     content = session.calls[0]["json"]["messages"][1]["content"]
     assert content[0]["image_url"]["url"].startswith("data:image/png;base64,")
     assert content[-1]["type"] == "text"
@@ -186,3 +186,12 @@ def test_unknown_model_error_lists_available_models():
     with pytest.raises(LLMResponseError) as err:
         _client(session).complete_json("image_qc", _prompt_vars(), _Out)
     assert "a-model, b-model" in str(err.value)
+
+
+def test_images_rejected_when_vision_disabled(tmp_path: Path):
+    img = tmp_path / "a.png"
+    img.write_bytes(b"x")
+    session = _Session()
+    with pytest.raises(LLMResponseError):
+        _client(session).complete_json("image_qc", _prompt_vars(), _Out, images=[img])
+    assert session.calls == []

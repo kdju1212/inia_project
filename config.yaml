@@ -6,9 +6,11 @@ llm_provider:
   # --- name 을 openai_compat 으로 바꿀 때 아래 값을 쓴다 (예: Groq) ---
   base_url: "https://api.groq.com/openai/v1"
   api_key_env: GROQ_API_KEY
-  model: "llama-3.3-70b-versatile"        # 대본, 리서치 등 (실제 제공 모델 이름은 서비스 콘솔에서 확인)
-  model_cheap: "llama-3.3-70b-versatile"  # 이미지 검수용은 이미지 입력을 받는 모델이어야 한다
+  model: "openai/gpt-oss-120b"            # 대본, 리서치 등 (2026-12 Groq 제공 목록에서 확인)
+  model_cheap: "openai/gpt-oss-120b"
   json_mode: true
+  max_tokens: 16000                       # 추론 모델은 생각 토큰도 여기에 포함된다
+  vision: false                           # 이미지 입력 지원 모델이면 true (false면 이미지 검수를 건너뜀)
 models:
   llm: "claude-sonnet-5-5"          # Anthropic 모델 ID (2026-12 확인)
   llm_cheap: "claude-haiku-5-5"     # 이미지 검수 등 가벼운 작업용
