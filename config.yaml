@@ -56,7 +56,7 @@ images:
 shorts:
   count: 2
   type_weights: {mistake: 1.0, packing_list: 1.0, tip: 1.0}
-  max_seconds: 50
+  max_seconds: 30
 title:
   patterns_weight: {question: 1.0, how_to: 1.0, mistakes: 1.0, first_day: 1.0}
 thumbnail:
