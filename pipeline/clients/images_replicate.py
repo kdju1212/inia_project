@@ -60,6 +60,12 @@ class ReplicateImageClient:
         response = self._session.get(url, headers=self._headers(), timeout=60)
         return check_response(response, redact=(self._token,))
 
+    @api_retry
+    def _download(self, url: str) -> bytes:
+        """결과 이미지 URL은 서명이 들어 있는 저장소 주소라 인증 헤더를 붙이면 거절된다."""
+        response = self._session.get(url, timeout=120)
+        return check_response(response, redact=(self._token,)).content
+
     def _wait(self, prediction: dict) -> dict:
         waited = 0.0
         while prediction.get("status") in ("starting", "processing"):
@@ -85,7 +91,7 @@ class ReplicateImageClient:
         url = output[0] if isinstance(output, list) and output else output
         if not isinstance(url, str) or not url:
             raise ImageGenerationError("Replicate 응답에 이미지 URL이 없습니다")
-        return save_image_bytes(self._get(url).content, out_path)
+        return save_image_bytes(self._download(url), out_path)
 
     def generate_batch(self, requests: list[ImageRequest]) -> list[Path]:
         return [self.generate(r.prompt, r.out_path, r.model, r.aspect, r.reference_images) for r in requests]
