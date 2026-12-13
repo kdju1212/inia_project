@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
 from pydantic import BaseModel
 
 PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
+# 특정 회사가 없는 직무(예: CNA)일 때 프롬프트의 {{company}} 자리에 넣는 값
+NO_COMPANY = "(no specific employer - describe the role in general)"
 
 
 class PromptRenderError(Exception):
@@ -27,7 +30,19 @@ def render_prompt(prompt_name: str, variables: dict[str, object]) -> str:
     return re.sub(r"\{\{\s*(\w+)\s*\}\}", _replace, template)
 
 
+@dataclass
+class LLMUsage:
+    """마지막 complete_json 호출의 사용량. 단계가 이 값으로 log_cost()를 호출한다."""
+
+    model: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+    searches: int = 0
+
+
 class LLMClient(Protocol):
+    last_usage: LLMUsage | None
+
     def complete_json(
         self,
         prompt_name: str,

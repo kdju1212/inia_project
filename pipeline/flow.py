@@ -7,7 +7,7 @@ from typing import Callable
 from pipeline.core.episode_io import load_episode, save_episode
 from pipeline.core.settings import Settings
 from pipeline.schemas.episode import Episode
-from pipeline.stages import s02_research, s03_script, s04_factcheck
+from pipeline.stages import s02_research, s03_script, s04_factcheck, s05_tts, s06_images
 from pipeline.stages.base import Clients
 
 logger = logging.getLogger(__name__)
@@ -19,6 +19,8 @@ EPISODE_STAGES: list[tuple[str, StageRun]] = [
     (s02_research.STAGE, s02_research.run),
     (s03_script.STAGE, s03_script.run),
     (s04_factcheck.STAGE, s04_factcheck.run),
+    (s05_tts.STAGE, s05_tts.run),
+    (s06_images.STAGE, s06_images.run),
 ]
 STAGE_NAMES = [name for name, _ in EPISODE_STAGES]
 

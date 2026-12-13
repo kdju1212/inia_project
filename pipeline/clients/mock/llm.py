@@ -5,16 +5,23 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from pipeline.clients.llm import NO_COMPANY, LLMUsage, render_prompt
+
 DEFAULT_FIXTURE_TOPIC = "amazon-fc-associate"
 _FIXTURE_JOB_TITLE = "Amazon Warehouse Associate"
 _FIXTURE_COMPANY = "Amazon"
+_CHARS_PER_TOKEN = 4
 
 # prompt_name -> tests/fixtures/<topic>/ 안의 정답지 파일 이름
 _FIXTURE_FILES = {
     "research": "facts.json",
     "script": "script.json",
     "factcheck": "factcheck.json",
+    "shorts": "shorts.json",
+    "weekly": "weekly.json",
 }
+# 입력에 따라 답이 정해지는 프롬프트는 픽스처 대신 코드로 만든다.
+_DYNAMIC_PROMPTS = ("image_qc", "title_thumb")
 
 
 def _retarget(value: object, job_title: str, company: str | None) -> object:
@@ -33,8 +40,15 @@ def _retarget(value: object, job_title: str, company: str | None) -> object:
 
 
 class MockLLMClient:
-    def __init__(self, fixtures_dir: Path):
+    """tests/fixtures 정답지로 답하는 목 LLM.
+
+    strict_prompts=True면 실제 클라이언트처럼 프롬프트 템플릿을 렌더링해서, 단계가 넘긴 변수가
+    빠져 있으면 목 모드에서도 바로 실패하게 한다."""
+
+    def __init__(self, fixtures_dir: Path, strict_prompts: bool = True):
         self.fixtures_dir = fixtures_dir
+        self.strict_prompts = strict_prompts
+        self.last_usage: LLMUsage | None = None
 
     def complete_json(
         self,
@@ -45,26 +59,47 @@ class MockLLMClient:
         web_search: bool = False,
         max_searches: int = 0,
         images: list[Path] | None = None,
-    ) -> dict:
-        fixture_file = _FIXTURE_FILES.get(prompt_name)
-        if fixture_file is None:
-            raise NotImplementedError(
-                f"'{prompt_name}' 프롬프트의 목 응답은 아직 정의되지 않았습니다."
-            )
+    ) -> dict | list:
+        if prompt_name not in _FIXTURE_FILES and prompt_name not in _DYNAMIC_PROMPTS:
+            raise NotImplementedError(f"'{prompt_name}' 프롬프트의 목 응답은 정의되지 않았습니다.")
 
+        prompt_chars = len(render_prompt(prompt_name, variables)) if self.strict_prompts else 0
+
+        if prompt_name == "image_qc":
+            data: object = {"pass": True, "reason": "mock: 검수 생략"}
+        elif prompt_name == "title_thumb":
+            candidates = json.loads(str(variables.get("title_candidates_json") or "[]"))
+            data = {
+                "title": candidates[0] if candidates else "",
+                "thumbnail_index": 0,
+                "reason": "mock: 첫 번째 후보 선택",
+            }
+        else:
+            data = self._fixture(prompt_name, variables)
+
+        schema.model_validate(data)  # 스키마 검증: 실패하면 예외가 그대로 올라간다
+        self.last_usage = LLMUsage(
+            model=model or "mock",
+            input_tokens=prompt_chars // _CHARS_PER_TOKEN,
+            output_tokens=len(json.dumps(data)) // _CHARS_PER_TOKEN,
+            searches=max_searches if web_search else 0,
+        )
+        return data  # type: ignore[return-value]
+
+    def _fixture(self, prompt_name: str, variables: dict[str, object]) -> object:
+        fixture_file = _FIXTURE_FILES[prompt_name]
         topic_slug = str(variables.get("topic_slug") or DEFAULT_FIXTURE_TOPIC)
         topic_dir = self.fixtures_dir / topic_slug
         if not (topic_dir / fixture_file).exists():
             topic_dir = self.fixtures_dir / DEFAULT_FIXTURE_TOPIC
 
         raw = json.loads((topic_dir / fixture_file).read_text(encoding="utf-8"))
+        if prompt_name == "shorts":
+            raw = raw[str(variables.get("short_type") or "tip")]
 
-        if topic_slug != DEFAULT_FIXTURE_TOPIC:
-            job_title = str(variables.get("job_title") or _FIXTURE_JOB_TITLE)
-            company = variables.get("company")
-            data = _retarget(raw, job_title, str(company) if company else None)
-        else:
-            data = raw
-
-        schema.model_validate(data)  # 스키마 검증: 실패하면 예외가 그대로 올라간다
-        return data
+        if topic_slug == DEFAULT_FIXTURE_TOPIC:
+            return raw
+        job_title = str(variables.get("job_title") or _FIXTURE_JOB_TITLE)
+        company = variables.get("company")
+        has_company = bool(company) and company != NO_COMPANY
+        return _retarget(raw, job_title, str(company) if has_company else None)

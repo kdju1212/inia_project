@@ -42,7 +42,7 @@ def test_render_prompt_missing_variable_raises():
 
 
 def test_mock_llm_returns_amazon_fixture_facts():
-    client = MockLLMClient(FIXTURES_DIR)
+    client = MockLLMClient(FIXTURES_DIR, strict_prompts=False)
     data = client.complete_json(
         "research",
         {"topic_slug": "amazon-fc-associate", "job_title": "Amazon Warehouse Associate", "company": "Amazon"},
@@ -53,7 +53,7 @@ def test_mock_llm_returns_amazon_fixture_facts():
 
 
 def test_mock_llm_returns_script_fixture():
-    client = MockLLMClient(FIXTURES_DIR)
+    client = MockLLMClient(FIXTURES_DIR, strict_prompts=False)
     data = client.complete_json(
         "script",
         {"topic_slug": "amazon-fc-associate"},
@@ -64,7 +64,7 @@ def test_mock_llm_returns_script_fixture():
 
 
 def test_mock_llm_returns_factcheck_fixture():
-    client = MockLLMClient(FIXTURES_DIR)
+    client = MockLLMClient(FIXTURES_DIR, strict_prompts=False)
     data = client.complete_json(
         "factcheck",
         {"topic_slug": "amazon-fc-associate"},
@@ -76,7 +76,7 @@ def test_mock_llm_returns_factcheck_fixture():
 
 
 def test_mock_llm_falls_back_and_retargets_for_unknown_topic():
-    client = MockLLMClient(FIXTURES_DIR)
+    client = MockLLMClient(FIXTURES_DIR, strict_prompts=False)
     data = client.complete_json(
         "script",
         {"topic_slug": "starbucks-barista", "job_title": "Starbucks Barista", "company": "Starbucks"},
@@ -90,6 +90,6 @@ def test_mock_llm_falls_back_and_retargets_for_unknown_topic():
 
 
 def test_mock_llm_unknown_prompt_raises_not_implemented():
-    client = MockLLMClient(FIXTURES_DIR)
+    client = MockLLMClient(FIXTURES_DIR, strict_prompts=False)
     with pytest.raises(NotImplementedError):
-        client.complete_json("shorts", {}, _FactsSchema)
+        client.complete_json("no_such_prompt", {}, _FactsSchema)

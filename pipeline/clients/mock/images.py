@@ -5,6 +5,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+from pipeline.clients.images import ImageRequest
+
 _ASPECT_SIZES = {
     "16:9": (1280, 720),
     "9:16": (720, 1280),
@@ -66,3 +68,9 @@ class MockImageClient:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         image.save(out_path)
         return out_path
+
+    def generate_batch(self, requests: list[ImageRequest]) -> list[Path]:
+        return [
+            self.generate(r.prompt, r.out_path, r.model, r.aspect, r.reference_images)
+            for r in requests
+        ]

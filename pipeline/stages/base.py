@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from pipeline.clients import get_client
+from pipeline.core.costs import CostRecorder
 from pipeline.core.db import init_db
 from pipeline.core.episode_io import load_episode, save_episode
 from pipeline.core.logging import get_episode_logger
@@ -75,6 +76,18 @@ def run_stage(
     save_episode(episode, episode_dir)
     logger.info("단계 완료: %s (비용 $%.4f)", name, episode.stages[name].cost_usd)
     return episode
+
+
+def cost_recorder(
+    conn: sqlite3.Connection, settings: Settings, episode: Episode, stage: str, client_name: str
+) -> CostRecorder:
+    return CostRecorder(
+        conn=conn,
+        pricing_path=settings.pricing_path,
+        episode_id=episode.id,
+        stage=stage,
+        enabled=not settings.is_mock(client_name),
+    )
 
 
 def resolve_client(name: str, settings: Settings, clients: Clients | None) -> Any:

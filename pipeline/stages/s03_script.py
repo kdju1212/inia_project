@@ -7,6 +7,8 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from pipeline.clients.llm import NO_COMPANY
+from pipeline.core.costs import CostRecorder
 from pipeline.core.script_rules import (
     script_violations,
     target_word_count,
@@ -15,7 +17,13 @@ from pipeline.core.script_rules import (
 from pipeline.core.settings import Settings
 from pipeline.schemas.episode import Episode
 from pipeline.schemas.llm_outputs import ScriptOutput
-from pipeline.stages.base import Clients, HoldError, execute_stage, resolve_client
+from pipeline.stages.base import (
+    Clients,
+    HoldError,
+    cost_recorder,
+    execute_stage,
+    resolve_client,
+)
 from pipeline.stages.cli import stage_app
 
 STAGE = "s03_script"
@@ -40,11 +48,11 @@ def run(
     model = settings.config.get("models", {}).get("llm")
     target_minutes = float(script_cfg.get("target_minutes", 12))
 
-    def request(episode: Episode, previous_violations: str) -> ScriptOutput:
+    def request(episode: Episode, previous_violations: str, costs: CostRecorder) -> ScriptOutput:
         variables: dict[str, object] = {
             "topic_slug": episode.topic_slug,
             "job_title": episode.job_title,
-            "company": episode.company or "(none)",
+            "company": episode.company or NO_COMPANY,
             "target_minutes": script_cfg.get("target_minutes", 12),
             "target_word_count": target_word_count(target_minutes),
             "hook_seconds": script_cfg.get("hook_seconds", 15),
@@ -57,19 +65,22 @@ def run(
         try:
             raw = llm.complete_json("script", variables, ScriptOutput, model=model)
         except (ValidationError, ValueError) as exc:
+            costs.record_llm(getattr(llm, "last_usage", None))
             logger.warning("대본 응답 파싱 실패, 1회 재시도: %s", exc)
             raw = llm.complete_json("script", variables, ScriptOutput, model=model)
+        costs.record_llm(getattr(llm, "last_usage", None))
         return ScriptOutput.model_validate(raw)
 
     def work(episode: Episode, ep_dir: Path, conn: sqlite3.Connection) -> None:
         if not episode.facts:
             raise ValueError("facts가 비어 있습니다. s02_research를 먼저 실행하세요.")
 
-        script = request(episode, NO_VIOLATIONS)
+        costs = cost_recorder(conn, settings, episode, STAGE, "llm")
+        script = request(episode, NO_VIOLATIONS, costs)
         violations = script_violations(script.chapters, episode.facts)
         if violations:
             logger.warning("대본 규칙 위반 %d건, 위반 목록을 붙여 1회 재요청", len(violations))
-            script = request(episode, _format_violations(violations))
+            script = request(episode, _format_violations(violations), costs)
             violations = script_violations(script.chapters, episode.facts)
             if violations:
                 (ep_dir / "research" / "script_violations.txt").write_text(

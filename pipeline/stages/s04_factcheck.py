@@ -6,11 +6,18 @@ import re
 import sqlite3
 from pathlib import Path
 
+from pipeline.clients.llm import NO_COMPANY
 from pipeline.core.script_rules import has_first_person
 from pipeline.core.settings import Settings
 from pipeline.schemas.episode import Chapter, Episode
 from pipeline.schemas.llm_outputs import FactcheckOutput, SentenceVerdict
-from pipeline.stages.base import Clients, HoldError, execute_stage, resolve_client
+from pipeline.stages.base import (
+    Clients,
+    HoldError,
+    cost_recorder,
+    execute_stage,
+    resolve_client,
+)
 from pipeline.stages.cli import stage_app
 
 STAGE = "s04_factcheck"
@@ -121,7 +128,7 @@ def run(
             {
                 "topic_slug": episode.topic_slug,
                 "job_title": episode.job_title,
-                "company": episode.company or "(none)",
+                "company": episode.company or NO_COMPANY,
                 "facts_json": json.dumps(
                     [f.model_dump() for f in episode.facts], ensure_ascii=False, indent=2
                 ),
@@ -131,6 +138,7 @@ def run(
             FactcheckOutput,
             model=model,
         )
+        cost_recorder(conn, settings, episode, STAGE, "llm").record_llm(getattr(llm, "last_usage", None))
         (ep_dir / "research" / "factcheck.json").write_text(
             json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8"
         )

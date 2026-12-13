@@ -1,0 +1,30 @@
+[
+  {
+    "key": "shorts.type_weights.mistake",
+    "old": 1.0,
+    "new": 1.2,
+    "reason": "mistake 유형 쇼츠의 롱폼 유입이 가장 높음",
+    "evidence": "SAMPLE: mistake 평균 조회수가 tip 대비 높음 (목 데이터)"
+  },
+  {
+    "key": "script.hook_seconds",
+    "old": 15,
+    "new": 12,
+    "reason": "초반 이탈 감소 기대",
+    "evidence": "SAMPLE: 0~10% 구간 시청 유지율 하락 (목 데이터)"
+  },
+  {
+    "key": "models.llm",
+    "old": "claude-sonnet-5-5",
+    "new": "claude-haiku-5-5",
+    "reason": "비용 절감",
+    "evidence": "SAMPLE: 허용되지 않은 키 예시 — 반드시 버려져야 함"
+  },
+  {
+    "key": "script.target_minutes",
+    "old": 12,
+    "new": 20,
+    "reason": "긴 영상의 시청 시간이 더 김",
+    "evidence": "SAMPLE: 범위(8~18)와 변화폭(30%)을 넘는 예시 — 반드시 버려져야 함"
+  }
+]

@@ -5,10 +5,17 @@ import logging
 import sqlite3
 from pathlib import Path
 
+from pipeline.clients.llm import NO_COMPANY
 from pipeline.core.settings import Settings
 from pipeline.schemas.episode import Episode, Fact
 from pipeline.schemas.llm_outputs import ResearchOutput
-from pipeline.stages.base import Clients, HoldError, execute_stage, resolve_client
+from pipeline.stages.base import (
+    Clients,
+    HoldError,
+    cost_recorder,
+    execute_stage,
+    resolve_client,
+)
 from pipeline.stages.cli import stage_app
 
 STAGE = "s02_research"
@@ -78,7 +85,7 @@ def run(
             {
                 "topic_slug": episode.topic_slug,
                 "job_title": episode.job_title,
-                "company": episode.company or "(none)",
+                "company": episode.company or NO_COMPANY,
                 "max_searches": max_searches,
             },
             ResearchOutput,
@@ -86,6 +93,7 @@ def run(
             web_search=True,
             max_searches=max_searches,
         )
+        cost_recorder(conn, settings, episode, STAGE, "llm").record_llm(getattr(llm, "last_usage", None))
         (ep_dir / "research" / "facts.json").write_text(
             json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8"
         )

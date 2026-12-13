@@ -19,6 +19,7 @@ script:
 images:
   min_seconds_per_image: 6
   use_batch: true
+  max_concurrency: 4                # 동기 경로에서 동시에 보내는 이미지 생성 요청 수
 shorts:
   count: 2
   type_weights: {mistake: 1.0, packing_list: 1.0, tip: 1.0}

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -80,6 +81,36 @@ def log_cost(
     )
     conn.commit()
     return usd
+
+
+@dataclass
+class CostRecorder:
+    """단계 하나에서 쓰는 비용 기록기. enabled=False(목 클라이언트)면 아무것도 기록하지 않는다.
+    목 호출이 pricing.yaml의 실제 단가로 계산되어 예산을 잡아먹는 일을 막는다."""
+
+    conn: sqlite3.Connection
+    pricing_path: Path
+    episode_id: str
+    stage: str
+    enabled: bool = True
+
+    def record(self, provider: str, model: str | None, unit: str, quantity: float) -> float:
+        if not self.enabled or quantity <= 0:
+            return 0.0
+        return log_cost(
+            self.conn, self.pricing_path, self.episode_id, self.stage, provider, model, unit, quantity
+        )
+
+    def record_llm(self, usage: object | None) -> float:
+        """clients.llm.LLMUsage를 받아 입력/출력 토큰과 웹 검색 횟수를 기록한다."""
+        if usage is None:
+            return 0.0
+        model = getattr(usage, "model", None)
+        return (
+            self.record("anthropic", model, "input_tokens", getattr(usage, "input_tokens", 0))
+            + self.record("anthropic", model, "output_tokens", getattr(usage, "output_tokens", 0))
+            + self.record("anthropic", None, "searches", getattr(usage, "searches", 0))
+        )
 
 
 def today_total(conn: sqlite3.Connection, today: str | None = None) -> float:

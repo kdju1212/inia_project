@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, RootModel
 
 from pipeline.schemas.episode import Chapter, Fact
 
@@ -30,3 +30,33 @@ class SentenceVerdict(BaseModel):
 class FactcheckOutput(BaseModel):
     sentence_verdicts: list[SentenceVerdict]
     removed_title_candidates: list[str] = []
+
+
+class ImageQCOutput(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    passed: bool = Field(alias="pass")
+    reason: str = ""
+
+
+class ShortHookOutput(BaseModel):
+    hook: str
+    caption: str
+
+
+class TitleThumbOutput(BaseModel):
+    title: str
+    thumbnail_index: int
+    reason: str = ""
+
+
+class ConfigChangeProposal(BaseModel):
+    key: str
+    old: Any = None
+    new: Any
+    reason: str = ""
+    evidence: str = ""
+
+
+class WeeklyOutput(RootModel[list[ConfigChangeProposal]]):
+    pass

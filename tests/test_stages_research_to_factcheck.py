@@ -8,7 +8,7 @@ import pytest
 from pipeline.clients.mock.llm import MockLLMClient
 from pipeline.core.episode_io import load_episode
 from pipeline.core.settings import Settings
-from pipeline.flow import run_episode_stages
+from pipeline.flow import run_episode_stages as _run_episode_stages
 from pipeline.schemas.episode import Chapter, Sentence
 from pipeline.schemas.llm_outputs import SentenceVerdict
 from pipeline.stages import s01_topic, s02_research, s03_script, s04_factcheck
@@ -18,6 +18,11 @@ from conftest import FIXTURES_DIR, ScriptedLLM, edit_fixture, load_fixture
 
 TODAY = date(2026, 12, 13)
 BANNED = ["SHOCKING", "INSANE", "YOU WON'T BELIEVE", "SECRET", "EXPOSED"]
+
+
+def run_episode_stages(episode_dir: Path, settings: Settings, **kwargs: object):
+    kwargs.setdefault("stop", "s04_factcheck")
+    return _run_episode_stages(episode_dir, settings, **kwargs)
 
 
 def _new_episode(settings: Settings, topic: str = "amazon-fc-associate") -> Path:
