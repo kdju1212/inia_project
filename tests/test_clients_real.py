@@ -655,6 +655,8 @@ def test_replicate_generates_with_wait_and_polling(tmp_path):
 
         def get(self, url, headers=None, timeout=None):
             self.gets.append(url)
+            if url.startswith("https://delivery.test"):
+                assert headers is None, "결과 이미지 다운로드에는 인증 헤더를 붙이지 않는다"
             if url == "https://api.test/p/1":
                 return _ReplicateResp({"status": "succeeded", "output": ["https://delivery.test/out.png"]})
             return _ReplicateResp(content=_png_bytes())
