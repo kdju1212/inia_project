@@ -128,6 +128,8 @@ def _final_text(content: list[Any]) -> str:
 class AnthropicLLMClient:
     """LLMClient의 실제 구현.
 
+    supports_web_search=True: 리서치 단계가 서버 웹 검색 도구를 그대로 쓴다.
+
     - system 프롬프트(prompts/_system.md)에 cache_control을 걸어 캐시한다. 다만 모델별 최소
       캐시 길이(수천 토큰)보다 짧으면 API가 조용히 캐시하지 않는다.
     - 웹 검색은 서버 도구(web_search_20260318)로, max_uses로 횟수를 제한한다.
@@ -141,6 +143,7 @@ class AnthropicLLMClient:
 
             sdk_client = anthropic.Anthropic(api_key=api_key, max_retries=0, timeout=900.0)
         self._client = sdk_client
+        self.supports_web_search = True
         self.default_model = default_model
         self.max_tokens = max_tokens
         self.last_usage: LLMUsage | None = None
@@ -269,15 +272,186 @@ class AnthropicLLMClient:
         return f"model={message.model} text={_final_text(message.content)[:40]!r} in={usage.input_tokens} out={usage.output_tokens}"
 
 
+# ---------------------------------------------------------------------------
+# 실제 구현 2: OpenAI 호환 Chat Completions (Groq, OpenRouter, Gemini 호환 주소 등)
+# ---------------------------------------------------------------------------
+
+
+class OpenAICompatLLMClient:
+    """`/chat/completions` 형식을 쓰는 서비스용 LLMClient.
+
+    - 웹 검색 도구가 없다. web_search=True 요청은 검색 없이 모델 지식으로만 답하므로 경고를 남긴다.
+    - 단계들은 config의 models.llm / models.llm_cheap 이름으로 모델을 요청한다. `model_aliases`로
+      그 이름을 이 서비스의 모델 이름으로 바꿔 준다.
+    - 재시도는 tenacity(api_retry)로 한다. 무료 요금제의 분당 한도(429)도 이 재시도에 걸린다.
+    """
+
+    def __init__(
+        self,
+        api_key: str,
+        base_url: str,
+        default_model: str,
+        model_aliases: dict[str, str] | None = None,
+        json_mode: bool = True,
+        max_tokens: int = 8192,
+        session: Any = None,
+    ):
+        if session is None:
+            import requests
+
+            session = requests.Session()
+        self._session = session
+        self.supports_web_search = False  # 리서치 단계가 search 클라이언트로 먼저 검색한다
+        self._api_key = api_key
+        self._url = base_url.rstrip("/") + "/chat/completions"
+        self.default_model = default_model
+        self.model_aliases = model_aliases or {}
+        self.json_mode = json_mode
+        self.max_tokens = max_tokens
+        self.last_usage: LLMUsage | None = None
+        self._system = render_prompt(SYSTEM_PROMPT_NAME, {})
+        self._warned_search = False
+
+    def resolve_model(self, model: str | None) -> str:
+        if not model:
+            return self.default_model
+        return self.model_aliases.get(model, model)
+
+    @api_retry
+    def _post(self, payload: dict) -> dict:
+        from pipeline.clients._retry import check_response
+
+        response = self._session.post(
+            self._url,
+            headers={"Authorization": f"Bearer {self._api_key}"},
+            json=payload,
+            timeout=300,
+        )
+        return check_response(response, redact=(self._api_key,)).json()
+
+    def _chat(self, model: str, messages: list[dict], usage: LLMUsage) -> str:
+        payload: dict[str, Any] = {"model": model, "messages": messages, "max_tokens": self.max_tokens}
+        if self.json_mode:
+            payload["response_format"] = {"type": "json_object"}
+        data = self._post(payload)
+        raw_usage = data.get("usage") or {}
+        usage.input_tokens += int(raw_usage.get("prompt_tokens") or 0)
+        usage.output_tokens += int(raw_usage.get("completion_tokens") or 0)
+        choices = data.get("choices") or []
+        if not choices:
+            raise LLMResponseError("응답에 choices가 없습니다")
+        choice = choices[0]
+        if choice.get("finish_reason") == "length":
+            raise LLMResponseError("max_tokens에서 응답이 잘렸습니다")
+        return str((choice.get("message") or {}).get("content") or "")
+
+    def complete_json(
+        self,
+        prompt_name: str,
+        variables: dict[str, object],
+        schema: type[BaseModel],
+        model: str | None = None,
+        web_search: bool = False,
+        max_searches: int = 0,
+        images: list[Path] | None = None,
+    ) -> dict | list:
+        resolved = self.resolve_model(model)
+        if web_search and not self._warned_search:
+            self._warned_search = True
+            logger.warning(
+                "이 LLM 서비스는 웹 검색을 지원하지 않습니다. 검색 없이 모델 지식으로 답하므로 "
+                "사실(facts)의 출처와 정확성을 직접 확인해야 합니다."
+            )
+        prompt = render_prompt(prompt_name, variables)
+        user_content: Any = prompt
+        if images:
+            user_content = [
+                {"type": "image_url", "image_url": {"url": _data_uri(path)}} for path in images
+            ] + [{"type": "text", "text": prompt}]
+        messages: list[dict] = [
+            {"role": "system", "content": self._system},
+            {"role": "user", "content": user_content},
+        ]
+
+        usage = LLMUsage(model=resolved)
+        self.last_usage = usage
+        last_error: Exception | None = None
+        for attempt in range(JSON_REPAIR_ATTEMPTS + 1):
+            text = self._chat(resolved, messages, usage)
+            try:
+                data = extract_json(text)
+                schema.model_validate(data)
+                logger.info(
+                    "LLM %s 완료: model=%s in=%d out=%d", prompt_name, resolved,
+                    usage.input_tokens, usage.output_tokens,
+                )
+                return data
+            except (ValueError, ValidationError) as exc:
+                last_error = exc
+                logger.warning("LLM %s 응답 JSON 검증 실패 (시도 %d): %s", prompt_name, attempt + 1, str(exc)[:500])
+                messages = [
+                    *messages,
+                    {"role": "assistant", "content": text},
+                    {
+                        "role": "user",
+                        "content": (
+                            "Your previous reply did not match the required JSON schema. Error:\n"
+                            f"{str(exc)[:2000]}\n"
+                            "Reply again with only the corrected JSON value."
+                        ),
+                    },
+                ]
+        raise LLMResponseError(f"{prompt_name}: JSON 스키마를 맞추지 못했습니다: {last_error}")
+
+    def ping(self, model: str) -> str:
+        """selftest용 최소 호출."""
+        resolved = self.resolve_model(model)
+        usage = LLMUsage(model=resolved)
+        payload = {
+            "model": resolved,
+            "max_tokens": 32,
+            "messages": [{"role": "user", "content": "Reply with the single word OK."}],
+        }
+        data = self._post(payload)
+        raw_usage = data.get("usage") or {}
+        usage.input_tokens = int(raw_usage.get("prompt_tokens") or 0)
+        usage.output_tokens = int(raw_usage.get("completion_tokens") or 0)
+        self.last_usage = usage
+        text = str(((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "")
+        return f"model={data.get('model', resolved)} text={text[:40]!r} in={usage.input_tokens} out={usage.output_tokens}"
+
+
+def _data_uri(path: Path) -> str:
+    media_type = _MEDIA_TYPES.get(path.suffix.lower(), "image/png")
+    return f"data:{media_type};base64,{base64.standard_b64encode(path.read_bytes()).decode('ascii')}"
+
+
+def build_llm_client(settings: Any, env: Any) -> Any:
+    """config.yaml의 llm_provider 설정에 따라 실제 LLM 클라이언트를 만든다."""
+    provider = (settings.config.get("llm_provider") or {})
+    models = settings.config["models"]
+    if provider.get("name", "anthropic") != "openai_compat":
+        return AnthropicLLMClient(env["ANTHROPIC_API_KEY"], default_model=models["llm"])
+    main = provider["model"]
+    cheap = provider.get("model_cheap") or main
+    return OpenAICompatLLMClient(
+        env[provider["api_key_env"]],
+        base_url=provider["base_url"],
+        default_model=main,
+        model_aliases={models["llm"]: main, models.get("llm_cheap", models["llm"]): cheap},
+        json_mode=bool(provider.get("json_mode", True)),
+    )
+
+
 def _selftest() -> str:
     from pipeline.clients.selftest import require_env
-    from pipeline.core.settings import load_settings
+    from pipeline.core.settings import llm_env_key, load_settings
 
-    env = require_env("ANTHROPIC_API_KEY")
     settings = load_settings()
-    model = settings.config.get("models", {}).get("llm_cheap") or settings.config["models"]["llm"]
-    client = AnthropicLLMClient(env["ANTHROPIC_API_KEY"], default_model=model)
-    return client.ping(model)
+    env = require_env(llm_env_key(settings.config))
+    cheap = settings.config.get("models", {}).get("llm_cheap") or settings.config["models"]["llm"]
+    client = build_llm_client(settings, env)
+    return client.ping(cheap)
 
 
 if __name__ == "__main__":

@@ -34,7 +34,7 @@ EXACT_KEYS: dict[str, KeyRule] = {
 # 가중치 묶음: 이미 config에 있는 하위 키만 바꿀 수 있다 (새 카테고리/유형 추가 금지)
 WEIGHT_PREFIXES = ("topics.category_weights.", "shorts.type_weights.", "title.patterns_weight.")
 WEIGHT_RULE = KeyRule("number", 0.1, 5.0)
-FORBIDDEN_PREFIXES = ("models.", "budget.", "upload.", "version")
+FORBIDDEN_PREFIXES = ("models.", "llm_provider", "budget.", "upload.", "version")
 
 
 @dataclass

@@ -4,8 +4,10 @@ import json
 import logging
 import sqlite3
 from pathlib import Path
+from typing import Any
 
 from pipeline.clients.llm import NO_COMPANY
+from pipeline.clients.search import SearchResult
 from pipeline.core.settings import Settings
 from pipeline.schemas.episode import Episode, Fact
 from pipeline.schemas.llm_outputs import ResearchOutput
@@ -68,6 +70,37 @@ def check_gate_g1(facts: list[Fact]) -> None:
         logger.warning("G1 통과, 단 high 사실이 없는 카테고리: %s", ", ".join(weak))
 
 
+def build_queries(templates: list[str], job_title: str, company: str | None) -> list[str]:
+    """config의 검색어 템플릿에 직무/회사명을 넣고, 공백 정리와 중복 제거를 한다."""
+    queries: list[str] = []
+    for template in templates:
+        query = " ".join(template.format(job=job_title, company=company or "").split())
+        if query and query not in queries:
+            queries.append(query)
+    return queries
+
+
+def gather_search_results(
+    search: Any, queries: list[str], per_query: int
+) -> list[SearchResult]:
+    """검색어마다 검색하고 URL 기준으로 중복을 없앤 결과 목록을 돌려준다."""
+    seen: set[str] = set()
+    results: list[SearchResult] = []
+    for query in queries:
+        for result in search.search(query, max_results=per_query):
+            if result.url in seen:
+                continue
+            seen.add(result.url)
+            results.append(result)
+    return results
+
+
+def format_search_results(results: list[SearchResult]) -> str:
+    return "\n\n".join(
+        f"[{i}] {r.title}\n{r.url}\n{r.content}" for i, r in enumerate(results, start=1)
+    )
+
+
 def run(
     episode_dir: Path,
     settings: Settings,
@@ -76,33 +109,100 @@ def run(
     clients: Clients | None = None,
 ) -> Episode:
     llm = resolve_client("llm", settings, clients)
-    max_searches = int(settings.config.get("research", {}).get("max_searches", 25))
+    research_cfg = settings.config.get("research", {})
+    max_searches = int(research_cfg.get("max_searches", 25))
     model = settings.config.get("models", {}).get("llm")
 
-    def work(episode: Episode, ep_dir: Path, conn: sqlite3.Connection) -> None:
-        raw = llm.complete_json(
-            "research",
-            {
-                "topic_slug": episode.topic_slug,
-                "job_title": episode.job_title,
-                "company": episode.company or NO_COMPANY,
-                "max_searches": max_searches,
-            },
-            ResearchOutput,
-            model=model,
-            web_search=True,
-            max_searches=max_searches,
+    # 웹 검색 도구가 없는 LLM이면 search 클라이언트로 먼저 검색한다.
+    # 단, 검색 키가 없어 목 검색이 될 상황에서 실제 LLM에 가짜 결과를 넣으면 안 되므로 그때는 검색을 생략한다.
+    use_search_client = not getattr(llm, "supports_web_search", True)
+    if use_search_client and settings.is_mock("search") and not settings.is_mock("llm"):
+        logger.warning(
+            "LLM에 웹 검색 도구가 없고 TAVILY_API_KEY도 없습니다. 검색 없이 모델 지식으로만 리서치하므로 "
+            "facts.json을 직접 확인해야 합니다."
         )
+        use_search_client = False
+
+    def work(episode: Episode, ep_dir: Path, conn: sqlite3.Connection) -> None:
+        if use_search_client:
+            search = resolve_client("search", settings, clients)
+            queries = build_queries(
+                list(research_cfg.get("search_queries") or []), episode.job_title, episode.company
+            )[:max_searches]
+            per_query = int(research_cfg.get("results_per_query", 5))
+            before = getattr(search, "searches", 0)
+            try:
+                results = gather_search_results(search, queries, per_query)
+            finally:
+                cost_recorder(conn, settings, episode, STAGE, "search").record(
+                    "tavily", None, "searches", getattr(search, "searches", 0) - before
+                )
+            (ep_dir / "research").mkdir(parents=True, exist_ok=True)
+            (ep_dir / "research" / "search_results.json").write_text(
+                json.dumps({"queries": queries, "results": [r.to_dict() for r in results]},
+                           ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+            if not results:
+                raise HoldError("G1: 검색 결과가 하나도 없습니다")
+            logger.info("검색 %d회, 결과 %d개를 리서치 프롬프트에 넣음", len(queries), len(results))
+            raw = llm.complete_json(
+                "research_from_results",
+                {
+                    "topic_slug": episode.topic_slug,
+                    "job_title": episode.job_title,
+                    "company": episode.company or NO_COMPANY,
+                    "search_results": format_search_results(results),
+                },
+                ResearchOutput,
+                model=model,
+            )
+        else:
+            raw = llm.complete_json(
+                "research",
+                {
+                    "topic_slug": episode.topic_slug,
+                    "job_title": episode.job_title,
+                    "company": episode.company or NO_COMPANY,
+                    "max_searches": max_searches,
+                },
+                ResearchOutput,
+                model=model,
+                web_search=True,
+                max_searches=max_searches,
+            )
         cost_recorder(conn, settings, episode, STAGE, "llm").record_llm(getattr(llm, "last_usage", None))
         (ep_dir / "research" / "facts.json").write_text(
             json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8"
         )
         facts = validate_facts(ResearchOutput.model_validate(raw).facts)
+        if use_search_client:
+            facts = drop_unknown_sources(facts, {r.url for r in results})
         episode.facts = facts
         logger.info("사실 %d개 확보", len(facts))
         check_gate_g1(facts)
 
     return execute_stage(STAGE, episode_dir, settings, work, force=force)
+
+
+def _norm_url(url: str) -> str:
+    return url.strip().rstrip("/")
+
+
+def drop_unknown_sources(facts: list[Fact], known_urls: set[str]) -> list[Fact]:
+    """검색 결과에 없던 URL(모델이 지어낸 출처)을 지우고, 남은 출처가 없는 사실은 버린다."""
+    known = {_norm_url(u) for u in known_urls}
+    kept: list[Fact] = []
+    for fact in facts:
+        sources = [s for s in fact.sources if _norm_url(s) in known]
+        if not sources:
+            logger.warning("검색 결과에 없는 출처만 가진 사실 제외: %s", fact.id)
+            continue
+        if len(sources) != len(fact.sources):
+            logger.warning("검색 결과에 없는 출처 제거: %s", fact.id)
+            fact = fact.model_copy(update={"sources": sources, "source_count": len(sources)})
+        kept.append(fact)
+    return kept
 
 
 app = stage_app(STAGE, run)

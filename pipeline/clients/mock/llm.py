@@ -15,6 +15,7 @@ _CHARS_PER_TOKEN = 4
 # prompt_name -> tests/fixtures/<topic>/ 안의 정답지 파일 이름
 _FIXTURE_FILES = {
     "research": "facts.json",
+    "research_from_results": "facts.json",
     "script": "script.json",
     "factcheck": "factcheck.json",
     "shorts": "shorts.json",

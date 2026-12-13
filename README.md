@@ -171,6 +171,7 @@ python -m pipeline.clients.analytics --selftest  # 최근 28일 채널 조회수
 python -m pipeline.clients.telegram --selftest   # 테스트 메시지 1건 전송
 python -m pipeline.clients.storage --selftest    # 작은 파일 업로드 후 바로 삭제
 python -m pipeline.clients.instagram --selftest  # 계정 정보 조회만 (게시 안 함)
+python -m pipeline.clients.search --selftest     # (Groq 등을 쓸 때만) 검색 1회
 ```
 
 ### 4-2. 목 모드 전체 실행 (키 없이, 과금 0)
@@ -392,3 +393,32 @@ PC에 아무것도 설치하지 않고 GitHub 에서 영상 1편을 만들어 �
 4. 끝나면 실행 화면 아래 Artifacts 의 `episode-<번호>` 를 내려받습니다. 안에 `renders/long.mp4`, `short_*.mp4`, `thumbs/thumbnail.jpg` 와 리포트가 있습니다. 14일 뒤 삭제됩니다.
 
 비용은 `config.yaml` 의 `budget.daily_usd` 한도를 넘으면 중단됩니다. 실행마다 환경이 새로 만들어지므로 하루 한도는 실행 사이에 합산되지 않습니다. 매일 자동 실행으로 넘어갈 때는 DB 보존 설정을 추가해야 합니다.
+
+## 10. 무료/저가 LLM(Groq 등)으로 대본 쓰기
+
+Anthropic 키 없이 OpenAI 호환 서비스로 리서치, 대본, 팩트체크를 돌릴 수 있습니다.
+
+1. 서비스 키를 발급하고 `.env`(Actions에서는 Secrets)에 `GROQ_API_KEY`로 넣습니다.
+2. `config.yaml`의 `llm_provider.name`을 `openai_compat`으로 바꿉니다. `base_url`, `model`, `model_cheap`은 쓰는 서비스에 맞게 고칩니다. 다른 서비스(OpenRouter 등)를 쓸 때는 `api_key_env` 이름도 함께 바꿉니다.
+3. `python -m pipeline.clients.llm --selftest`로 연결을 확인합니다.
+
+### 웹 검색 (Tavily)
+
+Groq 같은 서비스에는 웹 검색 도구가 없어서, 리서치 단계가 Tavily 검색 API로 먼저 검색한 뒤 그 결과만 근거로 사실을 정리하게 합니다.
+
+1. https://app.tavily.com 에서 키를 발급해 `.env`(Actions에서는 Secrets)에 `TAVILY_API_KEY`로 넣습니다.
+2. `python -m pipeline.clients.search --selftest`로 연결을 확인합니다.
+3. 검색어는 `config.yaml`의 `research.search_queries`에서 바꿉니다. `{job}`, `{company}`는 주제에 맞게 채워집니다. 검색 횟수는 `research.max_searches`를 넘지 않습니다.
+
+동작 방식:
+- 검색 결과는 `episodes/<id>/research/search_results.json`에 저장됩니다.
+- 모델이 검색 결과에 없는 URL을 출처로 적으면 그 출처는 지우고, 남은 출처가 없는 사실은 버립니다.
+- 검색 결과가 하나도 없으면 그 에피소드는 보류(hold)됩니다.
+- `TAVILY_API_KEY`가 없으면 검색 없이 모델 지식으로만 리서치하고 경고를 남깁니다. 이때는 틀린 숫자나 출처가 섞일 수 있으니 `facts.json`을 직접 확인하세요.
+- Anthropic(기본 설정)을 쓸 때는 Claude가 직접 웹 검색을 하므로 Tavily 키가 필요 없습니다.
+
+주의할 점:
+- 이미지 검수(`model_cheap`)는 이미지 입력을 받는 모델이어야 합니다.
+- 무료 요금제는 분당 호출·토큰 한도가 낮아서 429 오류가 날 수 있습니다. 자동으로 3번 재시도하고, 그래도 실패하면 그 단계부터 다시 실행합니다.
+- 이미지(Gemini)와 음성(ElevenLabs)은 이 설정과 별개입니다. 각각 키가 필요합니다.
+- 이 서비스는 비용을 $0으로 기록합니다(`pricing.yaml`에 단가가 없으므로).
