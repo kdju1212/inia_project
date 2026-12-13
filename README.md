@@ -379,3 +379,16 @@ schtasks /Create /TN "FirstDayGuide-Weekly"  /SC WEEKLY /D SUN /ST 09:00 /TR "cm
 | 예산 초과로 멈춤 (종료 코드 3) | `budget.daily_usd`를 올리거나 다음 날 `--episode ... --from <멈춘 단계>`로 이어서 돌립니다. |
 | 대본/리서치 단계가 계속 보류 | `episodes/<id>/episode.json`의 `hold_reason`과 `logs/`를 확인합니다. 정보가 적은 직무는 `topics.csv`에서 `skip` 처리합니다. |
 | `pytest`가 느림 | 테스트는 Remotion 대신 가짜 렌더를 씁니다. 실제 렌더 확인은 목 모드 전체 실행으로 합니다. |
+
+## 9. GitHub Actions 로 영상만 만들기 (수동 실행)
+
+PC에 아무것도 설치하지 않고 GitHub 에서 영상 1편을 만들어 내려받는 방법입니다. 업로드는 하지 않습니다.
+
+1. 저장소 Settings > Secrets and variables > Actions 에 `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `ELEVENLABS_API_KEY` 를 등록합니다.
+2. `.github/workflows/make-video.yml` 이 기본 브랜치(main)에 있어야 Actions 탭에 실행 버튼이 나타납니다.
+3. Actions 탭 > make-video > Run workflow 에서 실행합니다.
+   - `mock` 을 켜 두면 키 없이 목 모드로 돌아갑니다. 처음에는 이것으로 워크플로가 도는지만 확인합니다.
+   - 실제로 만들 때는 `mock` 을 끄고 주제를 적습니다(비우면 자동 선택).
+4. 끝나면 실행 화면 아래 Artifacts 의 `episode-<번호>` 를 내려받습니다. 안에 `renders/long.mp4`, `short_*.mp4`, `thumbs/thumbnail.jpg` 와 리포트가 있습니다. 14일 뒤 삭제됩니다.
+
+비용은 `config.yaml` 의 `budget.daily_usd` 한도를 넘으면 중단됩니다. 실행마다 환경이 새로 만들어지므로 하루 한도는 실행 사이에 합산되지 않습니다. 매일 자동 실행으로 넘어갈 때는 DB 보존 설정을 추가해야 합니다.
