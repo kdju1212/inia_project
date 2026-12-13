@@ -193,3 +193,32 @@ def test_s07_rerun_does_not_duplicate_chapter_block(mock_settings, fake_render):
     episode = run_episode_stages(episode_dir, mock_settings, start="s07_render", stop="s07_render", force=True)
     assert episode.description is not None
     assert episode.description.count("Chapters:") == 1
+
+
+def test_s08_does_not_send_images_to_llm_without_vision(mock_settings, fake_render):
+    from datetime import date as _date
+
+    from pipeline.clients.mock.llm import MockLLMClient
+    from pipeline.flow import run_episode_stages
+    from pipeline.stages import s01_topic
+
+    from conftest import FIXTURES_DIR
+
+    sent: list[object] = []
+
+    class _NoVision(MockLLMClient):
+        supports_images = False
+
+        def complete_json(self, prompt_name, variables, schema, model=None, web_search=False,
+                          max_searches=0, images=None):
+            if prompt_name == "title_thumb":
+                sent.append(images)
+            return super().complete_json(prompt_name, variables, schema, model=model,
+                                         web_search=web_search, max_searches=max_searches, images=images)
+
+    episode_dir = s01_topic.run(mock_settings, topic="amazon-fc-associate", today=_date(2026, 12, 13))
+    episode = run_episode_stages(episode_dir, mock_settings, stop="s08_thumbnail",
+                                 clients={"llm": _NoVision(FIXTURES_DIR)})
+    assert episode.stages["s08_thumbnail"].status == "done"
+    assert sent == [None]
+    assert episode.title and episode.thumbnail_path
