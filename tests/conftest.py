@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 from pathlib import Path
 from typing import Callable
 
@@ -68,6 +69,32 @@ class ScriptedLLM:
             schema.model_validate(queued[n])
             return queued[n]
         return self.base.complete_json(prompt_name, variables, schema, **kwargs)
+
+
+@pytest.fixture()
+def fake_render(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
+    """Remotion 대신 props에서 계산한 길이만큼 작은 검은 화면 mp4를 만든다 (pytest 속도용).
+    실제 렌더는 목 모드 CLI 실행에서 확인한다. 호출 기록(composition, props, out)을 돌려준다."""
+    calls: list[dict] = []
+
+    def _render(composition_id: str, props: dict, out_path: Path, repo_root: Path, **_: object) -> None:
+        for sentence in props["sentences"]:
+            assert (repo_root / sentence["imagePath"]).exists(), sentence["imagePath"]
+        for track in props["audioTracks"]:
+            assert (repo_root / track["path"]).exists(), track["path"]
+        hook = props.get("hook")
+        duration = (hook["duration"] if hook else 0) + props["sentences"][-1]["end"]
+        size = "192x108" if composition_id == "Landscape" else "108x192"
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(
+            ["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"color=c=black:s={size}:r=5",
+             "-t", f"{duration:.3f}", str(out_path)],
+            check=True,
+        )
+        calls.append({"composition": composition_id, "props": props, "out": out_path})
+
+    monkeypatch.setattr("pipeline.stages.s07_render.render_composition", _render)
+    return calls
 
 
 def load_fixture(filename: str) -> dict:

@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-import csv
 import logging
 import random
-from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -17,54 +15,15 @@ from pipeline.core.episode_io import (
     make_episode_id,
 )
 from pipeline.core.settings import Settings
+from pipeline.core.topics import TopicRow, read_topics, topics_path, write_topics
 from pipeline.schemas.episode import Episode
 from pipeline.stages.base import run_stage
 from pipeline.stages.cli import load_cli_settings
 
 STAGE = "s01_topic"
 MAX_CONSECUTIVE_DAYS = 2  # 같은 카테고리는 최대 2일 연속까지만 (3일 연속 금지)
-TOPIC_FIELDS = ("slug", "job_title", "company", "category", "priority", "status")
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass
-class TopicRow:
-    slug: str
-    job_title: str
-    company: str
-    category: str
-    priority: int
-    status: str
-
-
-def topics_path(settings: Settings) -> Path:
-    return settings.repo_root / "data" / "topics.csv"
-
-
-def read_topics(path: Path) -> list[TopicRow]:
-    with path.open(encoding="utf-8", newline="") as f:
-        return [
-            TopicRow(
-                slug=row["slug"],
-                job_title=row["job_title"],
-                company=row["company"],
-                category=row["category"],
-                priority=int(row["priority"] or 0),
-                status=row["status"],
-            )
-            for row in csv.DictReader(f)
-        ]
-
-
-def write_topics(path: Path, rows: list[TopicRow]) -> None:
-    tmp = path.with_suffix(".csv.tmp")
-    with tmp.open("w", encoding="utf-8", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=TOPIC_FIELDS)
-        writer.writeheader()
-        for row in rows:
-            writer.writerow({field: getattr(row, field) for field in TOPIC_FIELDS})
-    tmp.replace(path)
 
 
 def recent_categories(
@@ -96,9 +55,12 @@ def choose_topic(
     category_weights: dict[str, float],
     banned: str | None,
     rng: random.Random,
+    exclude_slugs: set[str] | None = None,
 ) -> TopicRow:
-    """status=todo 중 (카테고리 가중치 × priority)로 가중 랜덤 선택. banned 카테고리는 제외."""
-    candidates = [t for t in topics if t.status == "todo"]
+    """status=todo 중 (카테고리 가중치 × priority)로 가중 랜덤 선택. banned 카테고리와
+    exclude_slugs(오늘 이미 시도했다가 보류된 주제 등)는 제외."""
+    excluded = exclude_slugs or set()
+    candidates = [t for t in topics if t.status == "todo" and t.slug not in excluded]
     if not candidates:
         raise ValueError("topics.csv에 status=todo인 주제가 없습니다.")
 
@@ -120,6 +82,7 @@ def run(
     force: bool = False,
     rng: random.Random | None = None,
     today: date | None = None,
+    exclude_slugs: set[str] | None = None,
 ) -> Path:
     """주제를 골라 에피소드 폴더와 episode.json을 만들고 그 폴더 경로를 돌려준다."""
     today = today or date.today()
@@ -140,6 +103,7 @@ def run(
             settings.config.get("topics", {}).get("category_weights", {}),
             banned_category(recent),
             rng or random.Random(),
+            exclude_slugs,
         )
 
     episode_id = make_episode_id(chosen.slug, today)

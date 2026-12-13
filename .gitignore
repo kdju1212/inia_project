@@ -8,3 +8,4 @@ video/out
 __pycache__
 .venv
 *.egg-info
+data/run.lock

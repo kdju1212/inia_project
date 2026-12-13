@@ -14,7 +14,8 @@ from pipeline.core.settings import Settings
 from pipeline.flow import run_episode_stages
 from pipeline.schemas.episode import Chapter, Episode, Sentence
 from pipeline.stages import s01_topic, s05_tts, s06_images
-from pipeline.stages.s06_images import compose_prompt, group_sentences, load_style
+from pipeline.core.assets import load_style
+from pipeline.stages.s06_images import compose_prompt, group_sentences
 
 from conftest import FIXTURES_DIR, ScriptedLLM
 

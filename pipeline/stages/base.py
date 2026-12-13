@@ -52,6 +52,7 @@ def run_stage(
 
     logger = get_episode_logger(episode_dir)
     episode.set_stage(name, "running")
+    episode.hold_reason = None  # 보류됐던 단계를 다시 돌리는 중이면 이전 보류 사유는 더 이상 유효하지 않다
     save_episode(episode, episode_dir)
     logger.info("단계 시작: %s", name)
 
