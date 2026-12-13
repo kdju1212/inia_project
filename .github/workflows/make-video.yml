@@ -72,9 +72,11 @@ jobs:
           cfg["script"]["target_minutes"] = 0.5
           cfg["script"]["hook_seconds"] = 3
           cfg["shorts"]["count"] = 1
+          # 테스트 전용: 리서치 품질 기준(G1)을 끈다. 실제 운영 설정은 그대로 둔다.
+          cfg["research"]["g1_max_weak_categories"] = 7
           yaml.dump(cfg, path)
           PY
-          grep -nE "target_minutes|hook_seconds|^  count" config.yaml
+          grep -nE "target_minutes|hook_seconds|^  count|g1_max" config.yaml
 
       - name: 목 모드 테스트
         if: ${{ inputs.mock }}

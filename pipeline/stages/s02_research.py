@@ -63,9 +63,9 @@ def weak_categories(facts: list[Fact]) -> list[str]:
     return [c for c in REQUIRED_CATEGORIES if c not in strong]
 
 
-def check_gate_g1(facts: list[Fact]) -> None:
+def check_gate_g1(facts: list[Fact], max_weak: int = G1_MAX_WEAK_CATEGORIES) -> None:
     weak = weak_categories(facts)
-    if len(weak) > G1_MAX_WEAK_CATEGORIES:
+    if len(weak) > max_weak:
         raise HoldError(f"G1: high 신뢰도 사실이 없는 필수 카테고리 {len(weak)}개 ({', '.join(weak)})")
     if weak:
         logger.warning("G1 통과, 단 high 사실이 없는 카테고리: %s", ", ".join(weak))
@@ -189,7 +189,10 @@ def run(
             in_cat = [f for f in facts if f.category == category]
             logger.info("  %s: %d개 (high %d개)", category, len(in_cat),
                         sum(f.confidence == "high" for f in in_cat))
-        check_gate_g1(facts)
+        max_weak = int(research_cfg.get("g1_max_weak_categories", G1_MAX_WEAK_CATEGORIES))
+        if max_weak != G1_MAX_WEAK_CATEGORIES:
+            logger.warning("G1 기준이 기본값(%d)이 아닌 %d로 설정되어 있습니다 (테스트용).", G1_MAX_WEAK_CATEGORIES, max_weak)
+        check_gate_g1(facts, max_weak)
 
     return execute_stage(STAGE, episode_dir, settings, work, force=force)
 
