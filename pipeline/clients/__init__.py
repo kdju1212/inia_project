@@ -17,6 +17,7 @@ _CLIENT_NAMES = (
     "instagram",
     "storage",
     "telegram",
+    "search",
 )
 
 
@@ -25,6 +26,7 @@ def _build_mock(name: str) -> Any:
     from pipeline.clients.mock.images import MockImageClient
     from pipeline.clients.mock.instagram import MockInstagramClient
     from pipeline.clients.mock.llm import MockLLMClient
+    from pipeline.clients.mock.search import MockSearchClient
     from pipeline.clients.mock.storage import MockStorageClient
     from pipeline.clients.mock.telegram import MockTelegramClient
     from pipeline.clients.mock.tts import MockTTSClient
@@ -46,11 +48,13 @@ def _build_mock(name: str) -> Any:
         return MockStorageClient()
     if name == "telegram":
         return MockTelegramClient()
+    if name == "search":
+        return MockSearchClient()
     raise ValueError(f"알 수 없는 클라이언트 이름: {name}")  # pragma: no cover
 
 
 def get_client(name: str, settings: Settings) -> Any:
-    """name(llm/images/tts/youtube/analytics/instagram/storage/telegram)에 맞는
+    """name(llm/images/tts/youtube/analytics/instagram/storage/telegram/search)에 맞는
     클라이언트를 돌려준다. settings.is_mock(name)이 참이면 목 구현, 아니면 실제 구현."""
     if name not in _CLIENT_NAMES:
         raise ValueError(f"알 수 없는 클라이언트 이름: {name}")
@@ -101,4 +105,8 @@ def _build_real(name: str, settings: Settings) -> Any:
         from pipeline.clients.telegram import TelegramBotClient
 
         return TelegramBotClient(env["TELEGRAM_BOT_TOKEN"], env.get("TELEGRAM_CHAT_ID", ""))
+    if name == "search":
+        from pipeline.clients.search import TavilySearchClient
+
+        return TavilySearchClient(env["TAVILY_API_KEY"])
     raise ValueError(f"알 수 없는 클라이언트 이름: {name}")  # pragma: no cover

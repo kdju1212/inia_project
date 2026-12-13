@@ -128,6 +128,8 @@ def _final_text(content: list[Any]) -> str:
 class AnthropicLLMClient:
     """LLMClient의 실제 구현.
 
+    supports_web_search=True: 리서치 단계가 서버 웹 검색 도구를 그대로 쓴다.
+
     - system 프롬프트(prompts/_system.md)에 cache_control을 걸어 캐시한다. 다만 모델별 최소
       캐시 길이(수천 토큰)보다 짧으면 API가 조용히 캐시하지 않는다.
     - 웹 검색은 서버 도구(web_search_20260318)로, max_uses로 횟수를 제한한다.
@@ -141,6 +143,7 @@ class AnthropicLLMClient:
 
             sdk_client = anthropic.Anthropic(api_key=api_key, max_retries=0, timeout=900.0)
         self._client = sdk_client
+        self.supports_web_search = True
         self.default_model = default_model
         self.max_tokens = max_tokens
         self.last_usage: LLMUsage | None = None
@@ -298,6 +301,7 @@ class OpenAICompatLLMClient:
 
             session = requests.Session()
         self._session = session
+        self.supports_web_search = False  # 리서치 단계가 search 클라이언트로 먼저 검색한다
         self._api_key = api_key
         self._url = base_url.rstrip("/") + "/chat/completions"
         self.default_model = default_model

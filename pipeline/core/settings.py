@@ -20,6 +20,7 @@ PROVIDER_ENV_KEYS: dict[str, str] = {
     "instagram": "IG_ACCESS_TOKEN",
     "storage": "STORAGE_ACCESS_KEY",
     "telegram": "TELEGRAM_BOT_TOKEN",
+    "search": "TAVILY_API_KEY",
 }
 
 

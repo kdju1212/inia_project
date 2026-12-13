@@ -22,6 +22,18 @@ topics:
   category_weights: {warehouse: 1.0, retail: 1.0, food_service: 1.0, healthcare: 1.0, delivery: 1.0, trades: 1.0}
 research:
   max_searches: 25
+  # 웹 검색 도구가 없는 LLM(llm_provider: openai_compat)일 때 search 클라이언트로 먼저 돌릴 검색어.
+  # {job}, {company}는 주제에 맞게 바뀐다. 회사가 없는 직무는 {company}가 빈 문자열이 된다.
+  results_per_query: 5
+  search_queries:
+    - "{company} {job} first day what to expect"
+    - "{company} {job} orientation first day reddit"
+    - "{company} {job} what to bring first day dress code"
+    - "{company} {job} breaks lunch first week"
+    - "{company} {job} training tasks first week"
+    - "{company} {job} end of shift clock out"
+    - "{company} {job} new hire mistakes tips"
+    - "{company} {job} pay schedule new hire"
 script:
   target_minutes: 12
   hook_seconds: 15
