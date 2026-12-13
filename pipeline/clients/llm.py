@@ -329,11 +329,37 @@ class OpenAICompatLLMClient:
         )
         return check_response(response, redact=(self._api_key,)).json()
 
+    def available_models(self) -> list[str]:
+        """서비스의 /models 목록. 모델 이름이 틀렸을 때 안내용이라 실패하면 빈 목록."""
+        from pipeline.clients._retry import check_response
+
+        try:
+            response = self._session.get(
+                self._url.rsplit("/chat/completions", 1)[0] + "/models",
+                headers={"Authorization": f"Bearer {self._api_key}"},
+                timeout=60,
+            )
+            data = check_response(response, redact=(self._api_key,)).json()
+        except Exception:  # noqa: BLE001
+            return []
+        return sorted(str(m.get("id")) for m in data.get("data") or [] if m.get("id"))
+
     def _chat(self, model: str, messages: list[dict], usage: LLMUsage) -> str:
+        from pipeline.clients._retry import HTTPStatusError
+
         payload: dict[str, Any] = {"model": model, "messages": messages, "max_tokens": self.max_tokens}
         if self.json_mode:
             payload["response_format"] = {"type": "json_object"}
-        data = self._post(payload)
+        try:
+            data = self._post(payload)
+        except HTTPStatusError as exc:
+            if exc.status_code == 404 and "model" in str(exc):
+                models = self.available_models()
+                raise LLMResponseError(
+                    f"모델 '{model}'을 쓸 수 없습니다. config.yaml의 llm_provider.model을 다음 중 하나로 바꾸세요: "
+                    f"{', '.join(models) or '(목록을 가져오지 못함)'}"
+                ) from exc
+            raise
         raw_usage = data.get("usage") or {}
         usage.input_tokens += int(raw_usage.get("prompt_tokens") or 0)
         usage.output_tokens += int(raw_usage.get("completion_tokens") or 0)

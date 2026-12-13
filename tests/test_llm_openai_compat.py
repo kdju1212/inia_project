@@ -174,3 +174,15 @@ def test_openai_compat_without_key_falls_back_to_mock(tmp_path, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
     settings = _settings_with(tmp_path, monkeypatch, {"name": "openai_compat"})
     assert settings.is_mock("llm")
+
+
+def test_unknown_model_error_lists_available_models():
+    class _S(_Session):
+        def get(self, url, headers=None, timeout=None):
+            assert url == "https://example.test/v1/models"
+            return _Resp(200, {"data": [{"id": "b-model"}, {"id": "a-model"}]})
+
+    session = _S(_Resp(404, {"error": {"message": "The model `x` does not exist", "code": "model_not_found"}}))
+    with pytest.raises(LLMResponseError) as err:
+        _client(session).complete_json("image_qc", _prompt_vars(), _Out)
+    assert "a-model, b-model" in str(err.value)

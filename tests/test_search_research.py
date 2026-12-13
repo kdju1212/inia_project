@@ -82,6 +82,7 @@ def test_build_queries_fills_placeholders_and_dedupes():
     templates = ["{company} {job} first day", "{company} {job} first day", "{job} breaks"]
     assert build_queries(templates, "CNA", None) == ["CNA first day", "CNA breaks"]
     assert build_queries(templates[:1], "Associate", "Amazon") == ["Amazon Associate first day"]
+    assert build_queries(templates[:1], "Amazon Warehouse Associate", "Amazon") == ["Amazon Warehouse Associate first day"]
 
 
 def test_gather_dedupes_by_url():
@@ -146,7 +147,7 @@ def test_s02_uses_search_client_when_llm_has_no_web_search(mock_settings):
     assert opts["web_search"] is False
     assert "https://example.com/mock/1/1" in variables["search_results"]
     assert len(search.queries) == len(mock_settings.config["research"]["search_queries"])
-    assert all("Amazon" in q for q in search.queries)
+    assert all("Amazon" in q and "Amazon Amazon" not in q for q in search.queries)
     saved = json.loads((episode_dir / "research" / "search_results.json").read_text(encoding="utf-8"))
     assert saved["queries"] == search.queries and saved["results"]
     assert load_episode(episode_dir).facts  # 출처가 모두 검색 결과 URL이라 사실이 남는다

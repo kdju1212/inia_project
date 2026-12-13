@@ -72,6 +72,8 @@ def check_gate_g1(facts: list[Fact]) -> None:
 
 def build_queries(templates: list[str], job_title: str, company: str | None) -> list[str]:
     """config의 검색어 템플릿에 직무/회사명을 넣고, 공백 정리와 중복 제거를 한다."""
+    if company and company.lower() in job_title.lower():
+        company = None  # "Amazon Warehouse Associate"처럼 직무명에 회사명이 이미 있으면 한 번만 쓴다
     queries: list[str] = []
     for template in templates:
         query = " ".join(template.format(job=job_title, company=company or "").split())
