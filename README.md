@@ -392,3 +392,18 @@ PC에 아무것도 설치하지 않고 GitHub 에서 영상 1편을 만들어 �
 4. 끝나면 실행 화면 아래 Artifacts 의 `episode-<번호>` 를 내려받습니다. 안에 `renders/long.mp4`, `short_*.mp4`, `thumbs/thumbnail.jpg` 와 리포트가 있습니다. 14일 뒤 삭제됩니다.
 
 비용은 `config.yaml` 의 `budget.daily_usd` 한도를 넘으면 중단됩니다. 실행마다 환경이 새로 만들어지므로 하루 한도는 실행 사이에 합산되지 않습니다. 매일 자동 실행으로 넘어갈 때는 DB 보존 설정을 추가해야 합니다.
+
+## 10. 무료/저가 LLM(Groq 등)으로 대본 쓰기
+
+Anthropic 키 없이 OpenAI 호환 서비스로 리서치, 대본, 팩트체크를 돌릴 수 있습니다.
+
+1. 서비스 키를 발급하고 `.env`(Actions에서는 Secrets)에 `GROQ_API_KEY`로 넣습니다.
+2. `config.yaml`의 `llm_provider.name`을 `openai_compat`으로 바꿉니다. `base_url`, `model`, `model_cheap`은 쓰는 서비스에 맞게 고칩니다. 다른 서비스(OpenRouter 등)를 쓸 때는 `api_key_env` 이름도 함께 바꿉니다.
+3. `python -m pipeline.clients.llm --selftest`로 연결을 확인합니다.
+
+주의할 점:
+- **웹 검색이 없습니다.** 리서치 단계가 모델이 아는 내용으로만 사실(facts)을 만들기 때문에 틀린 숫자나 출처가 섞일 수 있습니다. 영상을 올리기 전에 `episodes/<id>/research/facts.json`을 직접 확인하세요. 실행 중 경고가 한 번 나옵니다.
+- 이미지 검수(`model_cheap`)는 이미지 입력을 받는 모델이어야 합니다.
+- 무료 요금제는 분당 호출·토큰 한도가 낮아서 429 오류가 날 수 있습니다. 자동으로 3번 재시도하고, 그래도 실패하면 그 단계부터 다시 실행합니다.
+- 이미지(Gemini)와 음성(ElevenLabs)은 이 설정과 별개입니다. 각각 키가 필요합니다.
+- 이 서비스는 비용을 $0으로 기록합니다(`pricing.yaml`에 단가가 없으므로).

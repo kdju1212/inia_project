@@ -1,0 +1,176 @@
+"""OpenAI 호환 LLM 클라이언트(Groq 등)를 가짜 세션으로 검증한다. 네트워크 호출과 과금은 없다."""
+
+from __future__ import annotations
+
+import json
+import logging
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from pydantic import BaseModel
+
+from pipeline.clients import get_client
+from pipeline.clients._retry import HTTPStatusError
+from pipeline.clients.llm import AnthropicLLMClient, LLMResponseError, OpenAICompatLLMClient, build_llm_client
+from pipeline.core.settings import llm_env_key, load_settings
+
+
+class _Out(BaseModel):
+    answer: str
+
+
+class _Resp:
+    def __init__(self, status: int = 200, body: dict | None = None):
+        self.status_code = status
+        self._body = body or {}
+        self.text = json.dumps(self._body)
+
+    def json(self) -> dict:
+        return self._body
+
+
+def _ok(content: str, finish: str = "stop") -> _Resp:
+    return _Resp(200, {
+        "choices": [{"message": {"content": content}, "finish_reason": finish}],
+        "usage": {"prompt_tokens": 11, "completion_tokens": 7},
+    })
+
+
+class _Session:
+    def __init__(self, *responses: _Resp):
+        self.responses = list(responses)
+        self.calls: list[dict] = []
+
+    def post(self, url, headers=None, json=None, timeout=None):  # noqa: A002
+        self.calls.append({"url": url, "headers": headers, "json": json})
+        return self.responses.pop(0)
+
+
+def _client(session: _Session, **kw) -> OpenAICompatLLMClient:
+    return OpenAICompatLLMClient(
+        "secret-key", "https://example.test/v1/", "main-model",
+        model_aliases={"claude-x": "main-model", "claude-cheap": "cheap-model"}, session=session, **kw,
+    )
+
+
+def _prompt_vars() -> dict:
+    return {"image_prompt": "x"}
+
+
+def test_complete_json_sends_system_prompt_json_mode_and_records_usage():
+    session = _Session(_ok('{"answer": "hi"}'))
+    client = _client(session)
+    data = client.complete_json("image_qc", _prompt_vars(), _Out, model="claude-cheap")
+    assert data == {"answer": "hi"}
+    call = session.calls[0]
+    assert call["url"] == "https://example.test/v1/chat/completions"
+    assert call["headers"]["Authorization"] == "Bearer secret-key"
+    assert call["json"]["model"] == "cheap-model"
+    assert call["json"]["response_format"] == {"type": "json_object"}
+    assert call["json"]["messages"][0]["role"] == "system"
+    assert client.last_usage.model == "cheap-model"
+    assert (client.last_usage.input_tokens, client.last_usage.output_tokens) == (11, 7)
+
+
+def test_json_mode_can_be_disabled():
+    session = _Session(_ok('{"answer": "hi"}'))
+    _client(session, json_mode=False).complete_json("image_qc", _prompt_vars(), _Out)
+    assert "response_format" not in session.calls[0]["json"]
+
+
+def test_invalid_json_is_repaired_once_then_fails():
+    session = _Session(_ok("not json"), _ok('```json\n{"answer": "fixed"}\n```'))
+    client = _client(session)
+    assert client.complete_json("image_qc", _prompt_vars(), _Out) == {"answer": "fixed"}
+    assert client.last_usage.input_tokens == 22  # 두 번 호출한 토큰이 모두 합산된다
+
+    session = _Session(_ok("bad"), _ok("still bad"))
+    with pytest.raises(LLMResponseError):
+        _client(session).complete_json("image_qc", _prompt_vars(), _Out)
+
+
+def test_truncated_response_raises():
+    with pytest.raises(LLMResponseError):
+        _client(_Session(_ok('{"answer"', finish="length"))).complete_json("image_qc", _prompt_vars(), _Out)
+
+
+def test_web_search_request_warns_once_and_sends_no_tools(caplog):
+    session = _Session(_ok('{"answer": "a"}'), _ok('{"answer": "b"}'))
+    client = _client(session)
+    with caplog.at_level(logging.WARNING):
+        client.complete_json("image_qc", _prompt_vars(), _Out, web_search=True, max_searches=5)
+        client.complete_json("image_qc", _prompt_vars(), _Out, web_search=True, max_searches=5)
+    assert sum("웹 검색을 지원하지 않습니다" in r.message for r in caplog.records) == 1
+    assert all("tools" not in c["json"] for c in session.calls)
+    assert client.last_usage.searches == 0
+
+
+def test_images_are_sent_as_data_uris(tmp_path: Path):
+    img = tmp_path / "a.png"
+    img.write_bytes(b"\x89PNG-fake")
+    session = _Session(_ok('{"answer": "a"}'))
+    _client(session).complete_json("image_qc", _prompt_vars(), _Out, images=[img])
+    content = session.calls[0]["json"]["messages"][1]["content"]
+    assert content[0]["image_url"]["url"].startswith("data:image/png;base64,")
+    assert content[-1]["type"] == "text"
+
+
+def test_auth_error_is_not_retried_and_hides_key():
+    session = _Session(_Resp(401, {"error": "bad key secret-key"}))
+    with pytest.raises(HTTPStatusError) as err:
+        _client(session).complete_json("image_qc", _prompt_vars(), _Out)
+    assert len(session.calls) == 1
+    assert "secret-key" not in str(err.value)
+
+
+def test_rate_limit_is_retried(monkeypatch):
+    session = _Session(_Resp(429, {"error": "slow down"}), _ok('{"answer": "a"}'))
+    client = _client(session)
+    client._post.retry.sleep = lambda _s: None  # type: ignore[attr-defined]
+    assert client.complete_json("image_qc", _prompt_vars(), _Out) == {"answer": "a"}
+    assert len(session.calls) == 2
+
+
+def _settings_with(tmp_path: Path, monkeypatch, provider: dict | None):
+    import shutil
+
+    import yaml
+
+    root = Path(__file__).resolve().parent.parent
+    for name in ("config.yaml", "rules.yaml"):
+        shutil.copy(root / name, tmp_path / name)
+    if provider is not None:
+        cfg = yaml.safe_load((tmp_path / "config.yaml").read_text(encoding="utf-8"))
+        cfg["llm_provider"].update(provider)
+        (tmp_path / "config.yaml").write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
+    monkeypatch.delenv("MOCK", raising=False)
+    return load_settings(tmp_path)
+
+
+def test_default_provider_is_anthropic(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    settings = _settings_with(tmp_path, monkeypatch, None)
+    assert llm_env_key(settings.config) == "ANTHROPIC_API_KEY"
+    assert not settings.is_mock("llm")
+    assert isinstance(build_llm_client(settings, {"ANTHROPIC_API_KEY": "k"}), AnthropicLLMClient)
+
+
+def test_openai_compat_provider_uses_its_own_key_and_model_aliases(tmp_path, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("GROQ_API_KEY", "g")
+    settings = _settings_with(tmp_path, monkeypatch, {"name": "openai_compat", "model": "m1", "model_cheap": "m2"})
+    assert llm_env_key(settings.config) == "GROQ_API_KEY"
+    assert not settings.is_mock("llm")  # Anthropic 키가 없어도 Groq 키가 있으면 실제 모드
+    client = get_client("llm", settings)
+    assert isinstance(client, OpenAICompatLLMClient)
+    assert client.resolve_model(settings.config["models"]["llm"]) == "m1"
+    assert client.resolve_model(settings.config["models"]["llm_cheap"]) == "m2"
+
+
+def test_openai_compat_without_key_falls_back_to_mock(tmp_path, monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    settings = _settings_with(tmp_path, monkeypatch, {"name": "openai_compat"})
+    assert settings.is_mock("llm")

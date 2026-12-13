@@ -64,9 +64,9 @@ def _build_real(name: str, settings: Settings) -> Any:
     """실제 API 클라이언트. 키는 .env(환경 변수)에서만 읽는다."""
     env = os.environ
     if name == "llm":
-        from pipeline.clients.llm import AnthropicLLMClient
+        from pipeline.clients.llm import build_llm_client
 
-        return AnthropicLLMClient(env["ANTHROPIC_API_KEY"], default_model=settings.config["models"]["llm"])
+        return build_llm_client(settings, env)
     if name == "images":
         from pipeline.clients.images import GeminiImageClient
 

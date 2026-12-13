@@ -1,4 +1,14 @@
 version: 1
+# LLM 서비스 선택. name: anthropic(기본, 웹 검색 지원) 또는 openai_compat(Groq 등 무료/저가 서비스).
+# openai_compat 는 웹 검색이 없어서 리서치 사실을 직접 검토해야 한다. 키는 .env 의 api_key_env 이름으로 둔다.
+llm_provider:
+  name: anthropic
+  # --- name 을 openai_compat 으로 바꿀 때 아래 값을 쓴다 (예: Groq) ---
+  base_url: "https://api.groq.com/openai/v1"
+  api_key_env: GROQ_API_KEY
+  model: "llama-3.3-70b-versatile"        # 대본, 리서치 등 (실제 제공 모델 이름은 서비스 콘솔에서 확인)
+  model_cheap: "llama-3.3-70b-versatile"  # 이미지 검수용은 이미지 입력을 받는 모델이어야 한다
+  json_mode: true
 models:
   llm: "claude-sonnet-5-5"          # Anthropic 모델 ID (2026-12 확인)
   llm_cheap: "claude-haiku-5-5"     # 이미지 검수 등 가벼운 작업용

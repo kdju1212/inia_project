@@ -23,6 +23,14 @@ PROVIDER_ENV_KEYS: dict[str, str] = {
 }
 
 
+def llm_env_key(config: dict) -> str:
+    """LLM 호출에 쓸 API 키의 .env 이름. config.yaml의 llm_provider로 정한다."""
+    provider = config.get("llm_provider") or {}
+    if provider.get("name", "anthropic") == "openai_compat":
+        return str(provider.get("api_key_env") or "GROQ_API_KEY")
+    return PROVIDER_ENV_KEYS["llm"]
+
+
 @dataclass
 class Settings:
     repo_root: Path
@@ -61,9 +69,10 @@ def load_settings(repo_root: Path | None = None) -> Settings:
     rules = yaml.safe_load(rules_path.read_text(encoding="utf-8")) or {}
 
     mock_all = os.getenv("MOCK", "0") == "1"
+    env_keys = {**PROVIDER_ENV_KEYS, "llm": llm_env_key(config)}
     mock_providers = {
         provider: not bool(os.getenv(env_key))
-        for provider, env_key in PROVIDER_ENV_KEYS.items()
+        for provider, env_key in env_keys.items()
     }
 
     return Settings(
