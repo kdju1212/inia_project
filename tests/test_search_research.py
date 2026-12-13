@@ -145,7 +145,7 @@ def test_s02_uses_search_client_when_llm_has_no_web_search(mock_settings):
     prompt_name, variables, opts = llm.calls[0]
     assert prompt_name == "research_from_results"
     assert opts["web_search"] is False
-    assert "https://example.com/mock/1/1" in variables["search_results"]
+    assert "https://source1.example.com/mock/1" in variables["search_results"]
     assert len(search.queries) == len(mock_settings.config["research"]["search_queries"])
     assert all("Amazon" in q and "Amazon Amazon" not in q for q in search.queries)
     saved = json.loads((episode_dir / "research" / "search_results.json").read_text(encoding="utf-8"))
@@ -188,3 +188,19 @@ def test_format_search_results_truncates_content():
 
     text = format_search_results([SearchResult("t", "https://a.test", "x" * 50)], max_chars=10)
     assert "x" * 10 in text and "x" * 11 not in text
+
+
+def test_confidence_recomputed_from_distinct_domains():
+    from pipeline.schemas.episode import Fact
+
+    def fact(fid, sources, conf):
+        return Fact(id=fid, claim="c", category="prep", sources=sources, source_count=len(sources),
+                    confidence=conf, varies_by_location=False)
+
+    known = {"https://www.a.test/1", "https://a.test/2", "https://b.test/1"}
+    kept = drop_unknown_sources([
+        fact("two_domains", ["https://www.a.test/1", "https://b.test/1"], "medium"),
+        fact("same_domain", ["https://www.a.test/1", "https://a.test/2"], "high"),
+        fact("model_low", ["https://www.a.test/1", "https://b.test/1"], "low"),
+    ], known)
+    assert {f.id: f.confidence for f in kept} == {"two_domains": "high", "same_domain": "medium", "model_low": "low"}
