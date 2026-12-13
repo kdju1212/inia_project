@@ -1,0 +1,644 @@
+{
+  "chapters": [
+    {
+      "id": "c01",
+      "title": "Intro",
+      "sentences": [
+        {
+          "id": "c01_s01",
+          "text": "Your first shift doesn't have to feel overwhelming if you know what's coming.",
+          "fact_ids": [],
+          "image_prompt": "A nervous new employee standing outside a workplace entrance looking up at the building",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c01_s02",
+          "text": "In the next few minutes, you'll walk through exactly what a typical first day looks like, from the night before to the moment you clock out.",
+          "fact_ids": [],
+          "image_prompt": "A friendly mascot character walking confidently toward a doorway with a clock icon overlay",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c01_s03",
+          "text": "By the end, you'll know what to pack, what to expect, and the mistakes most new hires make so you can avoid them.",
+          "fact_ids": [],
+          "image_prompt": "A checklist floating beside the mascot character with a warning sign icon nearby",
+          "emphasis": "avoid these mistakes",
+          "short_candidate": null
+        },
+        {
+          "id": "c01_s04",
+          "text": "None of this requires any special experience; it's simply a matter of knowing roughly what order things usually happen in.",
+          "fact_ids": [],
+          "image_prompt": "A friendly mascot character pointing at a simple numbered timeline floating in the air",
+          "emphasis": null,
+          "short_candidate": null
+        }
+      ]
+    },
+    {
+      "id": "c02",
+      "title": "The Night Before",
+      "sentences": [
+        {
+          "id": "c02_s01",
+          "text": "The night before your first shift is when most of the stress can be avoided.",
+          "fact_ids": [],
+          "image_prompt": "A cozy bedroom at night with clothes laid out on a chair",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c02_s02",
+          "text": "Start by planning your route to the job site and having a backup way to get there in case something goes wrong.",
+          "fact_ids": [
+            "f01"
+          ],
+          "image_prompt": "A map with a highlighted route and a backup bus icon",
+          "emphasis": null,
+          "short_candidate": "tip"
+        },
+        {
+          "id": "c02_s03",
+          "text": "Since travel plans can vary a lot depending on where you're located, it helps to do a practice drive or commute beforehand.",
+          "fact_ids": [
+            "f01"
+          ],
+          "image_prompt": "A mascot character driving a car following a GPS route at night",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c02_s04",
+          "text": "Check your employer's dress code or uniform policy and lay out appropriate clothing along with closed-toe shoes.",
+          "fact_ids": [
+            "f02"
+          ],
+          "image_prompt": "Clothes and closed-toe shoes laid out neatly on a bed",
+          "emphasis": "closed-toe shoes",
+          "short_candidate": "packing_list"
+        },
+        {
+          "id": "c02_s05",
+          "text": "Make sure your phone is fully charged and set aside a government-issued photo ID for onboarding paperwork.",
+          "fact_ids": [
+            "f03"
+          ],
+          "image_prompt": "A phone charging on a nightstand next to an ID card and a pen",
+          "emphasis": "charged phone and ID",
+          "short_candidate": "packing_list"
+        },
+        {
+          "id": "c02_s06",
+          "text": "A few minutes of preparation tonight means one less thing to worry about tomorrow morning.",
+          "fact_ids": [],
+          "image_prompt": "The mascot character smiling while setting an alarm clock",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c02_s07",
+          "text": "If you're not sure about the exact dress code, a safe default is simple, closed-toe shoes and clothing without any logos or slogans.",
+          "fact_ids": [
+            "f02"
+          ],
+          "image_prompt": "A simple outfit with plain closed-toe shoes laid out next to a question mark icon",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c02_s08",
+          "text": "It also helps to set out a small bag with your ID, your phone charger, and anything else the job listing mentioned bringing.",
+          "fact_ids": [
+            "f03"
+          ],
+          "image_prompt": "A small bag packed with an ID badge, a phone charger, and a notepad",
+          "emphasis": null,
+          "short_candidate": null
+        }
+      ]
+    },
+    {
+      "id": "c03",
+      "title": "Arriving On Site",
+      "sentences": [
+        {
+          "id": "c03_s01",
+          "text": "On the big day, aim to arrive at the entrance earlier than your scheduled start time.",
+          "fact_ids": [
+            "f04"
+          ],
+          "image_prompt": "A worker walking up to a building entrance in the early morning light",
+          "emphasis": "arrive early",
+          "short_candidate": null
+        },
+        {
+          "id": "c03_s02",
+          "text": "Exactly how early can depend on the location, so when in doubt, give yourself extra time for security checks or sign-in.",
+          "fact_ids": [
+            "f04"
+          ],
+          "image_prompt": "A security guard checking a clipboard at a front desk",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c03_s03",
+          "text": "At the door, you'll likely check in with a front desk, a security guard, or a sign-in kiosk.",
+          "fact_ids": [
+            "f05"
+          ],
+          "image_prompt": "A kiosk screen with a sign-in form glowing near the entrance",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c03_s04",
+          "text": "Don't be surprised if you're handed a visitor badge or a temporary ID until your official one is ready.",
+          "fact_ids": [
+            "f05"
+          ],
+          "image_prompt": "A hand receiving a paper visitor badge with a lanyard",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c03_s05",
+          "text": "After checking in, new hires are often guided to a break room or training area to wait for the next step.",
+          "fact_ids": [
+            "f06"
+          ],
+          "image_prompt": "A small group of new employees sitting in a break room waiting",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c03_s06",
+          "text": "This waiting period is a good time to review any paperwork you brought and mentally prepare for orientation.",
+          "fact_ids": [],
+          "image_prompt": "A new employee reviewing a folder of documents while seated",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c03_s07",
+          "text": "Since every site handles check-in a little differently, don't worry if the exact process looks different from what's described here.",
+          "fact_ids": [
+            "f05"
+          ],
+          "image_prompt": "Several different front-desk setups shown side by side with a reassuring checkmark",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c03_s08",
+          "text": "If you're unsure where to go after checking in, it's always fine to simply ask the front desk or security staff for directions.",
+          "fact_ids": [],
+          "image_prompt": "A new employee politely asking a security guard for directions",
+          "emphasis": null,
+          "short_candidate": "tip"
+        }
+      ]
+    },
+    {
+      "id": "c04",
+      "title": "Orientation",
+      "sentences": [
+        {
+          "id": "c04_s01",
+          "text": "Orientation is usually where the real first-day learning begins.",
+          "fact_ids": [],
+          "image_prompt": "A classroom-style training room with a presentation screen",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c04_s02",
+          "text": "Expect it to cover safety rules, company policies, and a general overview of how the facility is laid out.",
+          "fact_ids": [
+            "f07"
+          ],
+          "image_prompt": "A trainer pointing at a facility map on a screen",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c04_s03",
+          "text": "You'll probably watch a few training videos and sign some acknowledgment forms confirming you understood the material.",
+          "fact_ids": [
+            "f08"
+          ],
+          "image_prompt": "A new hire watching a training video on a tablet and signing a form",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c04_s04",
+          "text": "At some point, a trainer or supervisor is usually assigned to walk you through your very first tasks.",
+          "fact_ids": [
+            "f09"
+          ],
+          "image_prompt": "A friendly supervisor shaking hands with a new employee",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c04_s05",
+          "text": "This person becomes your go-to contact for questions during the first few days.",
+          "fact_ids": [
+            "f09"
+          ],
+          "image_prompt": "A trainer and new hire walking together through a hallway",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c04_s06",
+          "text": "Pay close attention here, since this is where the expectations for your role really start to take shape.",
+          "fact_ids": [],
+          "image_prompt": "A close-up of a new hire taking notes during orientation",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c04_s07",
+          "text": "Even if some of the material feels repetitive or slow, it's usually covering details that matter for safety and compliance.",
+          "fact_ids": [
+            "f08"
+          ],
+          "image_prompt": "A slide showing a safety checklist on a projector screen",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c04_s08",
+          "text": "Orientation length can range from under an hour to most of a shift, so pace yourself and don't worry if it takes a while.",
+          "fact_ids": [],
+          "image_prompt": "A clock on the wall of a training room showing time passing",
+          "emphasis": null,
+          "short_candidate": null
+        }
+      ]
+    },
+    {
+      "id": "c05",
+      "title": "Your First Tasks",
+      "sentences": [
+        {
+          "id": "c05_s01",
+          "text": "Once orientation wraps up, it's time to actually start working.",
+          "fact_ids": [],
+          "image_prompt": "A new employee stepping onto the workplace floor for the first time",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c05_s02",
+          "text": "Your very first tasks are usually kept simple and repetitive so you can get comfortable with the basic workflow.",
+          "fact_ids": [
+            "f10"
+          ],
+          "image_prompt": "A worker performing a simple repetitive task under supervision",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c05_s03",
+          "text": "A trainer will typically demonstrate a task first and then watch while you try it yourself.",
+          "fact_ids": [
+            "f11"
+          ],
+          "image_prompt": "A trainer demonstrating a task while a new hire observes closely",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c05_s04",
+          "text": "You might also be trained on scanning devices, handheld terminals, or other basic computer systems used on the job.",
+          "fact_ids": [
+            "f12"
+          ],
+          "image_prompt": "A worker holding a handheld scanning device and looking at the screen",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c05_s05",
+          "text": "It's completely normal to ask a lot of questions on your first day, and trainers genuinely expect it.",
+          "fact_ids": [
+            "f13"
+          ],
+          "image_prompt": "A new hire raising a hand to ask a question to a trainer",
+          "emphasis": "ask questions",
+          "short_candidate": "tip"
+        },
+        {
+          "id": "c05_s06",
+          "text": "Asking early saves you from repeating the same mistake later in the shift.",
+          "fact_ids": [],
+          "image_prompt": "A thought bubble showing a question mark above a worker's head",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c05_s07",
+          "text": "If a system or device feels confusing at first, that's expected; most new hires need a shift or two before it feels routine.",
+          "fact_ids": [
+            "f12"
+          ],
+          "image_prompt": "A worker slowly getting more comfortable using a handheld scanner over time",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c05_s08",
+          "text": "Moving a little slower but doing a task correctly is almost always better than rushing and making an avoidable error.",
+          "fact_ids": [
+            "f10"
+          ],
+          "image_prompt": "A worker carefully double-checking their work before moving on",
+          "emphasis": null,
+          "short_candidate": "tip"
+        }
+      ]
+    },
+    {
+      "id": "c06",
+      "title": "Breaks & Food",
+      "sentences": [
+        {
+          "id": "c06_s01",
+          "text": "At some point during your shift, you'll get a break.",
+          "fact_ids": [],
+          "image_prompt": "A clock showing a break time reminder",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c06_s02",
+          "text": "Break and meal periods are usually scheduled by a supervisor and might be staggered so the whole team isn't out at once.",
+          "fact_ids": [
+            "f14"
+          ],
+          "image_prompt": "A group of workers taking a staggered break in a break room",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c06_s03",
+          "text": "Depending on local labor rules and company policy, you may need to clock out and back in for unpaid meal breaks.",
+          "fact_ids": [
+            "f15"
+          ],
+          "image_prompt": "A worker clocking out at a time clock before heading to lunch",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c06_s04",
+          "text": "Bringing your own snack or meal on day one is a smart move, since you may not know what food options are nearby yet.",
+          "fact_ids": [],
+          "image_prompt": "A packed lunch bag sitting on a break room table",
+          "emphasis": null,
+          "short_candidate": "tip"
+        },
+        {
+          "id": "c06_s05",
+          "text": "Use this time to relax, rehydrate, and recharge before heading back to your station.",
+          "fact_ids": [],
+          "image_prompt": "A worker drinking water and stretching during a break",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c06_s06",
+          "text": "If you're not sure when or how long your break will be, it's completely fine to ask your trainer or supervisor directly.",
+          "fact_ids": [
+            "f14"
+          ],
+          "image_prompt": "A worker asking a supervisor a quick question about break timing",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c06_s07",
+          "text": "Some workplaces also have vending machines or a small cafeteria, so it's worth checking what's available nearby if you forget to pack something.",
+          "fact_ids": [],
+          "image_prompt": "A vending machine and a small cafeteria table inside a break room",
+          "emphasis": null,
+          "short_candidate": null
+        }
+      ]
+    },
+    {
+      "id": "c07",
+      "title": "End of Shift",
+      "sentences": [
+        {
+          "id": "c07_s01",
+          "text": "As your shift winds down, there are a few last steps before you can head home.",
+          "fact_ids": [],
+          "image_prompt": "A clock showing the end of a shift approaching",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c07_s02",
+          "text": "Most workplaces require you to clock out through a time clock or a mobile app.",
+          "fact_ids": [
+            "f18"
+          ],
+          "image_prompt": "A worker clocking out using a mobile phone app",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c07_s03",
+          "text": "Some roles also expect a brief debrief or handoff with the next shift's team before you leave.",
+          "fact_ids": [
+            "f19"
+          ],
+          "image_prompt": "Two workers talking briefly during a shift handoff",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c07_s04",
+          "text": "If you were given any equipment, like a scanner or a radio, returning it is usually one of the final steps.",
+          "fact_ids": [
+            "f20"
+          ],
+          "image_prompt": "A worker handing a scanner back to a supervisor at the end of a shift",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c07_s05",
+          "text": "Once that's done, you've officially survived your first shift.",
+          "fact_ids": [],
+          "image_prompt": "A tired but happy worker walking out of the building at sunset",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c07_s06",
+          "text": "It's also a good moment to jot down any questions that came up during the day so you can ask about them next time.",
+          "fact_ids": [
+            "f18"
+          ],
+          "image_prompt": "A worker writing a short note on their phone while walking to their car",
+          "emphasis": null,
+          "short_candidate": null
+        }
+      ]
+    },
+    {
+      "id": "c08",
+      "title": "Top 5 First-Day Mistakes",
+      "sentences": [
+        {
+          "id": "c08_s01",
+          "text": "Before you go, let's cover the mistakes that trip up the most new hires on day one.",
+          "fact_ids": [],
+          "image_prompt": "A warning sign icon next to a nervous new employee",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c08_s02",
+          "text": "Mistake one: forgetting required identification or paperwork, which can delay your entire onboarding process.",
+          "fact_ids": [
+            "f21"
+          ],
+          "image_prompt": "A worker patting their pockets, realizing they forgot their ID",
+          "emphasis": "forgetting your ID",
+          "short_candidate": "mistake"
+        },
+        {
+          "id": "c08_s03",
+          "text": "Mistake two: staying quiet instead of asking clarifying questions when you're unsure about a task.",
+          "fact_ids": [
+            "f22"
+          ],
+          "image_prompt": "A confused worker hesitating to raise a hand",
+          "emphasis": null,
+          "short_candidate": "mistake"
+        },
+        {
+          "id": "c08_s04",
+          "text": "Mistake three: showing up in the wrong footwear or clothing, which can get you sent home to change.",
+          "fact_ids": [
+            "f23"
+          ],
+          "image_prompt": "A worker looking down at sandals with a disapproving supervisor nearby",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c08_s05",
+          "text": "Mistake four: arriving right at your scheduled start time instead of earlier, which can cause you to miss check-in steps.",
+          "fact_ids": [
+            "f24"
+          ],
+          "image_prompt": "A worker rushing through a door exactly as a clock strikes the start time",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c08_s06",
+          "text": "Mistake five: assuming every workplace runs exactly the same way, when in reality a lot of these details vary by location.",
+          "fact_ids": [],
+          "image_prompt": "Several different workplace entrances shown side by side",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c08_s07",
+          "text": "Avoiding just these five mistakes will already put you ahead of a lot of first-day nerves.",
+          "fact_ids": [],
+          "image_prompt": "The mascot character giving a thumbs up in front of a checklist",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c08_s08",
+          "text": "None of these slip-ups are permanent, though; most supervisors have seen every one of them before from other new hires.",
+          "fact_ids": [],
+          "image_prompt": "A supervisor smiling patiently while a nervous new hire apologizes for a small mistake",
+          "emphasis": null,
+          "short_candidate": null
+        }
+      ]
+    },
+    {
+      "id": "c09",
+      "title": "Final Thoughts",
+      "sentences": [
+        {
+          "id": "c09_s01",
+          "text": "That's the full walkthrough of a typical first day, from the night before to clocking out.",
+          "fact_ids": [],
+          "image_prompt": "A recap montage of the mascot character at different stages of the day",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c09_s02",
+          "text": "Every workplace has its own quirks, but the basics you just learned apply almost everywhere.",
+          "fact_ids": [],
+          "image_prompt": "The mascot character standing confidently in front of a generic workplace building",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c09_s03",
+          "text": "If this helped you feel more prepared, stick around for more first-day guides on other jobs.",
+          "fact_ids": [],
+          "image_prompt": "A row of small icons representing different jobs with the mascot character waving",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c09_s04",
+          "text": "Good luck out there, and remember that feeling a little nervous on day one just means you're taking it seriously.",
+          "fact_ids": [],
+          "image_prompt": "The mascot character waving goodbye in front of a sunset",
+          "emphasis": null,
+          "short_candidate": null
+        },
+        {
+          "id": "c09_s05",
+          "text": "By your second or third shift, most of what felt unfamiliar today will already start to feel like routine.",
+          "fact_ids": [],
+          "image_prompt": "The mascot character confidently walking into the building on a later, sunnier day",
+          "emphasis": null,
+          "short_candidate": null
+        }
+      ]
+    }
+  ],
+  "title_candidates": [
+    "Your First Day as an Amazon Warehouse Associate",
+    "Amazon Warehouse Associate: Your First Day, Step by Step",
+    "First Day at Amazon Warehouse: What to Expect",
+    "5 Mistakes to Avoid on Your First Day at Amazon",
+    "Starting at Amazon Warehouse? Watch This First"
+  ],
+  "description": "A friendly, practical walkthrough of a typical first day as an Amazon Warehouse Associate -- from the night before through orientation, your first tasks, breaks, and clocking out. Exact steps can vary by site, but this covers what most new hires can expect.",
+  "tags": [
+    "amazon warehouse",
+    "amazon fc associate",
+    "first day at work",
+    "warehouse job",
+    "new job tips",
+    "what to expect first day",
+    "amazon jobs",
+    "entry level job",
+    "first day of work",
+    "job training",
+    "workplace orientation",
+    "warehouse associate"
+  ]
+}

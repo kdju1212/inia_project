@@ -1,0 +1,268 @@
+{
+  "facts": [
+    {
+      "id": "f01",
+      "claim": "Plan your route to the job site in advance and have a backup transportation option in case of delays.",
+      "category": "prep",
+      "confidence": "medium",
+      "varies_by_location": true,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f02",
+      "claim": "Check the company's dress code or uniform policy and prepare appropriate clothing and closed-toe shoes before your first day.",
+      "category": "prep",
+      "confidence": "high",
+      "varies_by_location": false,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f03",
+      "claim": "Charge your phone and bring a form of government-issued identification for onboarding paperwork.",
+      "category": "prep",
+      "confidence": "high",
+      "varies_by_location": false,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f04",
+      "claim": "Arrive at the designated entrance earlier than your scheduled start time to allow for security checks or sign-in.",
+      "category": "arrival",
+      "confidence": "medium",
+      "varies_by_location": true,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f05",
+      "claim": "Expect to check in with a front desk, security guard, or kiosk and receive a visitor or temporary badge.",
+      "category": "arrival",
+      "confidence": "medium",
+      "varies_by_location": true,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f06",
+      "claim": "New hires are usually directed to a break room or training area to wait before orientation begins.",
+      "category": "arrival",
+      "confidence": "medium",
+      "varies_by_location": true,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f07",
+      "claim": "Orientation typically covers safety rules, company policies, and an overview of the facility layout.",
+      "category": "orientation",
+      "confidence": "high",
+      "varies_by_location": false,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f08",
+      "claim": "You will likely watch training videos and sign acknowledgment forms during orientation.",
+      "category": "orientation",
+      "confidence": "high",
+      "varies_by_location": false,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f09",
+      "claim": "A trainer or supervisor is usually assigned to walk new hires through their first tasks.",
+      "category": "orientation",
+      "confidence": "low",
+      "varies_by_location": true,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f10",
+      "claim": "Your first tasks are generally simple and repetitive so you can learn the basic workflow before taking on more responsibility.",
+      "category": "tasks",
+      "confidence": "medium",
+      "varies_by_location": true,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f11",
+      "claim": "Expect a trainer to demonstrate a task first and then supervise you while you try it yourself.",
+      "category": "tasks",
+      "confidence": "high",
+      "varies_by_location": false,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f12",
+      "claim": "Scanning devices, handheld terminals, or computer systems are common tools you'll be trained to use on your first day.",
+      "category": "tasks",
+      "confidence": "medium",
+      "varies_by_location": true,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f13",
+      "claim": "It's normal to ask questions frequently on your first day; trainers expect new hires to need guidance.",
+      "category": "tasks",
+      "confidence": "high",
+      "varies_by_location": false,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f14",
+      "claim": "Break and meal periods are typically scheduled by a supervisor and may be staggered among the team.",
+      "category": "breaks",
+      "confidence": "medium",
+      "varies_by_location": true,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f15",
+      "claim": "You may need to clock out and back in for unpaid meal breaks depending on local labor law and company policy.",
+      "category": "breaks",
+      "confidence": "medium",
+      "varies_by_location": true,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f16",
+      "claim": "New hires usually complete direct deposit or pay card enrollment paperwork during onboarding.",
+      "category": "pay",
+      "confidence": "medium",
+      "varies_by_location": true,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f17",
+      "claim": "Pay schedules, such as weekly or biweekly, vary by employer, so confirm your specific pay schedule with HR.",
+      "category": "pay",
+      "confidence": "medium",
+      "varies_by_location": true,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f18",
+      "claim": "At the end of your shift, you'll likely clock out through a time clock or mobile app.",
+      "category": "end_of_shift",
+      "confidence": "high",
+      "varies_by_location": false,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f19",
+      "claim": "Some roles require a brief debrief or handoff with the next shift's team before you leave.",
+      "category": "end_of_shift",
+      "confidence": "medium",
+      "varies_by_location": true,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f20",
+      "claim": "Returning any borrowed equipment, such as a scanner or radio, is a common end-of-shift step.",
+      "category": "end_of_shift",
+      "confidence": "medium",
+      "varies_by_location": true,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f21",
+      "claim": "A common first-day mistake is forgetting required identification or paperwork, which can delay onboarding.",
+      "category": "mistakes",
+      "confidence": "high",
+      "varies_by_location": false,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f22",
+      "claim": "Not asking clarifying questions when unsure about a task is a frequent mistake that leads to errors later.",
+      "category": "mistakes",
+      "confidence": "high",
+      "varies_by_location": false,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f23",
+      "claim": "Wearing improper footwear or clothing that violates the dress code can cause a new hire to be sent home to change.",
+      "category": "mistakes",
+      "confidence": "medium",
+      "varies_by_location": true,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    },
+    {
+      "id": "f24",
+      "claim": "Arriving right at the scheduled start time instead of earlier can cause new hires to miss check-in procedures.",
+      "category": "mistakes",
+      "confidence": "medium",
+      "varies_by_location": true,
+      "sources": [
+        "SAMPLE - not verified"
+      ],
+      "source_count": 1
+    }
+  ]
+}
