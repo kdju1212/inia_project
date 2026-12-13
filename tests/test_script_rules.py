@@ -126,3 +126,17 @@ def test_unhedged_location_sentences():
         _sentence("c01_s02", "Start time can vary by site.", ["f01"]),
     )
     assert unhedged_location_sentences(chapters, [_fact("f01", varies=True)]) == ["c01_s01"]
+
+
+def test_facts_prompt_json_drops_sources_and_whitespace():
+    import json
+
+    from pipeline.core.script_rules import facts_prompt_json
+    from pipeline.schemas.episode import Fact
+
+    fact = Fact(id="f1", claim="c", category="prep", sources=["https://a.test/long/url"], source_count=1,
+                confidence="high", varies_by_location=True)
+    text = facts_prompt_json([fact])
+    assert "https://" not in text and " " not in text.replace('"c"', "")
+    assert json.loads(text) == [{"id": "f1", "claim": "c", "category": "prep", "confidence": "high",
+                                 "varies_by_location": True}]
