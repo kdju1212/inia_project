@@ -47,7 +47,8 @@ script:
   hook_seconds: 15
   tone: "friendly, practical, no hype"
 images:
-  provider: gemini                  # gemini 또는 placeholder(임시 단색 이미지, 비용 없음, 테스트용)
+  provider: cloudflare              # gemini(유료), cloudflare(무료 하루 한도), placeholder(임시 단색 이미지, 테스트용)
+  cloudflare_model: "@cf/black-forest-labs/flux-1-schnell"
   min_seconds_per_image: 6
   use_batch: true
   max_concurrency: 4                # 동기 경로에서 동시에 보내는 이미지 생성 요청 수

@@ -561,3 +561,61 @@ def test_elevenlabs_picks_premade_voice_when_voice_id_empty():
     assert client.default_voice_id() == "pre1"
     assert client.default_voice_id() == "pre1"
     assert session.gets == 1  # 한 번만 조회하고 재사용
+
+
+def test_cloudflare_image_client_crops_to_aspect(tmp_path):
+    import base64 as _b64
+    import io as _io
+
+    from PIL import Image as _Image
+
+    from pipeline.clients.images_cloudflare import CloudflareImageClient
+
+    buf = _io.BytesIO()
+    _Image.new("RGB", (1024, 1024), (200, 10, 10)).save(buf, format="JPEG")
+    body = {"result": {"image": _b64.b64encode(buf.getvalue()).decode()}, "success": True}
+
+    class _R:
+        status_code = 200
+        text = ""
+
+        def json(self):
+            return body
+
+    calls = []
+
+    class _S:
+        def post(self, url, headers=None, json=None, timeout=None):  # noqa: A002
+            calls.append((url, headers, json))
+            return _R()
+
+    client = CloudflareImageClient("acct", "tok", session=_S())
+    out = client.generate("x" * 3000, tmp_path / "a.png", "ignored", "16:9", [tmp_path / "ref.png"])
+    with _Image.open(out) as img:
+        assert img.size == (1024, 576)
+    out2 = client.generate("p", tmp_path / "b.png", "", "9:16")
+    with _Image.open(out2) as img:
+        assert img.size == (576, 1024)
+    url, headers, payload = calls[0]
+    assert url.endswith("/accounts/acct/ai/run/@cf/black-forest-labs/flux-1-schnell")
+    assert headers["Authorization"] == "Bearer tok"
+    assert len(payload["prompt"]) == 2048 and payload["steps"] == 4
+
+
+def test_cloudflare_missing_image_raises(tmp_path):
+    from pipeline.clients.images import ImageGenerationError
+    from pipeline.clients.images_cloudflare import CloudflareImageClient
+
+    class _R:
+        status_code = 200
+        text = ""
+
+        def json(self):
+            return {"success": False, "errors": [{"message": "blocked"}], "result": {}}
+
+    class _S:
+        def post(self, *a, **k):
+            return _R()
+
+    with pytest.raises(ImageGenerationError):
+        CloudflareImageClient("a", "t", session=_S()).generate("p", tmp_path / "x.png")
