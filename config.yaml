@@ -56,7 +56,7 @@ images:
 shorts:
   count: 2
   type_weights: {mistake: 1.0, packing_list: 1.0, tip: 1.0}
-  max_seconds: 30
+  max_seconds: 85  # 본문 상한(초). 앞에 붙는 훅 2~3초를 더해도 1분 30초 미만
 title:
   patterns_weight: {question: 1.0, how_to: 1.0, mistakes: 1.0, first_day: 1.0}
 thumbnail:

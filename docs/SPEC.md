@@ -5,7 +5,7 @@
 - 미국 시청자 대상 유튜브 채널 "First Day Guide" 운영 자동화
 - 포맷: 특정 직업/회사의 **첫 출근 날을 도착부터 퇴근까지 순서대로** 알려주는 정보형 영상
   - 예: Amazon 물류센터, Amazon Flex, UPS 상하차, Walmart, Target, Costco, Starbucks, McDonald's, Chick-fil-A, CNA, 신규 간호사, CDL 교육
-- 매일 1회 실행: 롱폼 1편(10~15분, 1920x1080) + 숏폼 2~3개(1080x1920, 약 30초 (훅 포함 33초 안팎))
+- 매일 1회 실행: 롱폼 1편(10~15분, 1920x1080) + 숏폼 2~3개(1080x1920, 길이는 장면에 맞게 자동, 훅 포함 1분 30초 미만)
 - 업로드: 유튜브(롱폼, 쇼츠), 인스타그램 릴스(숏폼). 틱톡은 2차 확장 대상
 - 주 1회 YouTube Analytics 데이터를 수집해 `config.yaml`을 자동 조정
 - 사람 개입 없이 돌아가되, 품질 게이트에 걸리면 해당 주제를 보류하고 다음 주제로 넘어간다
@@ -244,7 +244,7 @@ images:
 shorts:
   count: 2
   type_weights: {mistake: 1.0, packing_list: 1.0, tip: 1.0}
-  max_seconds: 30
+  max_seconds: 85
 title:
   patterns_weight: {question: 1.0, how_to: 1.0, mistakes: 1.0, first_day: 1.0}
 thumbnail:
