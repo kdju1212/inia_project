@@ -5,7 +5,7 @@
 - 미국 시청자 대상 유튜브 채널 "First Day Guide" 운영 자동화
 - 포맷: 특정 직업/회사의 **첫 출근 날을 도착부터 퇴근까지 순서대로** 알려주는 정보형 영상
   - 예: Amazon 물류센터, Amazon Flex, UPS 상하차, Walmart, Target, Costco, Starbucks, McDonald's, Chick-fil-A, CNA, 신규 간호사, CDL 교육
-- 매일 1회 실행: 롱폼 1편(10~15분, 1920x1080) + 숏폼 2~3개(1080x1920, 30~60초)
+- 매일 1회 실행: 롱폼 1편(10~15분, 1920x1080) + 숏폼 2~3개(1080x1920, 약 30초 (훅 포함 33초 안팎))
 - 업로드: 유튜브(롱폼, 쇼츠), 인스타그램 릴스(숏폼). 틱톡은 2차 확장 대상
 - 주 1회 YouTube Analytics 데이터를 수집해 `config.yaml`을 자동 조정
 - 사람 개입 없이 돌아가되, 품질 게이트에 걸리면 해당 주제를 보류하고 다음 주제로 넘어간다
@@ -244,7 +244,7 @@ images:
 shorts:
   count: 2
   type_weights: {mistake: 1.0, packing_list: 1.0, tip: 1.0}
-  max_seconds: 50
+  max_seconds: 30
 title:
   patterns_weight: {question: 1.0, how_to: 1.0, mistakes: 1.0, first_day: 1.0}
 thumbnail:
@@ -301,7 +301,7 @@ improve:
 
 - Landscape 1920x1080 30fps, Vertical 1080x1920 30fps
 - 장면: 이미지에 느린 줌인/패닝(Ken Burns) 랜덤, 장면 전환 0.3초 크로스페이드
-- 자막: 문장 단위, 하단 중앙, 흰 글씨 + 검은 반투명 박스. `emphasis`는 화면 상단에 크게 카운트업/팝 애니메이션
+- 자막: 문장 단위, 긴 문장은 한 줄 조각(가로 52자, 세로 30자 이내)으로 나눠 글자 수 비율로 차례로 표시, 하단 중앙, 흰 글씨 + 검은 반투명 박스. `emphasis`는 화면 상단에 크게 카운트업/팝 애니메이션
 - 챕터 카드는 쓰지 않음 (짧은 챕터에서 검은 화면이 길어져 제거)
 - BGM: `data/assets/bgm/` 중 랜덤, 내레이션 구간 자동 볼륨 다운(-18dB 수준)
 - 하단 구석 작은 채널 워터마크

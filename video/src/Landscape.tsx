@@ -7,6 +7,9 @@ import { EmphasisPop } from "./components/EmphasisPop";
 import { Watermark } from "./components/Watermark";
 import { bgmVolumeAtFrame, narrationFrameRanges, FrameRange } from "./audio";
 
+// 자막 한 줄 최대 글자 수 (글자 크기 40px 기준, 화면 폭 안에 한 줄로 들어가게)
+const SUBTITLE_MAX_CHARS = 52;
+
 export const Landscape: React.FC<EpisodeVideoProps> = (props) => {
   const { fps } = useVideoConfig();
   const { sentences, audioTracks, bgmPath, watermarkPath } = props;
@@ -29,7 +32,12 @@ export const Landscape: React.FC<EpisodeVideoProps> = (props) => {
               seed={sentence.id}
               durationInFrames={durationInFrames}
             />
-            <Subtitle text={sentence.text} position="bottom" />
+            <Subtitle
+              text={sentence.text}
+              position="bottom"
+              durationInFrames={durationInFrames}
+              maxChars={SUBTITLE_MAX_CHARS}
+            />
             {sentence.emphasis ? <EmphasisPop text={sentence.emphasis} /> : null}
           </Sequence>
         );
