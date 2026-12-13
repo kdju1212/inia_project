@@ -22,7 +22,7 @@ class MockSearchClient:
         return [
             SearchResult(
                 title=f"Mock result {n}-{i}",
-                url=f"https://example.com/mock/{n}/{i}",
+                url=f"https://source{i}.example.com/mock/{n}",
                 content=f"Mock content for '{query}' (result {i}).",
             )
             for i in range(1, min(max_results, 2) + 1)

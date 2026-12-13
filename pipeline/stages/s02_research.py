@@ -5,6 +5,7 @@ import logging
 import sqlite3
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from pipeline.clients.llm import NO_COMPANY
 from pipeline.clients.search import SearchResult
@@ -184,6 +185,10 @@ def run(
             facts = drop_unknown_sources(facts, {r.url for r in results})
         episode.facts = facts
         logger.info("사실 %d개 확보", len(facts))
+        for category in REQUIRED_CATEGORIES:
+            in_cat = [f for f in facts if f.category == category]
+            logger.info("  %s: %d개 (high %d개)", category, len(in_cat),
+                        sum(f.confidence == "high" for f in in_cat))
         check_gate_g1(facts)
 
     return execute_stage(STAGE, episode_dir, settings, work, force=force)
@@ -204,9 +209,26 @@ def drop_unknown_sources(facts: list[Fact], known_urls: set[str]) -> list[Fact]:
             continue
         if len(sources) != len(fact.sources):
             logger.warning("검색 결과에 없는 출처 제거: %s", fact.id)
-            fact = fact.model_copy(update={"sources": sources, "source_count": len(sources)})
-        kept.append(fact)
+        fact = fact.model_copy(update={"sources": sources, "source_count": len(sources)})
+        kept.append(_confidence_from_sources(fact))
     return kept
+
+
+def _domain(url: str) -> str:
+    host = urlparse(url.strip()).netloc.lower()
+    return host[4:] if host.startswith("www.") else host
+
+
+def _confidence_from_sources(fact: Fact) -> Fact:
+    """출처가 모두 실제 검색 결과일 때 프롬프트 규칙을 코드로 적용한다:
+    서로 다른 사이트 2곳 이상이면 high, 1곳이면 medium. 모델이 low로 본 것은 그대로 둔다."""
+    if fact.confidence == "low":
+        return fact
+    domains = {_domain(s) for s in fact.sources if _domain(s)}
+    confidence = "high" if len(domains) >= 2 else "medium"
+    if confidence != fact.confidence:
+        fact = fact.model_copy(update={"confidence": confidence})
+    return fact
 
 
 app = stage_app(STAGE, run)
