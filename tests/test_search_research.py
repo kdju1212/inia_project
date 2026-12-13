@@ -204,3 +204,15 @@ def test_confidence_recomputed_from_distinct_domains():
         fact("model_low", ["https://www.a.test/1", "https://b.test/1"], "low"),
     ], known)
     assert {f.id: f.confidence for f in kept} == {"two_domains": "high", "same_domain": "medium", "model_low": "low"}
+
+
+def test_g1_threshold_is_configurable():
+    from pipeline.schemas.episode import Fact
+    from pipeline.stages.base import HoldError
+    from pipeline.stages.s02_research import check_gate_g1
+
+    facts = [Fact(id="f1", claim="c", category="prep", sources=["https://a.test"], source_count=1,
+                  confidence="high", varies_by_location=False)]
+    with pytest.raises(HoldError):
+        check_gate_g1(facts)
+    check_gate_g1(facts, max_weak=7)
