@@ -13,6 +13,10 @@ on:
         description: "true 면 API 키 없이 목 모드로 실행 (워크플로 점검용, 비용 없음)"
         type: boolean
         default: true
+      placeholder_images:
+        description: "true 면 이미지를 임시 단색 이미지로 (Gemini 호출 안 함, 비용 없음)"
+        type: boolean
+        default: false
       quick:
         description: "true 면 짧은 테스트 영상 (대본 약 30초, 숏폼 1개). 이 실행에서만 설정을 바꾼다"
         type: boolean
@@ -79,6 +83,20 @@ jobs:
           yaml.dump(cfg, path)
           PY
           grep -nE "target_minutes|hook_seconds|^  count|g1_max|max_tokens" config.yaml
+
+      - name: 임시 이미지 설정 (이 실행에서만)
+        if: ${{ inputs.placeholder_images }}
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from ruamel.yaml import YAML
+          yaml = YAML()
+          path = Path("config.yaml")
+          cfg = yaml.load(path)
+          cfg["images"]["provider"] = "placeholder"
+          yaml.dump(cfg, path)
+          PY
+          grep -n "provider: placeholder" config.yaml
 
       - name: 목 모드 테스트
         if: ${{ inputs.mock }}

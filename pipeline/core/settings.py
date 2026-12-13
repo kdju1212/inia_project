@@ -75,6 +75,9 @@ def load_settings(repo_root: Path | None = None) -> Settings:
         provider: not bool(os.getenv(env_key))
         for provider, env_key in env_keys.items()
     }
+    # images.provider: placeholder 이면 키가 있어도 이미지는 임시(단색+글자) 이미지로 만든다 (테스트용, 비용 없음)
+    if (config.get("images") or {}).get("provider") == "placeholder":
+        mock_providers["images"] = True
 
     return Settings(
         repo_root=root,
