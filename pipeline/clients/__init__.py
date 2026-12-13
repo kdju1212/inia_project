@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -56,7 +57,48 @@ def get_client(name: str, settings: Settings) -> Any:
 
     if settings.is_mock(name):
         return _build_mock(name)
+    return _build_real(name, settings)
 
-    raise NotImplementedError(
-        f"'{name}' 클라이언트의 실제 구현은 아직 없습니다 (Phase 8에서 추가 예정)."
-    )
+
+def _build_real(name: str, settings: Settings) -> Any:
+    """실제 API 클라이언트. 키는 .env(환경 변수)에서만 읽는다."""
+    env = os.environ
+    if name == "llm":
+        from pipeline.clients.llm import AnthropicLLMClient
+
+        return AnthropicLLMClient(env["ANTHROPIC_API_KEY"], default_model=settings.config["models"]["llm"])
+    if name == "images":
+        from pipeline.clients.images import GeminiImageClient
+
+        return GeminiImageClient(env["GEMINI_API_KEY"])
+    if name == "tts":
+        from pipeline.clients.tts import ElevenLabsTTSClient
+
+        return ElevenLabsTTSClient(env["ELEVENLABS_API_KEY"])
+    if name == "youtube":
+        from pipeline.clients.youtube import YouTubeDataClient
+
+        return YouTubeDataClient()
+    if name == "analytics":
+        from pipeline.clients.analytics import YouTubeAnalyticsClient
+
+        return YouTubeAnalyticsClient()
+    if name == "instagram":
+        from pipeline.clients.instagram import InstagramGraphClient
+
+        return InstagramGraphClient(env.get("IG_USER_ID", ""), env["IG_ACCESS_TOKEN"])
+    if name == "storage":
+        from pipeline.clients.storage import S3StorageClient
+
+        return S3StorageClient(
+            env.get("STORAGE_ENDPOINT", ""),
+            env.get("STORAGE_BUCKET", ""),
+            env["STORAGE_ACCESS_KEY"],
+            env.get("STORAGE_SECRET_KEY", ""),
+            env.get("STORAGE_PUBLIC_BASE_URL", ""),
+        )
+    if name == "telegram":
+        from pipeline.clients.telegram import TelegramBotClient
+
+        return TelegramBotClient(env["TELEGRAM_BOT_TOKEN"], env.get("TELEGRAM_CHAT_ID", ""))
+    raise ValueError(f"알 수 없는 클라이언트 이름: {name}")  # pragma: no cover

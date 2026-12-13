@@ -29,10 +29,19 @@ def test_get_client_returns_mock_for_specific_provider():
     assert isinstance(client, MockTelegramClient)
 
 
-def test_get_client_raises_not_implemented_when_not_mock():
-    settings = _settings(mock_all=False, mock_providers={"llm": False})
-    with pytest.raises(NotImplementedError):
-        get_client("llm", settings)
+def test_get_client_builds_real_client_when_key_present(monkeypatch):
+    from pipeline.clients.llm import AnthropicLLMClient
+    from pipeline.clients.telegram import TelegramBotClient
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-real")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:fake")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "42")
+    settings = _settings(mock_all=False, mock_providers={"llm": False, "telegram": False})
+    settings.config = {"models": {"llm": "claude-sonnet-5-5"}}
+    llm = get_client("llm", settings)
+    assert isinstance(llm, AnthropicLLMClient)
+    assert llm.default_model == "claude-sonnet-5-5"
+    assert isinstance(get_client("telegram", settings), TelegramBotClient)
 
 
 def test_get_client_unknown_name_raises_value_error():

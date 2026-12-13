@@ -18,6 +18,9 @@ class MockAnalyticsClient:
                 "subscribers_gained": rng.randint(0, 50),
                 "likes": rng.randint(0, views // 10 + 1),
                 "comments": rng.randint(0, views // 50 + 1),
+                # 실제 API(reports.query)로는 받을 수 없는 지표라 실제 구현과 똑같이 None
+                "impressions": None,
+                "impressions_ctr": None,
             }
         return result
 
@@ -46,3 +49,8 @@ class MockAnalyticsClient:
             }
             for source, share in zip(sources, shares)
         ]
+
+    def search_terms(self, video_id: str) -> list[dict]:
+        rng = random.Random(f"{video_id}-search")
+        terms = ["first day at work", "what to expect first day", "first day tips", "new job orientation"]
+        return [{"term": term, "views": rng.randint(1, 200)} for term in terms]

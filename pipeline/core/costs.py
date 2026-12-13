@@ -32,6 +32,12 @@ def _compute_usd(pricing: dict, provider: str, model: str | None, unit: str, qua
             return quantity / 1_000_000 * model_pricing.get("input_per_mtok_usd", 0)
         if unit == "output_tokens":
             return quantity / 1_000_000 * model_pricing.get("output_per_mtok_usd", 0)
+        input_rate = model_pricing.get("input_per_mtok_usd", 0)
+        if unit == "cache_write_tokens":
+            # 5분 캐시 쓰기는 입력 단가의 1.25배 (pricing.yaml에 따로 적으면 그 값을 쓴다)
+            return quantity / 1_000_000 * model_pricing.get("cache_write_per_mtok_usd", input_rate * 1.25)
+        if unit == "cache_read_tokens":
+            return quantity / 1_000_000 * model_pricing.get("cache_read_per_mtok_usd", input_rate * 0.1)
         return 0.0
 
     if provider == "gemini":
@@ -109,6 +115,8 @@ class CostRecorder:
         return (
             self.record("anthropic", model, "input_tokens", getattr(usage, "input_tokens", 0))
             + self.record("anthropic", model, "output_tokens", getattr(usage, "output_tokens", 0))
+            + self.record("anthropic", model, "cache_write_tokens", getattr(usage, "cache_write_tokens", 0))
+            + self.record("anthropic", model, "cache_read_tokens", getattr(usage, "cache_read_tokens", 0))
             + self.record("anthropic", None, "searches", getattr(usage, "searches", 0))
         )
 

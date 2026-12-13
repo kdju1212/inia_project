@@ -1,7 +1,7 @@
 version: 1
 models:
-  llm: "claude-sonnet-5-5"          # 실제 사용 가능한 모델명으로 교체
-  llm_cheap: "claude-haiku-5-5"
+  llm: "claude-sonnet-5-5"          # Anthropic 모델 ID (2026-12 확인)
+  llm_cheap: "claude-haiku-5-5"     # 이미지 검수 등 가벼운 작업용
   image_scene: "gemini-3.1-flash-lite-image"   # 확인 후 교체
   image_thumb: "gemini-3-pro-image"            # 확인 후 교체
   tts_voice_id: ""

@@ -1,11 +1,18 @@
 from __future__ import annotations
 
+import base64
+import json
+import logging
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
+
+from pipeline.clients._retry import PermanentAPIError, api_retry
+
+logger = logging.getLogger(__name__)
 
 PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
 # 특정 회사가 없는 직무(예: CNA)일 때 프롬프트의 {{company}} 자리에 넣는 값
@@ -38,6 +45,8 @@ class LLMUsage:
     input_tokens: int = 0
     output_tokens: int = 0
     searches: int = 0
+    cache_write_tokens: int = 0
+    cache_read_tokens: int = 0
 
 
 class LLMClient(Protocol):
@@ -53,3 +62,225 @@ class LLMClient(Protocol):
         max_searches: int = 0,
         images: list[Path] | None = None,
     ) -> dict: ...
+
+
+# ---------------------------------------------------------------------------
+# 실제 구현: Anthropic Messages API
+# ---------------------------------------------------------------------------
+
+# 웹 검색 서버 도구. Claude 4.6 이후 모델용 현재 버전(동적 필터링 포함).
+WEB_SEARCH_TOOL_TYPE = "web_search_20260318"
+# 거절(refusal) 시 서버가 대체 모델로 다시 시도하게 하는 베타 기능
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
+SYSTEM_PROMPT_NAME = "_system"
+DEFAULT_MAX_TOKENS = 32000
+MAX_PAUSE_CONTINUATIONS = 5
+JSON_REPAIR_ATTEMPTS = 1
+_MEDIA_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+
+
+class LLMResponseError(PermanentAPIError):
+    """응답이 거절됐거나, 잘렸거나, JSON 스키마를 끝내 맞추지 못했을 때."""
+
+
+def extract_json(text: str) -> Any:
+    """모델 응답 텍스트에서 JSON 값 하나를 꺼낸다 (```json 펜스, 앞뒤 잡담 허용)."""
+    fenced = re.search(r"```(?:json)?\s*(.*?)```", text, flags=re.DOTALL)
+    candidates = [fenced.group(1)] if fenced else []
+    candidates.append(text)
+    decoder = json.JSONDecoder()
+    for candidate in candidates:
+        for index, char in enumerate(candidate):
+            if char not in "{[":
+                continue
+            try:
+                value, _ = decoder.raw_decode(candidate[index:])
+                return value
+            except json.JSONDecodeError:
+                continue
+    raise ValueError("응답에서 JSON을 찾지 못했습니다.")
+
+
+def _image_block(path: Path) -> dict:
+    media_type = _MEDIA_TYPES.get(path.suffix.lower())
+    if media_type is None:
+        raise ValueError(f"지원하지 않는 이미지 형식: {path.suffix}")
+    data = base64.standard_b64encode(path.read_bytes()).decode("ascii")
+    return {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": data}}
+
+
+def _final_text(content: list[Any]) -> str:
+    """마지막 웹 검색 결과 뒤에 나온 text 블록들을 이어 붙인다 (인용 때문에 여러 블록으로 쪼개질 수 있음)."""
+    last_tool_index = -1
+    for index, block in enumerate(content):
+        if getattr(block, "type", "") in ("web_search_tool_result", "server_tool_use"):
+            last_tool_index = index
+    texts = [
+        block.text
+        for block in content[last_tool_index + 1:]
+        if getattr(block, "type", "") == "text"
+    ]
+    if not texts:
+        texts = [block.text for block in content if getattr(block, "type", "") == "text"]
+    return "".join(texts)
+
+
+class AnthropicLLMClient:
+    """LLMClient의 실제 구현.
+
+    - system 프롬프트(prompts/_system.md)에 cache_control을 걸어 캐시한다. 다만 모델별 최소
+      캐시 길이(수천 토큰)보다 짧으면 API가 조용히 캐시하지 않는다.
+    - 웹 검색은 서버 도구(web_search_20260318)로, max_uses로 횟수를 제한한다.
+    - usage에서 입력/출력/캐시 토큰과 검색 횟수를 읽어 last_usage에 담는다 (단계가 비용 기록).
+    - SDK 자체 재시도는 끄고(max_retries=0) tenacity(api_retry)로 재시도한다.
+    """
+
+    def __init__(self, api_key: str, default_model: str, max_tokens: int = DEFAULT_MAX_TOKENS, sdk_client: Any = None):
+        if sdk_client is None:
+            import anthropic
+
+            sdk_client = anthropic.Anthropic(api_key=api_key, max_retries=0, timeout=900.0)
+        self._client = sdk_client
+        self.default_model = default_model
+        self.max_tokens = max_tokens
+        self.last_usage: LLMUsage | None = None
+        self._system = [
+            {
+                "type": "text",
+                "text": render_prompt(SYSTEM_PROMPT_NAME, {}),
+                "cache_control": {"type": "ephemeral"},
+            }
+        ]
+
+    @api_retry
+    def _request(self, **params: Any) -> Any:
+        with self._client.beta.messages.stream(**params) as stream:
+            return stream.get_final_message()
+
+    def _run(self, model: str, messages: list[dict], tools: list[dict] | None, usage: LLMUsage) -> Any:
+        params: dict[str, Any] = {
+            "model": model,
+            "max_tokens": self.max_tokens,
+            "system": self._system,
+            "messages": messages,
+            "betas": [FALLBACK_BETA],
+            "fallbacks": "default",
+        }
+        if tools:
+            params["tools"] = tools
+
+        for _ in range(MAX_PAUSE_CONTINUATIONS + 1):
+            message = self._request(**params)
+            self._add_usage(usage, message)
+            if message.stop_reason != "pause_turn":
+                break
+            # 서버 도구 루프가 중간에 멈춤: 지금까지의 응답을 붙여 그대로 이어 간다
+            messages = [*messages, {"role": "assistant", "content": message.content}]
+            params["messages"] = messages
+        else:
+            raise LLMResponseError("pause_turn이 너무 많이 반복되었습니다.")
+
+        if message.stop_reason == "refusal":
+            details = getattr(message, "stop_details", None)
+            category = getattr(details, "category", None)
+            raise LLMResponseError(f"모델이 요청을 거절했습니다 (category={category}).")
+        if message.stop_reason == "max_tokens":
+            raise LLMResponseError(f"응답이 max_tokens({self.max_tokens})에서 잘렸습니다.")
+        return message
+
+    @staticmethod
+    def _add_usage(usage: LLMUsage, message: Any) -> None:
+        raw = getattr(message, "usage", None)
+        usage.model = getattr(message, "model", None) or usage.model  # 대체 모델로 처리됐으면 그 모델 단가로
+        if raw is None:
+            return
+        usage.input_tokens += getattr(raw, "input_tokens", 0) or 0
+        usage.output_tokens += getattr(raw, "output_tokens", 0) or 0
+        usage.cache_write_tokens += getattr(raw, "cache_creation_input_tokens", 0) or 0
+        usage.cache_read_tokens += getattr(raw, "cache_read_input_tokens", 0) or 0
+        server_tool_use = getattr(raw, "server_tool_use", None)
+        usage.searches += getattr(server_tool_use, "web_search_requests", 0) or 0
+
+    def complete_json(
+        self,
+        prompt_name: str,
+        variables: dict[str, object],
+        schema: type[BaseModel],
+        model: str | None = None,
+        web_search: bool = False,
+        max_searches: int = 0,
+        images: list[Path] | None = None,
+    ) -> dict | list:
+        model = model or self.default_model
+        prompt = render_prompt(prompt_name, variables)
+        content: list[dict] = [_image_block(path) for path in images or []]
+        content.append({"type": "text", "text": prompt})
+        messages: list[dict] = [{"role": "user", "content": content}]
+
+        tools = None
+        if web_search and max_searches > 0:
+            tools = [{"type": WEB_SEARCH_TOOL_TYPE, "name": "web_search", "max_uses": max_searches}]
+
+        usage = LLMUsage(model=model)
+        self.last_usage = usage  # 실패해도 이미 쓴 토큰은 기록되도록 먼저 연결
+        last_error: Exception | None = None
+        for attempt in range(JSON_REPAIR_ATTEMPTS + 1):
+            message = self._run(model, messages, tools, usage)
+            text = _final_text(message.content)
+            try:
+                data = extract_json(text)
+                schema.model_validate(data)
+                logger.info(
+                    "LLM %s 완료: model=%s in=%d out=%d cache_r=%d cache_w=%d searches=%d",
+                    prompt_name, usage.model, usage.input_tokens, usage.output_tokens,
+                    usage.cache_read_tokens, usage.cache_write_tokens, usage.searches,
+                )
+                return data
+            except (ValueError, ValidationError) as exc:
+                last_error = exc
+                logger.warning("LLM %s 응답 JSON 검증 실패 (시도 %d): %s", prompt_name, attempt + 1, str(exc)[:500])
+                # 같은 대화에 이어서 고쳐 달라고 한다. 검색은 다시 하지 않는다.
+                messages = [
+                    *messages,
+                    {"role": "assistant", "content": message.content},
+                    {
+                        "role": "user",
+                        "content": (
+                            "Your previous reply did not match the required JSON schema. Error:\n"
+                            f"{str(exc)[:2000]}\n"
+                            "Reply again with only the corrected JSON value."
+                        ),
+                    },
+                ]
+                tools = None
+        raise LLMResponseError(f"{prompt_name}: JSON 스키마를 맞추지 못했습니다: {last_error}")
+
+    def ping(self, model: str) -> str:
+        """selftest용 최소 호출."""
+        message = self._request(
+            model=model,
+            max_tokens=256,
+            output_config={"effort": "low"},
+            messages=[{"role": "user", "content": "Reply with the single word OK."}],
+        )
+        usage = LLMUsage(model=model)
+        self._add_usage(usage, message)
+        self.last_usage = usage
+        return f"model={message.model} text={_final_text(message.content)[:40]!r} in={usage.input_tokens} out={usage.output_tokens}"
+
+
+def _selftest() -> str:
+    from pipeline.clients.selftest import require_env
+    from pipeline.core.settings import load_settings
+
+    env = require_env("ANTHROPIC_API_KEY")
+    settings = load_settings()
+    model = settings.config.get("models", {}).get("llm_cheap") or settings.config["models"]["llm"]
+    client = AnthropicLLMClient(env["ANTHROPIC_API_KEY"], default_model=model)
+    return client.ping(model)
+
+
+if __name__ == "__main__":
+    from pipeline.clients.selftest import selftest_main
+
+    selftest_main("llm", _selftest)
