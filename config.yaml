@@ -26,7 +26,8 @@ research:
   max_searches: 25
   # 웹 검색 도구가 없는 LLM(llm_provider: openai_compat)일 때 search 클라이언트로 먼저 돌릴 검색어.
   # {job}, {company}는 주제에 맞게 바뀐다. 회사가 없는 직무는 {company}가 빈 문자열이 된다.
-  results_per_query: 3
+  results_per_query: 4
+  result_chars: 700                 # 검색 결과 하나당 프롬프트에 넣을 본문 길이 (무료 LLM 토큰 한도 고려)
   search_queries:
     - "{company} {job} first day what to expect"
     - "{company} {job} orientation first day reddit"
@@ -36,6 +37,9 @@ research:
     - "{company} {job} end of shift clock out"
     - "{company} {job} new hire mistakes tips"
     - "{company} {job} pay schedule new hire"
+    - "{company} {job} orientation what happens first day"
+    - "{company} {job} first day mistakes to avoid"
+    - "{company} {job} first week advice new hire"
 script:
   target_minutes: 8
   hook_seconds: 15

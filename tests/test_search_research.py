@@ -181,3 +181,10 @@ def test_mock_llm_keeps_native_research_path(mock_settings):
     episode = s02_research.run(episode_dir, mock_settings, clients={"search": search})
     assert episode.stages["s02_research"].status == "done"
     assert search.queries == []
+
+
+def test_format_search_results_truncates_content():
+    from pipeline.stages.s02_research import format_search_results
+
+    text = format_search_results([SearchResult("t", "https://a.test", "x" * 50)], max_chars=10)
+    assert "x" * 10 in text and "x" * 11 not in text
