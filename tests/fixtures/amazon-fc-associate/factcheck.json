@@ -1,0 +1,256 @@
+{
+  "sentence_verdicts": [
+    {
+      "sentence_id": "c01_s01",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c01_s02",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c01_s03",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c01_s04",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c02_s01",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c02_s02",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c02_s03",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c02_s04",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c02_s05",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c02_s06",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c02_s07",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c02_s08",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c03_s01",
+      "verdict": "soften",
+      "revised_text": "On the big day, aim to arrive at the entrance earlier than your scheduled start time, though exact timing can vary by location."
+    },
+    {
+      "sentence_id": "c03_s02",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c03_s03",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c03_s04",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c03_s05",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c03_s06",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c03_s07",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c03_s08",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c04_s01",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c04_s02",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c04_s03",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c04_s04",
+      "verdict": "soften",
+      "revised_text": "In many workplaces, a trainer or supervisor is assigned to walk you through your very first tasks, though this can vary."
+    },
+    {
+      "sentence_id": "c04_s05",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c04_s06",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c04_s07",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c04_s08",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c05_s01",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c05_s02",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c05_s03",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c05_s04",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c05_s05",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c05_s06",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c05_s07",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c05_s08",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c06_s01",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c06_s02",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c06_s03",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c06_s04",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c06_s05",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c06_s06",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c06_s07",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c07_s01",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c07_s02",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c07_s03",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c07_s04",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c07_s05",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c07_s06",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c08_s01",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c08_s02",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c08_s03",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c08_s04",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c08_s05",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c08_s06",
+      "verdict": "unsupported",
+      "reason": "뒷받침하는 facts가 없고 '모든 직장'을 일반화하는 과도한 주장이라 삭제."
+    },
+    {
+      "sentence_id": "c08_s07",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c08_s08",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c09_s01",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c09_s02",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c09_s03",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c09_s04",
+      "verdict": "supported"
+    },
+    {
+      "sentence_id": "c09_s05",
+      "verdict": "supported"
+    }
+  ],
+  "removed_title_candidates": []
+}

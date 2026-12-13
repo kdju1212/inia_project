@@ -1,0 +1,11 @@
+.env
+token*.json
+client_secret*.json
+data/app.db
+episodes/
+video/node_modules
+video/out
+__pycache__
+.venv
+*.egg-info
+data/run.lock

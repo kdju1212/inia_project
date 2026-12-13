@@ -1,0 +1,62 @@
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, RootModel
+
+from pipeline.schemas.episode import Chapter, Fact
+
+Verdict = Literal["supported", "soften", "unsupported"]
+
+
+class ResearchOutput(BaseModel):
+    facts: list[Fact]
+
+
+class ScriptOutput(BaseModel):
+    chapters: list[Chapter]
+    title_candidates: list[str]
+    description: str
+    tags: list[str]
+
+
+class SentenceVerdict(BaseModel):
+    sentence_id: str
+    verdict: Verdict
+    revised_text: str | None = None
+    reason: str | None = None
+
+
+class FactcheckOutput(BaseModel):
+    sentence_verdicts: list[SentenceVerdict]
+    removed_title_candidates: list[str] = []
+
+
+class ImageQCOutput(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    passed: bool = Field(alias="pass")
+    reason: str = ""
+
+
+class ShortHookOutput(BaseModel):
+    hook: str
+    caption: str
+
+
+class TitleThumbOutput(BaseModel):
+    title: str
+    thumbnail_index: int
+    reason: str = ""
+
+
+class ConfigChangeProposal(BaseModel):
+    key: str
+    old: Any = None
+    new: Any
+    reason: str = ""
+    evidence: str = ""
+
+
+class WeeklyOutput(RootModel[list[ConfigChangeProposal]]):
+    pass

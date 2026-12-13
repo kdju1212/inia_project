@@ -1,0 +1,62 @@
+from pathlib import Path
+
+from pipeline.core.settings import load_settings
+
+
+def _write_minimal_config(root: Path) -> None:
+    (root / "config.yaml").write_text("version: 1\nbudget:\n  daily_usd: 5\n", encoding="utf-8")
+    (root / "rules.yaml").write_text("allow_public_upload: false\n", encoding="utf-8")
+
+
+def test_load_settings_reads_config_and_rules(tmp_path: Path, monkeypatch):
+    _write_minimal_config(tmp_path)
+    monkeypatch.delenv("MOCK", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+    settings = load_settings(repo_root=tmp_path)
+
+    assert settings.config["budget"]["daily_usd"] == 5
+    assert settings.rules["allow_public_upload"] is False
+    assert len(settings.config_version) == 8
+
+
+def test_provider_without_key_is_mock(tmp_path: Path, monkeypatch):
+    _write_minimal_config(tmp_path)
+    monkeypatch.delenv("MOCK", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+    settings = load_settings(repo_root=tmp_path)
+
+    assert settings.is_mock("llm") is True
+
+
+def test_provider_with_key_is_not_mock(tmp_path: Path, monkeypatch):
+    _write_minimal_config(tmp_path)
+    monkeypatch.delenv("MOCK", raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+
+    settings = load_settings(repo_root=tmp_path)
+
+    assert settings.is_mock("llm") is False
+
+
+def test_mock_env_forces_all_providers_mock(tmp_path: Path, monkeypatch):
+    _write_minimal_config(tmp_path)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    monkeypatch.setenv("MOCK", "1")
+
+    settings = load_settings(repo_root=tmp_path)
+
+    assert settings.mock_all is True
+    assert settings.is_mock("llm") is True
+
+
+def test_config_version_changes_when_config_changes(tmp_path: Path, monkeypatch):
+    _write_minimal_config(tmp_path)
+    monkeypatch.delenv("MOCK", raising=False)
+    first = load_settings(repo_root=tmp_path).config_version
+
+    (tmp_path / "config.yaml").write_text("version: 2\nbudget:\n  daily_usd: 99\n", encoding="utf-8")
+    second = load_settings(repo_root=tmp_path).config_version
+
+    assert first != second

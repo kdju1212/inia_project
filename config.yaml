@@ -1,0 +1,33 @@
+version: 1
+models:
+  llm: "claude-sonnet-5-5"          # Anthropic 모델 ID (2026-12 확인)
+  llm_cheap: "claude-haiku-5-5"     # 이미지 검수 등 가벼운 작업용
+  image_scene: "gemini-3.1-flash-lite-image"   # 확인 후 교체
+  image_thumb: "gemini-3-pro-image"            # 확인 후 교체
+  tts_voice_id: ""
+  tts_model: "eleven_multilingual_v2"
+budget:
+  daily_usd: 12
+topics:
+  category_weights: {warehouse: 1.0, retail: 1.0, food_service: 1.0, healthcare: 1.0, delivery: 1.0, trades: 1.0}
+research:
+  max_searches: 25
+script:
+  target_minutes: 12
+  hook_seconds: 15
+  tone: "friendly, practical, no hype"
+images:
+  min_seconds_per_image: 6
+  use_batch: true
+  max_concurrency: 4                # 동기 경로에서 동시에 보내는 이미지 생성 요청 수
+shorts:
+  count: 2
+  type_weights: {mistake: 1.0, packing_list: 1.0, tip: 1.0}
+  max_seconds: 50
+title:
+  patterns_weight: {question: 1.0, how_to: 1.0, mistakes: 1.0, first_day: 1.0}
+thumbnail:
+  text_style: "bold_yellow_black_outline"
+upload:
+  privacy: "private"
+  long_publish_time_et: "18:00"
