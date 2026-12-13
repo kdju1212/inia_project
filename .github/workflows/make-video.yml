@@ -74,9 +74,11 @@ jobs:
           cfg["shorts"]["count"] = 1
           # 테스트 전용: 리서치 품질 기준(G1)을 끈다. 실제 운영 설정은 그대로 둔다.
           cfg["research"]["g1_max_weak_categories"] = 7
+          # 무료 LLM의 요청당 토큰 한도에 맞춰 응답 최대 길이를 줄인다 (짧은 대본이라 충분)
+          cfg["llm_provider"]["max_tokens"] = 4000
           yaml.dump(cfg, path)
           PY
-          grep -nE "target_minutes|hook_seconds|^  count|g1_max" config.yaml
+          grep -nE "target_minutes|hook_seconds|^  count|g1_max|max_tokens" config.yaml
 
       - name: 목 모드 테스트
         if: ${{ inputs.mock }}
