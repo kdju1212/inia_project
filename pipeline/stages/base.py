@@ -2,13 +2,18 @@ from __future__ import annotations
 
 import sqlite3
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
 
-from pipeline.core.episode_io import save_episode
+from pipeline.clients import get_client
+from pipeline.core.db import init_db
+from pipeline.core.episode_io import load_episode, save_episode
 from pipeline.core.logging import get_episode_logger
+from pipeline.core.settings import Settings
 from pipeline.schemas.episode import Episode
 
 StageFunc = Callable[[Episode, Path], None]
+# 테스트나 실행기가 특정 클라이언트를 주입할 때 쓰는 {클라이언트 이름: 인스턴스}
+Clients = dict[str, Any]
 
 
 class HoldError(Exception):
@@ -70,3 +75,32 @@ def run_stage(
     save_episode(episode, episode_dir)
     logger.info("단계 완료: %s (비용 $%.4f)", name, episode.stages[name].cost_usd)
     return episode
+
+
+def resolve_client(name: str, settings: Settings, clients: Clients | None) -> Any:
+    if clients and name in clients:
+        return clients[name]
+    return get_client(name, settings)
+
+
+def execute_stage(
+    name: str,
+    episode_dir: Path,
+    settings: Settings,
+    fn: Callable[[Episode, Path, sqlite3.Connection], None],
+    force: bool = False,
+) -> Episode:
+    """episode.json을 읽고 DB를 연 뒤 run_stage로 fn을 실행한다 (s02 이후 단계 공통 진입점)."""
+    episode = load_episode(episode_dir)
+    conn = init_db(settings.db_path)
+    try:
+        return run_stage(
+            name,
+            episode,
+            episode_dir,
+            conn,
+            lambda ep, ep_dir: fn(ep, ep_dir, conn),
+            force=force,
+        )
+    finally:
+        conn.close()

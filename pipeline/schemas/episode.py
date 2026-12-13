@@ -86,6 +86,10 @@ class Episode(BaseModel):
     uploads: dict[str, dict] = {}
     stages: dict[str, StageState]
     hold_reason: str | None = None
+    # 게이트가 "앞 단계부터 다시"를 요청할 때 그 단계 이름. 실행 흐름(pipeline/flow.py)이 읽고 비운다.
+    rerun_request: str | None = None
+    # 게이트별 재실행 횟수 (예: {"G2": 1}). 재실행 상한을 episode.json에 남겨 재시작해도 유지되게 한다.
+    gate_retries: dict[str, int] = {}
 
     def all_sentences(self) -> list[Sentence]:
         return [sentence for chapter in self.chapters for sentence in chapter.sentences]

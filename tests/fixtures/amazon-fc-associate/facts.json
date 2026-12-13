@@ -48,12 +48,13 @@
       "id": "f05",
       "claim": "Expect to check in with a front desk, security guard, or kiosk and receive a visitor or temporary badge.",
       "category": "arrival",
-      "confidence": "medium",
+      "confidence": "high",
       "varies_by_location": true,
       "sources": [
-        "SAMPLE - not verified"
+        "SAMPLE - not verified",
+        "SAMPLE - not verified (second source)"
       ],
-      "source_count": 1
+      "source_count": 2
     },
     {
       "id": "f06",
@@ -147,12 +148,13 @@
       "id": "f14",
       "claim": "Break and meal periods are typically scheduled by a supervisor and may be staggered among the team.",
       "category": "breaks",
-      "confidence": "medium",
+      "confidence": "high",
       "varies_by_location": true,
       "sources": [
-        "SAMPLE - not verified"
+        "SAMPLE - not verified",
+        "SAMPLE - not verified (second source)"
       ],
-      "source_count": 1
+      "source_count": 2
     },
     {
       "id": "f15",
