@@ -47,6 +47,7 @@ script:
   hook_seconds: 15
   tone: "friendly, practical, no hype"
 images:
+  provider: gemini                  # gemini 또는 placeholder(임시 단색 이미지, 비용 없음, 테스트용)
   min_seconds_per_image: 6
   use_batch: true
   max_concurrency: 4                # 동기 경로에서 동시에 보내는 이미지 생성 요청 수

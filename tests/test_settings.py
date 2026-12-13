@@ -60,3 +60,21 @@ def test_config_version_changes_when_config_changes(tmp_path: Path, monkeypatch)
     second = load_settings(repo_root=tmp_path).config_version
 
     assert first != second
+
+
+def test_placeholder_image_provider_forces_mock_images(tmp_path, monkeypatch):
+    import shutil
+
+    import yaml
+
+    from pipeline.core.settings import REPO_ROOT, load_settings
+
+    for name in ("config.yaml", "rules.yaml"):
+        shutil.copy(REPO_ROOT / name, tmp_path / name)
+    monkeypatch.delenv("MOCK", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    assert not load_settings(tmp_path).is_mock("images")
+    cfg = yaml.safe_load((tmp_path / "config.yaml").read_text(encoding="utf-8"))
+    cfg["images"]["provider"] = "placeholder"
+    (tmp_path / "config.yaml").write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
+    assert load_settings(tmp_path).is_mock("images")
