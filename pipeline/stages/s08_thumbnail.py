@@ -94,6 +94,9 @@ def run(
             candidates.append(candidate)
             texts[str(index)] = text
 
+        sees_images = getattr(llm, "supports_images", True)
+        if not sees_images:
+            logger.warning("LLM이 이미지 입력을 지원하지 않아 썸네일 이미지는 보지 않고 제목/문구만으로 고릅니다.")
         raw = llm.complete_json(
             "title_thumb",
             {
@@ -104,7 +107,7 @@ def run(
             },
             TitleThumbOutput,
             model=models.get("llm"),
-            images=candidates,
+            images=candidates if sees_images else None,
         )
         llm_costs.record_llm(getattr(llm, "last_usage", None))
         choice = TitleThumbOutput.model_validate(raw)
