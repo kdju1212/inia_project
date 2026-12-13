@@ -232,3 +232,17 @@ def test_extra_body_is_sent_with_each_request():
     session = _Session(_ok('{"answer": "a"}'))
     _client(session, extra_body={"reasoning_effort": "low"}).complete_json("image_qc", _prompt_vars(), _Out)
     assert session.calls[0]["json"]["reasoning_effort"] == "low"
+
+
+def test_daily_limit_fails_fast_without_waiting():
+    from pipeline.clients._retry import PermanentAPIError
+
+    body = {"error": {"message": "Rate limit reached on tokens per day (TPD): Limit 200000. Please try again in 4m40s."}}
+    session = _Session(_Resp(429, body), _Resp(429, body))
+    client = _client(session)
+    waits: list[float] = []
+    client._sleep = waits.append
+    with pytest.raises(PermanentAPIError, match="하루 사용량 한도"):
+        client.complete_json("image_qc", _prompt_vars(), _Out)
+    assert len(session.calls) == 1
+    assert waits == []

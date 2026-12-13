@@ -327,7 +327,7 @@ class OpenAICompatLLMClient:
     def _post(self, payload: dict) -> dict:
         """분당 한도(429)는 서비스가 알려 주는 시간만큼 기다렸다가 다시 보낸다 (최대 RATE_LIMIT_RETRIES회).
         그 밖의 오류는 api_retry(지수 백오프 3회)가 처리한다."""
-        from pipeline.clients._retry import check_response
+        from pipeline.clients._retry import PermanentAPIError, check_response
 
         for attempt in range(RATE_LIMIT_RETRIES + 1):
             response = self._session.post(
@@ -338,6 +338,12 @@ class OpenAICompatLLMClient:
             )
             if response.status_code != 429 or attempt == RATE_LIMIT_RETRIES:
                 break
+            if is_daily_limit(response):
+                # 하루 한도는 몇 분 기다려도 풀리지 않으므로 바로 멈춘다.
+                raise PermanentAPIError(
+                    "LLM 하루 사용량 한도(429, per day)를 넘었습니다. 한도가 풀린 뒤 다시 실행하세요: "
+                    + _redact((getattr(response, "text", "") or "")[:300], self._api_key)
+                )
             wait = rate_limit_wait(response)
             logger.warning("LLM 분당 한도 초과(429) → %.0f초 기다렸다가 다시 시도 (%d/%d)", wait, attempt + 1, RATE_LIMIT_RETRIES)
             self._sleep(wait)
@@ -468,6 +474,18 @@ class OpenAICompatLLMClient:
 RATE_LIMIT_RETRIES = 6
 RATE_LIMIT_DEFAULT_WAIT = 20.0
 RATE_LIMIT_MAX_WAIT = 90.0
+
+
+_DAILY_LIMIT_PATTERN = re.compile(r"per day|\(TPD\)|\(RPD\)|daily", re.IGNORECASE)
+
+
+def is_daily_limit(response: Any) -> bool:
+    """429 본문이 분당 한도가 아니라 하루 한도(tokens/requests per day)를 말하는지."""
+    return bool(_DAILY_LIMIT_PATTERN.search(getattr(response, "text", "") or ""))
+
+
+def _redact(text: str, secret: str) -> str:
+    return text.replace(secret, "***") if secret else text
 
 
 def rate_limit_wait(response: Any) -> float:
