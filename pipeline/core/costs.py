@@ -51,6 +51,12 @@ def _compute_usd(pricing: dict, provider: str, model: str | None, unit: str, qua
             return quantity / 1000 * provider_pricing.get("per_1k_chars_usd", 0)
         return 0.0
 
+    if provider in ("replicate", "cloudflare"):
+        model_pricing = (provider_pricing.get(model) or {}) if model else {}
+        if unit == "images":
+            return quantity * model_pricing.get("per_image_usd", 0)
+        return 0.0
+
     if provider == "tavily":
         if unit == "searches":
             return quantity * provider_pricing.get("per_search_usd", 0)

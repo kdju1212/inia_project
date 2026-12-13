@@ -73,8 +73,35 @@ def test_placeholder_image_provider_forces_mock_images(tmp_path, monkeypatch):
         shutil.copy(REPO_ROOT / name, tmp_path / name)
     monkeypatch.delenv("MOCK", raising=False)
     monkeypatch.setenv("GEMINI_API_KEY", "k")
-    assert not load_settings(tmp_path).is_mock("images")
     cfg = yaml.safe_load((tmp_path / "config.yaml").read_text(encoding="utf-8"))
+    cfg["images"]["provider"] = "gemini"
+    (tmp_path / "config.yaml").write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
+    assert not load_settings(tmp_path).is_mock("images")
     cfg["images"]["provider"] = "placeholder"
     (tmp_path / "config.yaml").write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
     assert load_settings(tmp_path).is_mock("images")
+
+
+def test_cloudflare_provider_uses_cloudflare_token(tmp_path, monkeypatch):
+    import shutil
+
+    import yaml
+
+    from pipeline.clients import get_client
+    from pipeline.clients.images_cloudflare import CloudflareImageClient
+    from pipeline.core.settings import REPO_ROOT, load_settings
+
+    for name in ("config.yaml", "rules.yaml"):
+        shutil.copy(REPO_ROOT / name, tmp_path / name)
+    cfg = yaml.safe_load((tmp_path / "config.yaml").read_text(encoding="utf-8"))
+    cfg["images"]["provider"] = "cloudflare"
+    (tmp_path / "config.yaml").write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
+    monkeypatch.delenv("MOCK", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    monkeypatch.delenv("CLOUDFLARE_API_TOKEN", raising=False)
+    assert load_settings(tmp_path).is_mock("images")  # Gemini 키만 있으면 목
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "t")
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "a")
+    settings = load_settings(tmp_path)
+    assert not settings.is_mock("images")
+    assert isinstance(get_client("images", settings), CloudflareImageClient)

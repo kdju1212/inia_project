@@ -22,7 +22,7 @@ _FIXTURE_FILES = {
     "weekly": "weekly.json",
 }
 # 입력에 따라 답이 정해지는 프롬프트는 픽스처 대신 코드로 만든다.
-_DYNAMIC_PROMPTS = ("image_qc", "title_thumb")
+_DYNAMIC_PROMPTS = ("image_qc", "title_thumb", "translate_ko")
 
 
 def _retarget(value: object, job_title: str, company: str | None) -> object:
@@ -68,6 +68,8 @@ class MockLLMClient:
 
         if prompt_name == "image_qc":
             data: object = {"pass": True, "reason": "mock: 검수 생략"}
+        elif prompt_name == "translate_ko":
+            data = {"items": [f"[번역] {t}" for t in json.loads(str(variables.get("texts_json") or "[]"))]}
         elif prompt_name == "title_thumb":
             candidates = json.loads(str(variables.get("title_candidates_json") or "[]"))
             data = {

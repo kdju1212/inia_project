@@ -422,3 +422,40 @@ Groq 같은 서비스에는 웹 검색 도구가 없어서, 리서치 단계가 
 - 무료 요금제는 분당 호출·토큰 한도가 낮아서 429 오류가 날 수 있습니다. 자동으로 3번 재시도하고, 그래도 실패하면 그 단계부터 다시 실행합니다.
 - 이미지(Gemini)와 음성(ElevenLabs)은 이 설정과 별개입니다. 각각 키가 필요합니다.
 - 이 서비스는 비용을 $0으로 기록합니다(`pricing.yaml`에 단가가 없으므로).
+
+## 11. 이미지 서비스 고르기 (Replicate 기본)
+
+`config.yaml`의 `images.provider`로 고릅니다.
+
+| 값 | 비용 | 필요한 키 |
+|---|---|---|
+| `replicate` (기본) | FLUX.1 schnell 장당 약 0.3센트 (Replicate 모델 페이지에서 확인) | `REPLICATE_API_TOKEN` |
+| `cloudflare` | 하루 무료 사용량 안에서 0 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` |
+| `gemini` | 유료 (무료 한도 0) | `GEMINI_API_KEY` |
+| `placeholder` | 0 (단색 임시 이미지, 테스트용) | 없음 |
+
+Replicate 토큰은 https://replicate.com/account/api-tokens 에서 만들고, `python -m pipeline.clients.images_replicate --selftest`로 확인합니다. 비용은 `data/pricing.yaml`의 단가로 기록되고 하루 예산 한도에 포함됩니다. Replicate와 Cloudflare는 캐릭터 기준 이미지를 지원하지 않습니다.
+
+### Cloudflare Workers AI
+
+Gemini 이미지 생성은 무료 한도가 0이라 결제가 필요합니다. 기본 설정(`images.provider: cloudflare`)은 Cloudflare Workers AI의 FLUX.1 schnell 모델을 하루 무료 사용량 안에서 씁니다.
+
+1. https://dash.cloudflare.com 에 가입하고 로그인합니다. 대시보드 오른쪽(또는 Workers AI 화면)에 보이는 **Account ID**를 복사합니다.
+2. https://dash.cloudflare.com/profile/api-tokens 에서 **Create Token** → **Workers AI** 템플릿 → 토큰을 만들고 복사합니다.
+3. `.env`(Actions에서는 Secrets)에 `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`으로 넣습니다.
+4. `python -m pipeline.clients.images_cloudflare --selftest`로 확인합니다.
+
+주의할 점:
+- 정사각형으로 생성한 뒤 16:9 / 9:16으로 가운데를 잘라 씁니다.
+- 캐릭터 기준 이미지(`character_ref.png`)는 지원하지 않아 장면마다 인물 모습이 달라질 수 있습니다.
+- 하루 무료 사용량을 넘으면 그날은 실패합니다. 8분 영상은 이미지가 수십 장이라 한도에 걸릴 수 있습니다.
+- Gemini로 돌아가려면 `images.provider: gemini`로 바꿉니다.
+
+## 12. 웹에서 보기 (GitHub Pages)
+
+`make-video` 실행이 성공하면 결과가 https://kdju1212.github.io/inia_project/ 에 올라갑니다 (`publish_web` 입력, 기본 켜짐).
+
+- 롱폼·숏폼 영상, 썸네일과 함께 제목, 설명, 대본, 리서치 사실을 한국어로 번역해 보여 줍니다. 영상 자체는 영어입니다.
+- 번역은 설정된 LLM(Groq 등)으로 하고, 실패하면 영어 원문을 그대로 보여 줍니다.
+- 처음 한 번 저장소 Settings > Pages > Source를 **GitHub Actions**로 바꿔야 합니다.
+- 공개 저장소라 주소를 아는 사람은 누구나 볼 수 있습니다 (검색엔진에는 노출하지 않음).

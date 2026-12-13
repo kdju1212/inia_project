@@ -60,3 +60,9 @@ class ConfigChangeProposal(BaseModel):
 
 class WeeklyOutput(RootModel[list[ConfigChangeProposal]]):
     pass
+
+
+class TranslationOutput(BaseModel):
+    """translate_ko 프롬프트 응답: 입력과 같은 순서의 번역 목록."""
+
+    items: list[str]

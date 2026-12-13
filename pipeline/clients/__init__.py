@@ -72,6 +72,22 @@ def _build_real(name: str, settings: Settings) -> Any:
 
         return build_llm_client(settings, env)
     if name == "images":
+        images_cfg = settings.config.get("images") or {}
+        if images_cfg.get("provider") == "replicate":
+            from pipeline.clients.images_replicate import DEFAULT_MODEL as REPLICATE_MODEL
+            from pipeline.clients.images_replicate import ReplicateImageClient
+
+            return ReplicateImageClient(
+                env["REPLICATE_API_TOKEN"], model=str(images_cfg.get("replicate_model") or REPLICATE_MODEL)
+            )
+        if images_cfg.get("provider") == "cloudflare":
+            from pipeline.clients.images_cloudflare import DEFAULT_MODEL, CloudflareImageClient
+
+            return CloudflareImageClient(
+                env.get("CLOUDFLARE_ACCOUNT_ID", ""),
+                env["CLOUDFLARE_API_TOKEN"],
+                model=str(images_cfg.get("cloudflare_model") or DEFAULT_MODEL),
+            )
         from pipeline.clients.images import GeminiImageClient
 
         return GeminiImageClient(env["GEMINI_API_KEY"])
