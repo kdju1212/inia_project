@@ -140,3 +140,15 @@ def test_facts_prompt_json_drops_sources_and_whitespace():
     assert "https://" not in text and " " not in text.replace('"c"', "")
     assert json.loads(text) == [{"id": "f1", "claim": "c", "category": "prep", "confidence": "high",
                                  "varies_by_location": True}]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Follow these basics and you'll finish day 1 feeling confident.", "Week one is about learning."],
+)
+def test_has_specific_info_ignores_day_one(text):
+    assert not has_specific_info(text)
+
+
+def test_has_specific_info_still_flags_numbers_next_to_day_one():
+    assert has_specific_info("On day 1 you walk 10 miles.")
