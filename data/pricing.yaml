@@ -25,6 +25,16 @@ elevenlabs:
   # https://elevenlabs.io/pricing 참고
   per_1k_chars_usd: 0
 
+replicate:
+  # https://replicate.com/black-forest-labs/flux-schnell 의 가격을 확인해 맞출 것 (2026-12 기준 추정값)
+  black-forest-labs/flux-schnell:
+    per_image_usd: 0.003
+
+cloudflare:
+  # Workers AI 하루 무료 사용량 안에서는 0
+  "@cf/black-forest-labs/flux-1-schnell":
+    per_image_usd: 0
+
 tavily:
   # https://tavily.com/pricing 참고. 무료 크레딧 안에서는 0, 유료로 넘어가면 검색 1회당 단가를 적을 것
   per_search_usd: 0

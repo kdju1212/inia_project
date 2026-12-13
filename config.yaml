@@ -47,7 +47,8 @@ script:
   hook_seconds: 15
   tone: "friendly, practical, no hype"
 images:
-  provider: cloudflare              # gemini(유료), cloudflare(무료 하루 한도), placeholder(임시 단색 이미지, 테스트용)
+  provider: replicate               # replicate(장당 약 0.3센트), gemini(유료), cloudflare(무료 하루 한도), placeholder(임시, 테스트용)
+  replicate_model: "black-forest-labs/flux-schnell"
   cloudflare_model: "@cf/black-forest-labs/flux-1-schnell"
   min_seconds_per_image: 6
   use_batch: true

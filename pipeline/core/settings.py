@@ -34,8 +34,11 @@ def llm_env_key(config: dict) -> str:
 
 def images_env_key(config: dict) -> str:
     """이미지 생성에 쓸 API 키의 .env 이름. config.yaml의 images.provider로 정한다."""
-    if (config.get("images") or {}).get("provider") == "cloudflare":
+    provider = (config.get("images") or {}).get("provider")
+    if provider == "cloudflare":
         return "CLOUDFLARE_API_TOKEN"
+    if provider == "replicate":
+        return "REPLICATE_API_TOKEN"
     return PROVIDER_ENV_KEYS["images"]
 
 

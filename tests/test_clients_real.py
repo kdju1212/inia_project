@@ -619,3 +619,75 @@ def test_cloudflare_missing_image_raises(tmp_path):
 
     with pytest.raises(ImageGenerationError):
         CloudflareImageClient("a", "t", session=_S()).generate("p", tmp_path / "x.png")
+
+
+class _ReplicateResp:
+    def __init__(self, body=None, content=b"", status=200):
+        self.status_code = status
+        self._body = body or {}
+        self.content = content
+        self.text = ""
+
+    def json(self):
+        return self._body
+
+
+def _png_bytes() -> bytes:
+    import io as _io
+
+    from PIL import Image as _Image
+
+    buf = _io.BytesIO()
+    _Image.new("RGB", (32, 18), (1, 2, 3)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def test_replicate_generates_with_wait_and_polling(tmp_path):
+    from pipeline.clients.images_replicate import ReplicateImageClient
+
+    class _S:
+        def __init__(self):
+            self.posts, self.gets = [], []
+
+        def post(self, url, headers=None, json=None, timeout=None):  # noqa: A002
+            self.posts.append((url, headers, json))
+            return _ReplicateResp({"status": "processing", "urls": {"get": "https://api.test/p/1"}})
+
+        def get(self, url, headers=None, timeout=None):
+            self.gets.append(url)
+            if url == "https://api.test/p/1":
+                return _ReplicateResp({"status": "succeeded", "output": ["https://delivery.test/out.png"]})
+            return _ReplicateResp(content=_png_bytes())
+
+    session = _S()
+    client = ReplicateImageClient("r8_secret", session=session)
+    client._sleep = lambda _s: None
+    out = client.generate("a desk", tmp_path / "img.png", "ignored", "9:16", [tmp_path / "ref.png"])
+    assert out.exists()
+    url, headers, payload = session.posts[0]
+    assert url.endswith("/models/black-forest-labs/flux-schnell/predictions")
+    assert headers["Authorization"] == "Bearer r8_secret" and headers["Prefer"].startswith("wait")
+    assert payload["input"]["aspect_ratio"] == "9:16" and payload["input"]["output_format"] == "png"
+    assert session.gets == ["https://api.test/p/1", "https://delivery.test/out.png"]
+
+
+def test_replicate_failed_prediction_raises(tmp_path):
+    from pipeline.clients.images import ImageGenerationError
+    from pipeline.clients.images_replicate import ReplicateImageClient
+
+    class _S:
+        def post(self, *a, **k):
+            return _ReplicateResp({"status": "failed", "error": "NSFW content detected"})
+
+    with pytest.raises(ImageGenerationError):
+        ReplicateImageClient("t", session=_S()).generate("p", tmp_path / "x.jpg")
+
+
+def test_image_cost_key_and_pricing():
+    from pipeline.clients.images import image_cost_key
+    from pipeline.core.costs import _compute_usd
+
+    assert image_cost_key({"images": {"provider": "replicate"}}, "g") == ("replicate", "black-forest-labs/flux-schnell")
+    assert image_cost_key({"images": {"provider": "gemini"}}, "g") == ("gemini", "g")
+    pricing = {"replicate": {"black-forest-labs/flux-schnell": {"per_image_usd": 0.003}}}
+    assert _compute_usd(pricing, "replicate", "black-forest-labs/flux-schnell", "images", 10) == pytest.approx(0.03)

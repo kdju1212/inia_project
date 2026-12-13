@@ -5,6 +5,7 @@ import logging
 import sqlite3
 from pathlib import Path
 
+from pipeline.clients.images import image_cost_key
 from pipeline.clients.llm import render_prompt
 from pipeline.core.assets import reference_images
 from pipeline.core.settings import Settings
@@ -61,6 +62,7 @@ def run(
     llm = resolve_client("llm", settings, clients)
     models = settings.config.get("models", {})
     thumb_model = str(models.get("image_thumb") or "")
+    cost_provider, cost_model = image_cost_key(settings.config, thumb_model)
     style = str(settings.config.get("thumbnail", {}).get("text_style", "bold_yellow_black_outline"))
     banned = list(settings.rules.get("banned_title_words", []))
     max_chars = int(settings.rules.get("title_max_chars", 70))
@@ -86,7 +88,7 @@ def run(
             })
             background = images.generate(prompt, ep_dir / "thumbs" / f"bg_{index}.png", thumb_model,
                                          "16:9", refs)
-            image_costs.record("gemini", thumb_model, "images", 1)
+            image_costs.record(cost_provider, cost_model, "images", 1)
             text = thumbnail_text(titles[index % len(titles)])
             candidate = save_jpeg_under(compose_thumbnail(background, text, style, font),
                                         ep_dir / "thumbs" / f"thumb_{index}.jpg")

@@ -423,7 +423,20 @@ Groq 같은 서비스에는 웹 검색 도구가 없어서, 리서치 단계가 
 - 이미지(Gemini)와 음성(ElevenLabs)은 이 설정과 별개입니다. 각각 키가 필요합니다.
 - 이 서비스는 비용을 $0으로 기록합니다(`pricing.yaml`에 단가가 없으므로).
 
-## 11. 무료 이미지 (Cloudflare Workers AI)
+## 11. 이미지 서비스 고르기 (Replicate 기본)
+
+`config.yaml`의 `images.provider`로 고릅니다.
+
+| 값 | 비용 | 필요한 키 |
+|---|---|---|
+| `replicate` (기본) | FLUX.1 schnell 장당 약 0.3센트 (Replicate 모델 페이지에서 확인) | `REPLICATE_API_TOKEN` |
+| `cloudflare` | 하루 무료 사용량 안에서 0 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` |
+| `gemini` | 유료 (무료 한도 0) | `GEMINI_API_KEY` |
+| `placeholder` | 0 (단색 임시 이미지, 테스트용) | 없음 |
+
+Replicate 토큰은 https://replicate.com/account/api-tokens 에서 만들고, `python -m pipeline.clients.images_replicate --selftest`로 확인합니다. 비용은 `data/pricing.yaml`의 단가로 기록되고 하루 예산 한도에 포함됩니다. Replicate와 Cloudflare는 캐릭터 기준 이미지를 지원하지 않습니다.
+
+### Cloudflare Workers AI
 
 Gemini 이미지 생성은 무료 한도가 0이라 결제가 필요합니다. 기본 설정(`images.provider: cloudflare`)은 Cloudflare Workers AI의 FLUX.1 schnell 모델을 하루 무료 사용량 안에서 씁니다.
 

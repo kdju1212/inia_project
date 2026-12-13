@@ -6,7 +6,7 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from pipeline.clients.images import ImageRequest
+from pipeline.clients.images import ImageRequest, image_cost_key
 from pipeline.core.assets import load_style, reference_images
 from pipeline.core.costs import CostRecorder
 from pipeline.core.settings import Settings
@@ -66,6 +66,7 @@ def run(
     images_cfg = settings.config.get("images", {})
     models = settings.config.get("models", {})
     image_model = str(models.get("image_scene") or "")
+    cost_provider, cost_model = image_cost_key(settings.config, image_model)
     qc_model = models.get("llm_cheap")
     min_seconds = float(images_cfg.get("min_seconds_per_image", 6))
     use_batch = bool(images_cfg.get("use_batch", False))
@@ -105,7 +106,7 @@ def run(
                 images.generate_batch(pending)
             else:
                 generate_sync(pending)
-            image_costs.record("gemini", image_model, "images", len(pending))
+            image_costs.record(cost_provider, cost_model, "images", len(pending))
 
         qc_log: list[dict] = []
         previous_ok: str | None = None
@@ -129,7 +130,7 @@ def run(
                             request.out_path.name, result.reason)
                 images.generate(request.prompt, request.out_path, request.model, request.aspect,
                                 request.reference_images)
-                image_costs.record("gemini", image_model, "images", 1)
+                image_costs.record(cost_provider, cost_model, "images", 1)
                 result = _qc(llm, request, scene, qc_model, qc_costs)
 
             relpath = request.out_path.relative_to(ep_dir).as_posix()

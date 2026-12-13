@@ -220,3 +220,14 @@ if __name__ == "__main__":
     from pipeline.clients.selftest import selftest_main
 
     selftest_main("images", _selftest)
+
+
+def image_cost_key(config: dict, gemini_model: str) -> tuple[str, str]:
+    """비용 기록용 (provider, model). images.provider에 따라 실제로 호출하는 서비스와 모델을 돌려준다."""
+    images_cfg = config.get("images") or {}
+    provider = str(images_cfg.get("provider") or "gemini")
+    if provider == "replicate":
+        return "replicate", str(images_cfg.get("replicate_model") or "black-forest-labs/flux-schnell")
+    if provider == "cloudflare":
+        return "cloudflare", str(images_cfg.get("cloudflare_model") or "@cf/black-forest-labs/flux-1-schnell")
+    return "gemini", gemini_model
