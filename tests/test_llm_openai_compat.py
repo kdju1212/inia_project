@@ -124,12 +124,43 @@ def test_auth_error_is_not_retried_and_hides_key():
     assert "secret-key" not in str(err.value)
 
 
-def test_rate_limit_is_retried(monkeypatch):
-    session = _Session(_Resp(429, {"error": "slow down"}), _ok('{"answer": "a"}'))
+def test_rate_limit_waits_for_the_time_the_service_asks():
+    body = {"error": {"message": "Rate limit reached ... Please try again in 16.485s. Need more tokens?"}}
+    session = _Session(_Resp(429, body), _Resp(429, body), _ok('{"answer": "a"}'))
     client = _client(session)
-    client._post.retry.sleep = lambda _s: None  # type: ignore[attr-defined]
+    waits: list[float] = []
+    client._sleep = waits.append
     assert client.complete_json("image_qc", _prompt_vars(), _Out) == {"answer": "a"}
-    assert len(session.calls) == 2
+    assert len(session.calls) == 3
+    assert waits == [pytest.approx(17.485), pytest.approx(17.485)]
+
+
+def test_rate_limit_wait_parsing():
+    from pipeline.clients.llm import rate_limit_wait
+
+    class R:
+        def __init__(self, headers=None, text=""):
+            self.headers, self.text = headers or {}, text
+
+    assert rate_limit_wait(R({"retry-after": "5"})) == 6.0
+    assert rate_limit_wait(R(text="try again in 450ms")) == pytest.approx(1.45)
+    assert rate_limit_wait(R()) == 21.0
+    assert rate_limit_wait(R({"retry-after": "500"})) == 90.0
+
+
+def test_rate_limit_gives_up_after_max_retries():
+    from pipeline.clients.llm import RATE_LIMIT_RETRIES
+
+    from pipeline.clients._retry import MAX_ATTEMPTS
+
+    total = (RATE_LIMIT_RETRIES + 1) * MAX_ATTEMPTS  # 429 대기 재시도가 끝나면 api_retry가 전체를 최대 3번 더 시도
+    session = _Session(*[_Resp(429, {"error": "x"}) for _ in range(total)])
+    client = _client(session)
+    client._sleep = lambda _s: None
+    client._post.retry.sleep = lambda _s: None  # type: ignore[attr-defined]
+    with pytest.raises(HTTPStatusError):
+        client.complete_json("image_qc", _prompt_vars(), _Out)
+    assert len(session.calls) == total
 
 
 def _settings_with(tmp_path: Path, monkeypatch, provider: dict | None):

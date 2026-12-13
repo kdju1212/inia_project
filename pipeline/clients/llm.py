@@ -4,6 +4,7 @@ import base64
 import json
 import logging
 import re
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -313,6 +314,7 @@ class OpenAICompatLLMClient:
         self.last_usage: LLMUsage | None = None
         self._system = render_prompt(SYSTEM_PROMPT_NAME, {})
         self._warned_search = False
+        self._sleep = time.sleep
 
     def resolve_model(self, model: str | None) -> str:
         if not model:
@@ -321,14 +323,22 @@ class OpenAICompatLLMClient:
 
     @api_retry
     def _post(self, payload: dict) -> dict:
+        """분당 한도(429)는 서비스가 알려 주는 시간만큼 기다렸다가 다시 보낸다 (최대 RATE_LIMIT_RETRIES회).
+        그 밖의 오류는 api_retry(지수 백오프 3회)가 처리한다."""
         from pipeline.clients._retry import check_response
 
-        response = self._session.post(
-            self._url,
-            headers={"Authorization": f"Bearer {self._api_key}"},
-            json=payload,
-            timeout=300,
-        )
+        for attempt in range(RATE_LIMIT_RETRIES + 1):
+            response = self._session.post(
+                self._url,
+                headers={"Authorization": f"Bearer {self._api_key}"},
+                json=payload,
+                timeout=300,
+            )
+            if response.status_code != 429 or attempt == RATE_LIMIT_RETRIES:
+                break
+            wait = rate_limit_wait(response)
+            logger.warning("LLM 분당 한도 초과(429) → %.0f초 기다렸다가 다시 시도 (%d/%d)", wait, attempt + 1, RATE_LIMIT_RETRIES)
+            self._sleep(wait)
         return check_response(response, redact=(self._api_key,)).json()
 
     def available_models(self) -> list[str]:
@@ -449,6 +459,29 @@ class OpenAICompatLLMClient:
         self.last_usage = usage
         text = str(((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "")
         return f"model={data.get('model', resolved)} text={text[:40]!r} in={usage.input_tokens} out={usage.output_tokens}"
+
+
+RATE_LIMIT_RETRIES = 6
+RATE_LIMIT_DEFAULT_WAIT = 20.0
+RATE_LIMIT_MAX_WAIT = 90.0
+
+
+def rate_limit_wait(response: Any) -> float:
+    """429 응답에서 기다릴 초를 구한다: retry-after 헤더 → 본문의 'try again in 16.4s' → 기본값."""
+    headers = getattr(response, "headers", None) or {}
+    value = headers.get("retry-after") or headers.get("Retry-After")
+    wait: float | None = None
+    try:
+        wait = float(value) if value is not None else None
+    except (TypeError, ValueError):
+        wait = None
+    if wait is None:
+        match = re.search(r"try again in ([0-9.]+)\s*(ms|s)", getattr(response, "text", "") or "")
+        if match:
+            wait = float(match.group(1)) / (1000 if match.group(2) == "ms" else 1)
+    if wait is None:
+        wait = RATE_LIMIT_DEFAULT_WAIT
+    return min(max(wait + 1.0, 1.0), RATE_LIMIT_MAX_WAIT)
 
 
 def _data_uri(path: Path) -> str:
