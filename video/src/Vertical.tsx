@@ -4,17 +4,14 @@ import { EpisodeVideoProps } from "./types";
 import { KenBurnsImage } from "./components/KenBurnsImage";
 import { Subtitle } from "./components/Subtitle";
 import { EmphasisPop } from "./components/EmphasisPop";
-import { ChapterCard } from "./components/ChapterCard";
 import { Watermark } from "./components/Watermark";
 import { BlurBackground } from "./components/BlurBackground";
 import { HookTitle } from "./components/HookTitle";
 import { bgmVolumeAtFrame, narrationFrameRanges, FrameRange } from "./audio";
 
-const CHAPTER_CARD_SECONDS = 2;
-
 export const Vertical: React.FC<EpisodeVideoProps> = (props) => {
   const { fps } = useVideoConfig();
-  const { sentences, chapters, audioTracks, bgmPath, watermarkPath, hook } = props;
+  const { sentences, audioTracks, bgmPath, watermarkPath, hook } = props;
 
   const hookFrames = hook ? Math.round(hook.duration * fps) : 0;
 
@@ -63,15 +60,6 @@ export const Vertical: React.FC<EpisodeVideoProps> = (props) => {
         );
       })}
 
-      {chapters.map((chapter) => {
-        const from = hookFrames + Math.round(chapter.start * fps);
-        const durationInFrames = Math.round(CHAPTER_CARD_SECONDS * fps);
-        return (
-          <Sequence key={chapter.id} from={from} durationInFrames={durationInFrames} layout="none">
-            <ChapterCard title={chapter.title} />
-          </Sequence>
-        );
-      })}
 
       {audioTracks.map((track, index) => (
         <Sequence key={index} from={hookFrames + Math.round(track.offset * fps)} layout="none">

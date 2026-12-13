@@ -4,15 +4,12 @@ import { EpisodeVideoProps } from "./types";
 import { KenBurnsImage } from "./components/KenBurnsImage";
 import { Subtitle } from "./components/Subtitle";
 import { EmphasisPop } from "./components/EmphasisPop";
-import { ChapterCard } from "./components/ChapterCard";
 import { Watermark } from "./components/Watermark";
 import { bgmVolumeAtFrame, narrationFrameRanges, FrameRange } from "./audio";
 
-const CHAPTER_CARD_SECONDS = 2;
-
 export const Landscape: React.FC<EpisodeVideoProps> = (props) => {
   const { fps } = useVideoConfig();
-  const { sentences, chapters, audioTracks, bgmPath, watermarkPath } = props;
+  const { sentences, audioTracks, bgmPath, watermarkPath } = props;
 
   const sentenceRanges: FrameRange[] = sentences.map((s) => [
     Math.round(s.start * fps),
@@ -38,15 +35,6 @@ export const Landscape: React.FC<EpisodeVideoProps> = (props) => {
         );
       })}
 
-      {chapters.map((chapter) => {
-        const from = Math.round(chapter.start * fps);
-        const durationInFrames = Math.round(CHAPTER_CARD_SECONDS * fps);
-        return (
-          <Sequence key={chapter.id} from={from} durationInFrames={durationInFrames} layout="none">
-            <ChapterCard title={chapter.title} />
-          </Sequence>
-        );
-      })}
 
       {audioTracks.map((track, index) => (
         <Sequence key={index} from={Math.round(track.offset * fps)} layout="none">
