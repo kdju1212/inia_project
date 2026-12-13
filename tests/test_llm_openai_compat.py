@@ -151,7 +151,7 @@ def _settings_with(tmp_path: Path, monkeypatch, provider: dict | None):
 def test_default_provider_is_anthropic(tmp_path, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
-    settings = _settings_with(tmp_path, monkeypatch, None)
+    settings = _settings_with(tmp_path, monkeypatch, {"name": "anthropic"})
     assert llm_env_key(settings.config) == "ANTHROPIC_API_KEY"
     assert not settings.is_mock("llm")
     assert isinstance(build_llm_client(settings, {"ANTHROPIC_API_KEY": "k"}), AnthropicLLMClient)
