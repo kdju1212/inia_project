@@ -7,7 +7,7 @@ import sqlite3
 from pathlib import Path
 
 from pipeline.clients.llm import NO_COMPANY
-from pipeline.core.script_rules import has_first_person
+from pipeline.core.script_rules import facts_prompt_json, has_first_person
 from pipeline.core.settings import Settings
 from pipeline.schemas.episode import Chapter, Episode
 from pipeline.schemas.llm_outputs import FactcheckOutput, SentenceVerdict
@@ -129,10 +129,8 @@ def run(
                 "topic_slug": episode.topic_slug,
                 "job_title": episode.job_title,
                 "company": episode.company or NO_COMPANY,
-                "facts_json": json.dumps(
-                    [f.model_dump() for f in episode.facts], ensure_ascii=False, indent=2
-                ),
-                "script_sentences_json": json.dumps(sentences, ensure_ascii=False, indent=2),
+                "facts_json": facts_prompt_json(episode.facts),
+                "script_sentences_json": json.dumps(sentences, ensure_ascii=False, separators=(",", ":")),
                 "title_candidates_json": json.dumps(episode.title_candidates, ensure_ascii=False),
             },
             FactcheckOutput,

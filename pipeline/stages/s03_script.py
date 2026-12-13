@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from pipeline.clients.llm import NO_COMPANY
 from pipeline.core.costs import CostRecorder
 from pipeline.core.script_rules import (
+    facts_prompt_json,
     script_violations,
     target_word_count,
     unhedged_location_sentences,
@@ -57,9 +58,7 @@ def run(
             "target_word_count": target_word_count(target_minutes),
             "hook_seconds": script_cfg.get("hook_seconds", 15),
             "tone": script_cfg.get("tone", ""),
-            "facts_json": json.dumps(
-                [f.model_dump() for f in episode.facts], ensure_ascii=False, indent=2
-            ),
+            "facts_json": facts_prompt_json(episode.facts),
             "previous_violations": previous_violations,
         }
         try:

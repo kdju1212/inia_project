@@ -88,3 +88,16 @@ def unhedged_location_sentences(chapters: list[Chapter], facts: list[Fact]) -> l
         for s in c.sentences
         if varies.intersection(s.fact_ids) and not HEDGE_PATTERN.search(s.text)
     ]
+
+
+def facts_prompt_json(facts: list[Fact]) -> str:
+    """대본/팩트체크 프롬프트에 넣을 사실 목록. 판단에 필요 없는 출처 URL은 빼고 공백 없이 만들어
+    토큰을 줄인다 (무료 LLM의 분당 토큰 한도 대응). 출처는 episode.json과 facts.json에 그대로 남는다."""
+    import json
+
+    keep = ("id", "claim", "category", "confidence", "varies_by_location")
+    return json.dumps(
+        [{k: v for k, v in f.model_dump().items() if k in keep} for f in facts],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
