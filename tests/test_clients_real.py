@@ -533,3 +533,31 @@ def test_gemini_batch_falls_back_to_sync_for_missing_results(tmp_path):
     assert [p.name for p in paths] == ["0.png", "1.png", "2.png"]
     assert all(p.exists() for p in paths)
     assert sync_calls == ["scene 1", "scene 2"]  # 배치에서 못 받은 것만 동기로 생성
+
+
+def test_elevenlabs_picks_premade_voice_when_voice_id_empty():
+    from pipeline.clients.tts import ElevenLabsTTSClient
+
+    class _R:
+        status_code = 200
+        text = ""
+
+        def json(self):
+            return {"voices": [
+                {"voice_id": "cloned1", "name": "Mine", "category": "cloned"},
+                {"voice_id": "pre1", "name": "Narrator", "category": "premade"},
+            ]}
+
+    class _S:
+        gets = 0
+
+        def get(self, url, headers=None, timeout=None):
+            self.gets += 1
+            assert url.endswith("/v1/voices") and headers["xi-api-key"] == "k"
+            return _R()
+
+    session = _S()
+    client = ElevenLabsTTSClient("k", session=session)
+    assert client.default_voice_id() == "pre1"
+    assert client.default_voice_id() == "pre1"
+    assert session.gets == 1  # 한 번만 조회하고 재사용

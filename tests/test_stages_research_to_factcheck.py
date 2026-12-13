@@ -173,7 +173,7 @@ def test_s03_detects_violations_and_retries_once_with_feedback(mock_settings):
     assert "fact_ids가 비어" in feedback
     assert "f999" in feedback
     assert "1인칭" in feedback
-    assert first["target_word_count"] == 1800
+    assert first["target_word_count"] == mock_settings.config["script"]["target_minutes"] * 150
 
 
 def test_s03_holds_when_violations_remain_after_retry(mock_settings):

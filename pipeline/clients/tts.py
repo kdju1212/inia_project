@@ -117,6 +117,33 @@ class ElevenLabsTTSClient:
         self._session = session
         self._api_key = api_key
         self.base_url = base_url.rstrip("/")
+        self._default_voice: str | None = None
+
+    @api_retry
+    def _get_voices(self) -> dict:
+        response = self._session.get(
+            f"{self.base_url}/v1/voices",
+            headers={"xi-api-key": self._api_key},
+            timeout=60,
+        )
+        check_response(response, redact=(self._api_key,))
+        return response.json()
+
+    def default_voice_id(self) -> str:
+        """config에 목소리 ID가 없을 때 쓸 목소리. 계정에서 쓸 수 있는 기본(premade) 목소리 중 첫 번째."""
+        if self._default_voice:
+            return self._default_voice
+        voices = self._get_voices().get("voices") or []
+        premade = [v for v in voices if v.get("category") == "premade"] or voices
+        if not premade:
+            raise PermanentAPIError("models.tts_voice_id가 비어 있고, 계정에서 쓸 수 있는 목소리도 없습니다.")
+        chosen = premade[0]
+        self._default_voice = str(chosen["voice_id"])
+        logger.warning(
+            "models.tts_voice_id가 비어 있어 기본 목소리 '%s'(%s)를 씁니다. 원하는 목소리 ID를 config.yaml에 넣으세요.",
+            chosen.get("name", "?"), self._default_voice,
+        )
+        return self._default_voice
 
     @api_retry
     def _post(self, voice_id: str, body: dict) -> dict:
@@ -150,7 +177,7 @@ class ElevenLabsTTSClient:
         from pipeline.core.media import probe_duration
 
         if not voice_id:
-            raise PermanentAPIError("config.yaml의 models.tts_voice_id가 비어 있습니다.")
+            voice_id = self.default_voice_id()
         limit = MODEL_CHAR_LIMITS.get(model, DEFAULT_CHAR_LIMIT)
         chunks = split_text(text, limit)
         out_mp3.parent.mkdir(parents=True, exist_ok=True)

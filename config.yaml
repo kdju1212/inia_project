@@ -2,7 +2,7 @@ version: 1
 # LLM 서비스 선택. name: anthropic(기본, 웹 검색 지원) 또는 openai_compat(Groq 등 무료/저가 서비스).
 # openai_compat 는 웹 검색이 없어서 리서치 사실을 직접 검토해야 한다. 키는 .env 의 api_key_env 이름으로 둔다.
 llm_provider:
-  name: anthropic
+  name: openai_compat
   # --- name 을 openai_compat 으로 바꿀 때 아래 값을 쓴다 (예: Groq) ---
   base_url: "https://api.groq.com/openai/v1"
   api_key_env: GROQ_API_KEY
@@ -24,7 +24,7 @@ research:
   max_searches: 25
   # 웹 검색 도구가 없는 LLM(llm_provider: openai_compat)일 때 search 클라이언트로 먼저 돌릴 검색어.
   # {job}, {company}는 주제에 맞게 바뀐다. 회사가 없는 직무는 {company}가 빈 문자열이 된다.
-  results_per_query: 5
+  results_per_query: 3
   search_queries:
     - "{company} {job} first day what to expect"
     - "{company} {job} orientation first day reddit"
@@ -35,7 +35,7 @@ research:
     - "{company} {job} new hire mistakes tips"
     - "{company} {job} pay schedule new hire"
 script:
-  target_minutes: 12
+  target_minutes: 8
   hook_seconds: 15
   tone: "friendly, practical, no hype"
 images:
