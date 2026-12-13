@@ -35,7 +35,12 @@ HEDGE_PATTERN = re.compile(
 )
 
 
+# "day 1"처럼 '첫날'을 뜻하는 표현은 사실 근거가 필요한 숫자가 아니다.
+_DAY_ONE_PATTERN = re.compile(r"\b(?:day|week)\s+(?:1|one)\b", re.IGNORECASE)
+
+
 def has_specific_info(text: str) -> bool:
+    text = _DAY_ONE_PATTERN.sub("", text)
     return any(p.search(text) for p in SPECIFIC_INFO_PATTERNS)
 
 
