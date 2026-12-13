@@ -1,0 +1,11 @@
+allow_public_upload: false
+max_topic_attempts_per_day: 3
+factcheck:
+  max_removed_ratio: 0.2
+banned_title_words: ["SHOCKING", "INSANE", "YOU WON'T BELIEVE", "SECRET", "EXPOSED"]
+title_max_chars: 70
+uploads_per_day_max: {long: 1, shorts: 3}
+improve:
+  max_changes_per_week: 3
+  max_relative_change: 0.3      # 숫자 값은 한 번에 ±30% 이내
+  rollback_if_drop: 0.25        # 변경 후 2주 성과가 25% 이상 하락하면 롤백

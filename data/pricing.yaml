@@ -1,0 +1,28 @@
+# 단가 자리만 만들어 둔 파일. 값은 전부 0.
+# 사람이 공식 가격 페이지 보고 채울 것. (자동 개선 에이전트가 건드리는 대상 아님)
+
+anthropic:
+  # https://www.anthropic.com/pricing 참고
+  claude-sonnet-5-5:
+    input_per_mtok_usd: 0
+    output_per_mtok_usd: 0
+  claude-haiku-5-5:
+    input_per_mtok_usd: 0
+    output_per_mtok_usd: 0
+  web_search:
+    per_search_usd: 0
+
+gemini:
+  # https://ai.google.dev/pricing 참고
+  gemini-3.1-flash-lite-image:
+    per_image_usd: 0
+  gemini-3-pro-image:
+    per_image_usd: 0
+
+elevenlabs:
+  # https://elevenlabs.io/pricing 참고
+  per_1k_chars_usd: 0
+
+storage:
+  # Cloudflare R2 등. https://developers.cloudflare.com/r2/pricing/ 참고
+  per_gb_month_usd: 0

@@ -1,0 +1,41 @@
+slug,job_title,company,category,priority,status
+amazon-fc-associate,Amazon Warehouse Associate,Amazon,warehouse,5,todo
+walmart-fc-associate,Walmart Fulfillment Center Associate,Walmart,warehouse,4,todo
+target-distribution-worker,Target Distribution Center Worker,Target,warehouse,3,todo
+fedex-ground-warehouse,FedEx Ground Warehouse Worker,FedEx,warehouse,3,todo
+home-depot-distribution-associate,Home Depot Distribution Center Associate,Home Depot,warehouse,3,todo
+costco-depot-warehouse,Costco Depot Warehouse Worker,Costco,warehouse,2,todo
+kroger-distribution-associate,Kroger Distribution Center Associate,Kroger,warehouse,2,todo
+walmart-sales-associate,Walmart Sales Associate,Walmart,retail,4,todo
+target-team-member,Target Team Member,Target,retail,4,todo
+costco-front-end-associate,Costco Front End Associate,Costco,retail,3,todo
+home-depot-sales-associate,Home Depot Sales Associate,Home Depot,retail,3,todo
+best-buy-sales-associate,Best Buy Sales Associate,Best Buy,retail,3,todo
+kohls-sales-associate,Kohl's Sales Associate,Kohl's,retail,2,todo
+tj-maxx-associate,TJ Maxx Associate,TJ Maxx,retail,2,todo
+mcdonalds-crew-member,McDonald's Crew Member,McDonald's,food_service,5,todo
+chick-fil-a-team-member,Chick-fil-A Team Member,Chick-fil-A,food_service,5,todo
+starbucks-barista,Starbucks Barista,Starbucks,food_service,5,todo
+chipotle-crew-member,Chipotle Crew Member,Chipotle,food_service,4,todo
+subway-sandwich-artist,Subway Sandwich Artist,Subway,food_service,3,todo
+taco-bell-team-member,Taco Bell Team Member,Taco Bell,food_service,3,todo
+panera-bread-associate,Panera Bread Associate,Panera Bread,food_service,2,todo
+cna-certified-nursing-assistant,Certified Nursing Assistant (CNA),,healthcare,4,todo
+new-graduate-nurse,New Graduate Registered Nurse,,healthcare,4,todo
+home-health-aide,Home Health Aide,,healthcare,3,todo
+medical-assistant,Medical Assistant,,healthcare,3,todo
+pharmacy-technician,Pharmacy Technician,,healthcare,3,todo
+dental-assistant,Dental Assistant,,healthcare,2,todo
+phlebotomist,Phlebotomist,,healthcare,2,todo
+amazon-flex-driver,Amazon Flex Delivery Driver,Amazon,delivery,4,todo
+ups-package-handler,UPS Package Handler,UPS,delivery,4,todo
+fedex-delivery-driver,FedEx Delivery Driver,FedEx,delivery,3,todo
+doordash-dasher,DoorDash Dasher,DoorDash,delivery,3,todo
+instacart-shopper,Instacart Shopper,Instacart,delivery,3,todo
+usps-mail-carrier,USPS Mail Carrier,USPS,delivery,3,todo
+cdl-truck-driver-trainee,CDL Truck Driver Trainee,,trades,3,todo
+electrician-apprentice,Electrician Apprentice,,trades,3,todo
+hvac-technician-apprentice,HVAC Technician Apprentice,,trades,3,todo
+plumber-apprentice,Plumber Apprentice,,trades,2,todo
+construction-laborer,Construction Laborer,,trades,2,todo
+welder-apprentice,Welder Apprentice,,trades,2,todo
