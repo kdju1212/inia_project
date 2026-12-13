@@ -226,3 +226,9 @@ def test_images_rejected_when_vision_disabled(tmp_path: Path):
     with pytest.raises(LLMResponseError):
         _client(session).complete_json("image_qc", _prompt_vars(), _Out, images=[img])
     assert session.calls == []
+
+
+def test_extra_body_is_sent_with_each_request():
+    session = _Session(_ok('{"answer": "a"}'))
+    _client(session, extra_body={"reasoning_effort": "low"}).complete_json("image_qc", _prompt_vars(), _Out)
+    assert session.calls[0]["json"]["reasoning_effort"] == "low"

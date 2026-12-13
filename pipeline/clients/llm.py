@@ -296,6 +296,7 @@ class OpenAICompatLLMClient:
         json_mode: bool = True,
         max_tokens: int = 8192,
         supports_images: bool = False,
+        extra_body: dict | None = None,
         session: Any = None,
     ):
         if session is None:
@@ -305,6 +306,7 @@ class OpenAICompatLLMClient:
         self._session = session
         self.supports_web_search = False  # 리서치 단계가 search 클라이언트로 먼저 검색한다
         self.supports_images = supports_images  # False면 이미지 검수 단계를 건너뛴다
+        self.extra_body = dict(extra_body or {})  # 서비스별 추가 요청 값 (예: reasoning_effort)
         self._api_key = api_key
         self._url = base_url.rstrip("/") + "/chat/completions"
         self.default_model = default_model
@@ -359,7 +361,9 @@ class OpenAICompatLLMClient:
     def _chat(self, model: str, messages: list[dict], usage: LLMUsage) -> str:
         from pipeline.clients._retry import HTTPStatusError
 
-        payload: dict[str, Any] = {"model": model, "messages": messages, "max_tokens": self.max_tokens}
+        payload: dict[str, Any] = {
+            **self.extra_body, "model": model, "messages": messages, "max_tokens": self.max_tokens,
+        }
         if self.json_mode:
             payload["response_format"] = {"type": "json_object"}
         try:
@@ -505,6 +509,7 @@ def build_llm_client(settings: Any, env: Any) -> Any:
         json_mode=bool(provider.get("json_mode", True)),
         max_tokens=int(provider.get("max_tokens", 8192)),
         supports_images=bool(provider.get("vision", False)),
+        extra_body=dict(provider.get("extra_body") or {}),
     )
 
 
