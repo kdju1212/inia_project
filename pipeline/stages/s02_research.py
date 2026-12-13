@@ -97,9 +97,9 @@ def gather_search_results(
     return results
 
 
-def format_search_results(results: list[SearchResult]) -> str:
+def format_search_results(results: list[SearchResult], max_chars: int = 1200) -> str:
     return "\n\n".join(
-        f"[{i}] {r.title}\n{r.url}\n{r.content}" for i, r in enumerate(results, start=1)
+        f"[{i}] {r.title}\n{r.url}\n{r.content[:max_chars]}" for i, r in enumerate(results, start=1)
     )
 
 
@@ -154,7 +154,9 @@ def run(
                     "topic_slug": episode.topic_slug,
                     "job_title": episode.job_title,
                     "company": episode.company or NO_COMPANY,
-                    "search_results": format_search_results(results),
+                    "search_results": format_search_results(
+                        results, int(research_cfg.get("result_chars", 1200))
+                    ),
                 },
                 ResearchOutput,
                 model=model,
