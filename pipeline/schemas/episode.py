@@ -1,0 +1,121 @@
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel
+
+Category = Literal[
+    "prep",
+    "arrival",
+    "orientation",
+    "tasks",
+    "breaks",
+    "pay",
+    "end_of_shift",
+    "mistakes",
+    "other",
+]
+Confidence = Literal["high", "medium", "low"]
+ShortCandidate = Literal["mistake", "packing_list", "tip"]
+StageStatus = Literal["pending", "running", "done", "failed", "held"]
+
+
+class Fact(BaseModel):
+    id: str
+    claim: str
+    category: Category
+    sources: list[str]
+    source_count: int
+    confidence: Confidence
+    varies_by_location: bool
+
+
+class Sentence(BaseModel):
+    id: str
+    text: str
+    fact_ids: list[str]
+    image_prompt: str
+    emphasis: str | None
+    short_candidate: ShortCandidate | None
+    start: float | None = None
+    end: float | None = None
+    image_path: str | None = None
+
+
+class Chapter(BaseModel):
+    id: str
+    title: str
+    sentences: list[Sentence]
+    audio_path: str | None = None
+
+
+class ShortClip(BaseModel):
+    id: str
+    type: ShortCandidate
+    hook: str
+    sentence_ids: list[str]
+    caption: str
+    render_path: str | None = None
+    publish_at: datetime | None = None
+
+
+class StageState(BaseModel):
+    status: StageStatus
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    error: str | None = None
+    cost_usd: float = 0.0
+
+
+class Episode(BaseModel):
+    id: str
+    topic_slug: str
+    job_title: str
+    company: str | None
+    created_at: datetime
+    config_version: str
+    facts: list[Fact] = []
+    chapters: list[Chapter] = []
+    shorts: list[ShortClip] = []
+    title_candidates: list[str] = []
+    title: str | None = None
+    description: str | None = None
+    tags: list[str] = []
+    thumbnail_path: str | None = None
+    uploads: dict[str, dict] = {}
+    stages: dict[str, StageState]
+    hold_reason: str | None = None
+
+    def all_sentences(self) -> list[Sentence]:
+        return [sentence for chapter in self.chapters for sentence in chapter.sentences]
+
+    def sentence_by_id(self, sentence_id: str) -> Sentence:
+        for sentence in self.all_sentences():
+            if sentence.id == sentence_id:
+                return sentence
+        raise KeyError(f"문장을 찾을 수 없음: {sentence_id}")
+
+    def total_duration(self) -> float:
+        ends = [sentence.end for sentence in self.all_sentences() if sentence.end is not None]
+        return max(ends) if ends else 0.0
+
+    def set_stage(
+        self,
+        name: str,
+        status: StageStatus,
+        error: str | None = None,
+    ) -> None:
+        stage = self.stages.get(name) or StageState(status="pending")
+        stage.status = status
+        now = datetime.now().astimezone()
+
+        if status == "running":
+            stage.started_at = now
+            stage.finished_at = None
+            stage.error = None
+        elif status in ("done", "failed", "held"):
+            stage.finished_at = now
+            stage.error = error
+
+        self.stages[name] = stage

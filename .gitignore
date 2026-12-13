@@ -6,3 +6,5 @@ episodes/
 video/node_modules
 video/out
 __pycache__
+.venv
+*.egg-info
