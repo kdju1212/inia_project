@@ -25,6 +25,16 @@ elevenlabs:
   # https://elevenlabs.io/pricing 참고
   per_1k_chars_usd: 0
 
+google_tts:
+  # https://cloud.google.com/text-to-speech/pricing — 목소리 등급별 매달 무료 글자 수 안에서는 0
+  # (Chirp 3 HD: 월 100만 자 무료, 넘으면 100만 자당 $30. WaveNet/Standard: 월 400만 자 무료, 넘으면 $4)
+  chirp3-hd:
+    per_1m_chars_usd: 0
+  wavenet:
+    per_1m_chars_usd: 0
+  standard:
+    per_1m_chars_usd: 0
+
 replicate:
   # https://replicate.com/black-forest-labs/flux-schnell 의 가격을 확인해 맞출 것 (2026-12 기준 추정값)
   black-forest-labs/flux-schnell:

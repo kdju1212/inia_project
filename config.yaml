@@ -20,6 +20,11 @@ models:
   image_thumb: "gemini-3-pro-image"            # 확인 후 교체
   tts_voice_id: ""
   tts_model: "eleven_multilingual_v2"
+tts:
+  # 음성 서비스 순서. 키가 등록된 것만 쓰고, 1순위가 실패하면 그 영상 음성 전체를 2순위로 다시 만든다.
+  providers: [google, elevenlabs]
+  google_voice: "en-US-Chirp3-HD-Charon"   # 구글 클라우드 목소리 이름 (ElevenLabs 목소리는 models.tts_voice_id)
+  google_language: "en-US"
 budget:
   daily_usd: 12
 topics:

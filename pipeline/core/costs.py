@@ -51,6 +51,12 @@ def _compute_usd(pricing: dict, provider: str, model: str | None, unit: str, qua
             return quantity / 1000 * provider_pricing.get("per_1k_chars_usd", 0)
         return 0.0
 
+    if provider == "google_tts":
+        model_pricing = (provider_pricing.get(model) or {}) if model else {}
+        if unit == "chars":
+            return quantity / 1_000_000 * model_pricing.get("per_1m_chars_usd", 0)
+        return 0.0
+
     if provider in ("replicate", "cloudflare"):
         model_pricing = (provider_pricing.get(model) or {}) if model else {}
         if unit == "images":

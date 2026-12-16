@@ -64,6 +64,33 @@ def get_client(name: str, settings: Settings) -> Any:
     return _build_real(name, settings)
 
 
+def _build_tts(settings: Settings, env: Any) -> Any:
+    """tts.providers 순서대로, 키가 있는 음성 서비스만 모은다. 둘 이상이면 실패 시 다음으로 넘어간다."""
+    from pipeline.core.settings import TTS_ENV_KEYS, available_tts_providers
+
+    tts_cfg = settings.config.get("tts") or {}
+    clients: list[tuple[str, Any]] = []
+    for provider in available_tts_providers(settings.config):
+        key = env[TTS_ENV_KEYS[provider]]
+        if provider == "google":
+            from pipeline.clients.tts_google import DEFAULT_LANGUAGE, DEFAULT_VOICE, GoogleCloudTTSClient
+
+            clients.append((provider, GoogleCloudTTSClient(
+                key,
+                voice=str(tts_cfg.get("google_voice") or DEFAULT_VOICE),
+                language=str(tts_cfg.get("google_language") or DEFAULT_LANGUAGE),
+            )))
+        else:
+            from pipeline.clients.tts import ElevenLabsTTSClient
+
+            clients.append((provider, ElevenLabsTTSClient(key)))
+    if len(clients) == 1:
+        return clients[0][1]
+    from pipeline.clients.tts import FallbackTTSClient
+
+    return FallbackTTSClient(clients)
+
+
 def _build_real(name: str, settings: Settings) -> Any:
     """실제 API 클라이언트. 키는 .env(환경 변수)에서만 읽는다."""
     env = os.environ
@@ -92,9 +119,7 @@ def _build_real(name: str, settings: Settings) -> Any:
 
         return GeminiImageClient(env["GEMINI_API_KEY"])
     if name == "tts":
-        from pipeline.clients.tts import ElevenLabsTTSClient
-
-        return ElevenLabsTTSClient(env["ELEVENLABS_API_KEY"])
+        return _build_tts(settings, env)
     if name == "youtube":
         from pipeline.clients.youtube import YouTubeDataClient
 

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pipeline.clients.llm import NO_COMPANY
+from pipeline.clients.tts import tts_cost_key
 from pipeline.core.costs import CostRecorder
 from pipeline.core.media import probe_duration, trim_audio
 from pipeline.core.script_rules import has_first_person
@@ -226,6 +227,9 @@ def run(
     def render_shorts(episode: Episode, ep_dir: Path, conn: sqlite3.Connection) -> None:
         llm_costs = cost_recorder(conn, settings, episode, STAGE, "llm")
         tts_costs = cost_recorder(conn, settings, episode, STAGE, "tts")
+        pin = getattr(tts, "pin", None)
+        if pin and episode.tts_provider:
+            pin(episode.tts_provider)  # 훅도 본편과 같은 목소리로
         bundles = [trim_bundle(b, float(shorts_cfg.get("max_seconds", 50)))
                    for b in candidate_bundles(episode.chapters)]
         if not bundles:
@@ -248,7 +252,8 @@ def run(
             hook_rel = f"audio/{short.id}_hook.mp3"
             alignment = tts.synthesize(short.hook, ep_dir / hook_rel,
                                        str(models.get("tts_voice_id") or ""), str(models.get("tts_model") or ""))
-            tts_costs.record("elevenlabs", models.get("tts_model"), "chars", len(short.hook))
+            provider, model = tts_cost_key(tts, str(models.get("tts_model") or ""))
+            tts_costs.record(provider, model, "chars", len(short.hook))
 
             chapter = _chapter_of(episode, bundle.sentences[0].id)
             chapter_offset = chapter.sentences[0].start or 0.0

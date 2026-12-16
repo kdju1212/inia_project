@@ -42,6 +42,23 @@ def images_env_key(config: dict) -> str:
     return PROVIDER_ENV_KEYS["images"]
 
 
+TTS_ENV_KEYS: dict[str, str] = {"google": "GOOGLE_TTS_API_KEY", "elevenlabs": "ELEVENLABS_API_KEY"}
+
+
+def tts_providers(config: dict) -> list[str]:
+    """config.yaml의 tts.providers (앞에서부터 1순위). 없으면 ElevenLabs만."""
+    providers = (config.get("tts") or {}).get("providers") or ["elevenlabs"]
+    unknown = [p for p in providers if p not in TTS_ENV_KEYS]
+    if unknown:
+        raise ValueError(f"알 수 없는 tts.providers 값: {unknown} (가능: {list(TTS_ENV_KEYS)})")
+    return [str(p) for p in providers]
+
+
+def available_tts_providers(config: dict) -> list[str]:
+    """tts.providers 중 키가 등록된 것만, 순서 그대로."""
+    return [p for p in tts_providers(config) if os.getenv(TTS_ENV_KEYS[p])]
+
+
 @dataclass
 class Settings:
     repo_root: Path
@@ -85,6 +102,8 @@ def load_settings(repo_root: Path | None = None) -> Settings:
         provider: not bool(os.getenv(env_key))
         for provider, env_key in env_keys.items()
     }
+    # 음성은 tts.providers 중 키가 하나라도 있으면 실제로 만든다
+    mock_providers["tts"] = not available_tts_providers(config)
     # images.provider: placeholder 이면 키가 있어도 이미지는 임시(단색+글자) 이미지로 만든다 (테스트용, 비용 없음)
     if (config.get("images") or {}).get("provider") == "placeholder":
         mock_providers["images"] = True
