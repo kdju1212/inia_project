@@ -681,8 +681,29 @@ def test_replicate_failed_prediction_raises(tmp_path):
         def post(self, *a, **k):
             return _ReplicateResp({"status": "failed", "error": "NSFW content detected"})
 
-    with pytest.raises(ImageGenerationError):
+    with pytest.raises(ImageGenerationError, match="NSFW content detected"):
         ReplicateImageClient("t", session=_S()).generate("p", tmp_path / "x.jpg")
+
+
+def test_replicate_retries_a_failed_prediction_once(tmp_path):
+    from pipeline.clients.images_replicate import ReplicateImageClient
+
+    class _S:
+        def __init__(self):
+            self.posts = 0
+
+        def post(self, *a, **k):
+            self.posts += 1
+            if self.posts == 1:
+                return _ReplicateResp({"status": "failed", "error": "User Input Error"})
+            return _ReplicateResp({"status": "succeeded", "output": ["https://delivery.test/out.png"]})
+
+        def get(self, url, headers=None, timeout=None):
+            return _ReplicateResp(content=_png_bytes())
+
+    session = _S()
+    assert ReplicateImageClient("t", session=session).generate("p", tmp_path / "x.png").exists()
+    assert session.posts == 2
 
 
 def test_image_cost_key_and_pricing():

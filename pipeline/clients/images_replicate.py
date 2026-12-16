@@ -22,6 +22,8 @@ REPLICATE_API = "https://api.replicate.com/v1"
 DEFAULT_MODEL = "black-forest-labs/flux-schnell"
 POLL_SECONDS = 2.0
 MAX_WAIT_SECONDS = 300.0
+# 예측이 "failed"로 끝나면 한 번 더 시도한다 (가끔 같은 프롬프트도 다시 보내면 성공한다).
+FAILED_PREDICTION_RETRIES = 1
 _SUPPORTED_ASPECTS = {"16:9", "9:16", "1:1"}
 
 
@@ -82,11 +84,16 @@ class ReplicateImageClient:
             self._warned_refs = True
             logger.warning("Replicate %s 모델은 캐릭터 기준 이미지를 지원하지 않아 무시합니다.", self.model)
         fmt = "png" if out_path.suffix.lower() == ".png" else "jpg"
-        prediction = self._wait(self._create(prompt, aspect, fmt))
-        if prediction.get("status") != "succeeded":
-            raise ImageGenerationError(
-                f"Replicate 이미지 생성 실패 ({prediction.get('status')}): {str(prediction.get('error'))[:300]}"
-            )
+        for attempt in range(FAILED_PREDICTION_RETRIES + 1):
+            prediction = self._wait(self._create(prompt, aspect, fmt))
+            if prediction.get("status") == "succeeded":
+                break
+            detail = (f"{prediction.get('status')}: {str(prediction.get('error'))[:300]}"
+                      f" | 로그: {str(prediction.get('logs') or '')[-300:]!r} | 프롬프트: {prompt[:200]!r}")
+            if attempt < FAILED_PREDICTION_RETRIES:
+                logger.warning("Replicate 이미지 생성 실패, 한 번 더 시도 (%s): %s", out_path.name, detail)
+                continue
+            raise ImageGenerationError(f"Replicate 이미지 생성 실패 ({out_path.name}) {detail}")
         output = prediction.get("output")
         url = output[0] if isinstance(output, list) and output else output
         if not isinstance(url, str) or not url:
