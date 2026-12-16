@@ -246,3 +246,13 @@ def test_daily_limit_fails_fast_without_waiting():
         client.complete_json("image_qc", _prompt_vars(), _Out)
     assert len(session.calls) == 1
     assert waits == []
+
+
+def test_usage_names_the_provider_for_cost_records():
+    session = _Session(_ok('{"answer": "a"}'))
+    client = _client(session)
+    client.complete_json("image_qc", _prompt_vars(), _Out)
+    assert client.last_usage.provider == "openai_compat"
+    groq = OpenAICompatLLMClient("k", "https://api.groq.com/openai/v1", "m", session=_Session(_ok('{"answer": "a"}')))
+    groq.complete_json("image_qc", _prompt_vars(), _Out)
+    assert groq.last_usage.provider == "groq"

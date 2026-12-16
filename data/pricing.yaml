@@ -52,3 +52,32 @@ tavily:
 storage:
   # Cloudflare R2 등. https://developers.cloudflare.com/r2/pricing/ 참고
   per_gb_month_usd: 0
+
+# 웹 페이지 사용량 표에 쓰는 무료 한도. 서비스가 남은 양을 직접 알려 주면(ElevenLabs, Tavily) 그 값을 먼저 쓴다.
+# period: month(이번 달), day(오늘, UTC), total(지금까지 전체). unit: chars, searches, tokens, usd
+free_tiers:
+  google_tts:
+    label: "구글 음성 (Chirp 3 HD)"
+    unit: chars
+    period: month
+    limit: 1000000
+  elevenlabs:
+    label: "ElevenLabs 음성"
+    unit: chars
+    period: month
+    limit: 10000
+  groq:
+    label: "Groq 대본 AI (하루 토큰)"
+    unit: tokens
+    period: day
+    limit: 200000
+  tavily:
+    label: "Tavily 검색"
+    unit: searches
+    period: month
+    limit: 1000
+  replicate:
+    label: "Replicate 이미지 (충전 크레딧)"
+    unit: usd
+    period: total
+    limit: 9.0   # 충전해 둔 금액. 더 충전하면 이 값을 늘린다

@@ -483,3 +483,16 @@ tts:
 구글은 글자별 시간을 주지 않아서 문장마다 따로 합성해 길이를 잰다. 문장 경계 시간(자막, 이미지 전환)은 정확하다.
 목소리 이름은 https://cloud.google.com/text-to-speech/docs/chirp3-hd 에서 고른다.
 연결 확인: `python -m pipeline.clients.tts_google`
+
+## 14. 웹 페이지의 사용량 (남은 무료 사용량 + 이번 영상 사용량)
+
+웹 페이지 맨 아래에 서비스별 남은 무료 사용량과 이번 영상에서 쓴 양을 보여 준다.
+
+- 실제 키로 실행할 때마다 워크플로가 비용 기록을 `usage-log` 브랜치의 `costs.jsonl`에 덧붙인다
+  (Actions는 실행이 끝나면 DB가 사라지므로). main 브랜치는 건드리지 않는다.
+- 남은 양은 두 가지 방법으로 낸다.
+  - **조회**: 서비스가 직접 알려 주는 값. ElevenLabs(키에 User 읽기 권한 필요), Tavily.
+  - **추정**: `data/pricing.yaml`의 `free_tiers` 한도에서 이 파이프라인이 쓴 양을 뺀 값. 구글 음성, Groq(하루), Replicate(충전 크레딧).
+    같은 키를 다른 곳에서도 쓰면 실제로 남은 양은 더 적다.
+- Replicate를 더 충전하면 `free_tiers.replicate.limit`을 늘린다.
+- 저장소가 공개라면 `usage-log` 브랜치의 사용량 기록(글자 수, 금액)도 공개된다. 키는 들어가지 않는다.
