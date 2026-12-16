@@ -459,3 +459,27 @@ Gemini 이미지 생성은 무료 한도가 0이라 결제가 필요합니다. �
 - 번역은 설정된 LLM(Groq 등)으로 하고, 실패하면 영어 원문을 그대로 보여 줍니다.
 - 처음 한 번 저장소 Settings > Pages > Source를 **GitHub Actions**로 바꿔야 합니다.
 - 공개 저장소라 주소를 아는 사람은 누구나 볼 수 있습니다 (검색엔진에는 노출하지 않음).
+
+## 13. 음성 서비스 (구글 클라우드 1순위, ElevenLabs 2순위)
+
+`config.yaml`의 `tts.providers`에 적은 순서대로 쓴다. 키가 등록된 서비스만 쓰고, 1순위가 실패하면
+(무료 한도 초과, 오류 등) 그 영상의 음성 전체를 2순위로 다시 만든다. 한 영상 안에서 목소리가 섞이지 않게 하려는 것이다.
+
+```yaml
+tts:
+  providers: [google, elevenlabs]
+  google_voice: "en-US-Chirp3-HD-Charon"
+  google_language: "en-US"
+```
+
+구글 클라우드 키 만들기:
+1. https://console.cloud.google.com 에서 프로젝트를 만들고 결제(카드)를 연결한다. 매달 무료 글자 수 안에서는 청구되지 않는다
+   (Chirp 3 HD 월 100만 자, WaveNet/Standard 월 400만 자). 걱정되면 결제 > 예산 및 알림에서 $1 알림을 걸어 둔다.
+2. https://console.cloud.google.com/apis/library/texttospeech.googleapis.com 에서 "사용"을 누른다.
+3. https://console.cloud.google.com/apis/credentials 에서 "사용자 인증 정보 만들기 > API 키"를 만들고,
+   "API 제한사항"에서 Cloud Text-to-Speech API만 고른다.
+4. 키를 GitHub Secrets(또는 `.env`)의 `GOOGLE_TTS_API_KEY`에 넣는다.
+
+구글은 글자별 시간을 주지 않아서 문장마다 따로 합성해 길이를 잰다. 문장 경계 시간(자막, 이미지 전환)은 정확하다.
+목소리 이름은 https://cloud.google.com/text-to-speech/docs/chirp3-hd 에서 고른다.
+연결 확인: `python -m pipeline.clients.tts_google`

@@ -17,7 +17,7 @@
 | 파이프라인 | Python 3.11+ | pydantic v2, typer(CLI), tenacity, python-dotenv, pyyaml |
 | LLM | Claude API (anthropic SDK) | 리서치(웹 검색 도구), 대본, 팩트체크, 분석. 모델명은 config로 |
 | 이미지 | Gemini API (google-genai SDK) | 나노바나나 계열. 장면은 저가 모델, 썸네일은 고품질 모델. 모델명은 config로 |
-| TTS | ElevenLabs API | 문장 단위 타임스탬프가 나오는 with-timestamps 엔드포인트 사용 |
+| TTS | 구글 클라우드 Text-to-Speech (1순위) + ElevenLabs API (2순위) | `tts.providers` 순서. 1순위가 실패하면 그 영상 음성 전체를 2순위로 다시 만든다 |
 | 영상 | Remotion (TypeScript, `video/`) | Landscape, Vertical 두 컴포지션. props로 episode 데이터 주입 |
 | 업로드 | YouTube Data API v3, Instagram Graph API | OAuth 토큰은 로컬 파일, gitignore |
 | 성과 | YouTube Analytics API v2 | |
@@ -167,7 +167,7 @@ class Episode(BaseModel):
 - **게이트 G2:** 삭제 비율이 `rules.yaml`의 `factcheck.max_removed_ratio`(기본 0.2) 초과 시 s03부터 1회 재실행, 또 초과하면 `held`
 
 ### s05_tts — 내레이션
-- 챕터 단위로 ElevenLabs with-timestamps 호출 → mp3 + 문자 단위 정렬 정보
+- 챕터 단위로 음성 합성 → mp3 + 문자 단위 정렬 정보 (ElevenLabs는 with-timestamps, 구글은 문장별로 합성해 길이를 잰다). 쓴 서비스는 `episode.tts_provider`에 남겨 숏폼 훅도 같은 목소리로 만든다
 - 문자 정렬을 문장 단위 `start`/`end`로 변환해 episode.json에 기록 (챕터 오프셋 누적)
 - 목 모드: 단어 수 기반으로 길이를 추정하고 무음 mp3 생성 (ffmpeg)
 

@@ -109,6 +109,9 @@ class ElevenLabsTTSClient:
     audio_base64 + 글자 단위 alignment를 받는다. 문자 제한을 넘으면 문장 경계에서 나눠
     호출하고, 앞 조각들의 실제 길이만큼 시간을 밀어 이어 붙인다."""
 
+    cost_provider = "elevenlabs"
+    cost_model = ""  # 빈 값이면 s05가 config의 tts_model을 쓴다
+
     def __init__(self, api_key: str, session: Any = None, base_url: str = ELEVENLABS_BASE_URL):
         if session is None:
             import requests
@@ -206,6 +209,56 @@ class ElevenLabsTTSClient:
         chars, starts, ends = merge_alignments(parts, offsets)
         logger.info("TTS %d조각으로 나눠 합성 (%d자)", len(chunks), len(text))
         return Alignment(chars=chars, starts=starts, ends=ends, duration=probe_duration(out_mp3))
+
+
+def tts_cost_key(client: Any, default_model: str) -> tuple[str, str]:
+    """비용 기록에 쓸 (provider, model). 클라이언트가 알려 주지 않으면 ElevenLabs로 본다."""
+    provider = str(getattr(client, "cost_provider", "") or "elevenlabs")
+    model = str(getattr(client, "cost_model", "") or default_model)
+    return provider, model
+
+
+class FallbackTTSClient:
+    """여러 음성 서비스를 순서대로 쓴다. 지금 쓰는 서비스가 실패하면 다음 서비스로 넘어가고,
+    한 번 넘어가면 되돌아가지 않는다 (같은 영상 안에서 목소리가 바뀌지 않게, s05가 전체를 다시 만든다)."""
+
+    def __init__(self, clients: list[tuple[str, Any]]):
+        if not clients:
+            raise ValueError("음성 서비스가 하나도 없습니다.")
+        self._clients = clients
+        self._index = 0
+
+    @property
+    def active_name(self) -> str:
+        return self._clients[self._index][0]
+
+    @property
+    def cost_provider(self) -> str:
+        return str(getattr(self._clients[self._index][1], "cost_provider", "") or "elevenlabs")
+
+    @property
+    def cost_model(self) -> str:
+        return str(getattr(self._clients[self._index][1], "cost_model", "") or "")
+
+    def pin(self, cost_provider: str) -> bool:
+        """본편과 같은 목소리를 쓰도록 해당 서비스로 고정한다 (그 뒤 순위로는 계속 넘어갈 수 있다)."""
+        for index, (_, client) in enumerate(self._clients):
+            if getattr(client, "cost_provider", "") == cost_provider:
+                self._index = index
+                return True
+        return False
+
+    def synthesize(self, text: str, out_mp3: Path, voice_id: str, model: str) -> Alignment:
+        while True:
+            name, client = self._clients[self._index]
+            try:
+                return client.synthesize(text, out_mp3, voice_id, model)
+            except Exception as exc:  # noqa: BLE001 - 어떤 실패든 다음 서비스로 넘긴다
+                if self._index + 1 >= len(self._clients):
+                    raise
+                self._index += 1
+                logger.warning("음성 서비스 '%s' 실패(%s) → '%s'로 넘어감", name,
+                               str(exc)[:200], self.active_name)
 
 
 def _selftest() -> str:

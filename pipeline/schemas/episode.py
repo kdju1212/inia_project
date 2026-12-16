@@ -83,6 +83,8 @@ class Episode(BaseModel):
     description: str | None = None
     tags: list[str] = []
     thumbnail_path: str | None = None
+    # 본편 음성을 만든 서비스 (예: "google_tts", "elevenlabs"). 숏폼 훅 음성도 같은 목소리로 만들 때 쓴다.
+    tts_provider: str | None = None
     uploads: dict[str, dict] = {}
     stages: dict[str, StageState]
     hold_reason: str | None = None
