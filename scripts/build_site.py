@@ -2,6 +2,7 @@
 
 GitHub Actions의 make-video 워크플로가 GitHub Pages에 올릴 때 쓴다.
 사용법: python scripts/build_site.py <출력 폴더> [--usage-history usage/costs.jsonl]
+                                    [--archive releases.jsonl --current-tag ep-...]
 """
 
 from __future__ import annotations
@@ -110,6 +111,28 @@ def usage_section(lines: list[Any], episode_rows: list[dict]) -> str:
     return "\n".join(parts) if len(parts) > 1 else ""
 
 
+def archive_section(entries: list[Any], current_tag: str | None = None) -> str:
+    """GitHub Releases에 보관된 지난 영상 목록 (HTML). 이번 실행의 영상은 빼고 최신 순."""
+    past = [e for e in entries if e.tag != current_tag]
+    if not past:
+        return ""
+    items = []
+    for entry in past:
+        thumb = f'<img loading=lazy src="{html.escape(entry.thumb_url)}" alt="">' if entry.thumb_url else ""
+        player = (f'<video controls preload=none src="{html.escape(entry.long_url)}"></video>'
+                  if entry.long_url else "")
+        links = [f'<a href="{html.escape(entry.page_url)}">보관 페이지</a>'] if entry.page_url else []
+        if entry.long_url:
+            links.append(f'<a href="{html.escape(entry.long_url)}">롱폼 받기</a>')
+        links += [f'<a href="{html.escape(url)}">숏폼 {i}</a>' for i, url in enumerate(entry.short_urls, 1)]
+        items.append(
+            f"<details class=past><summary>{thumb}<span><b>{html.escape(entry.title)}</b>"
+            f"<small>{html.escape(entry.published_at[:10])}</small></span></summary>"
+            f"{player}<p>{' · '.join(links)}</p></details>"
+        )
+    return f"<h2>지난 영상 ({len(past)}개)</h2>" + "".join(items)
+
+
 def latest_episode(episodes_dir: Path) -> Path | None:
     candidates = [p for p in episodes_dir.iterdir() if (p / "episode.json").exists()] if episodes_dir.exists() else []
     return max(candidates, key=lambda p: (p / "episode.json").stat().st_mtime, default=None)
@@ -117,12 +140,14 @@ def latest_episode(episodes_dir: Path) -> Path | None:
 
 def build(out_dir: Path, episodes_dir: Path = REPO_ROOT / "episodes", llm: Any = None,
           on_usage: Callable[[Any], None] | None = None,
-          usage: Callable[[str], str] | None = None) -> Path:
-    """usage: 에피소드 id를 받아 사용량 섹션 HTML을 돌려주는 함수 (없으면 사용량을 싣지 않는다)."""
+          usage: Callable[[str], str] | None = None, archive_html: str = "") -> Path:
+    """usage: 에피소드 id를 받아 사용량 섹션 HTML을 돌려주는 함수 (없으면 사용량을 싣지 않는다).
+    archive_html: 지난 영상 목록 HTML (archive_section의 결과)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     episode_dir = latest_episode(episodes_dir)
     if episode_dir is None:
-        (out_dir / "index.html").write_text(_page("영상 없음", "<p>아직 만들어진 영상이 없습니다.</p>"), encoding="utf-8")
+        (out_dir / "index.html").write_text(
+            _page("영상 없음", "<p>아직 만들어진 영상이 없습니다.</p>" + archive_html), encoding="utf-8")
         return out_dir / "index.html"
 
     data = json.loads((episode_dir / "episode.json").read_text(encoding="utf-8"))
@@ -186,6 +211,8 @@ def build(out_dir: Path, episodes_dir: Path = REPO_ROOT / "episodes", llm: Any =
         parts.append(f"<details><summary>리서치 사실 {len(facts)}개</summary><ul>{items}</ul></details>")
     if usage:
         parts.append(usage(episode_dir.name))
+    if archive_html:
+        parts.append(archive_html)
 
     index = out_dir / "index.html"
     index.write_text(_page(title, "\n".join(parts)), encoding="utf-8")
@@ -220,6 +247,13 @@ th, td {{ text-align:left; padding:6px 8px; border-bottom:1px solid #8884; verti
 .qtitle {{ font-weight:600; }} .qnum {{ margin:.2rem 0; }}
 .quota small {{ color:var(--muted); }}
 meter {{ display:block; width:100%; height:10px; }}
+details.past {{ border:1px solid #8884; border-radius:8px; padding:8px 10px; margin:8px 0; }}
+details.past summary {{ display:flex; gap:10px; align-items:center; cursor:pointer; }}
+details.past summary img {{ width:96px; aspect-ratio:16/9; object-fit:cover; border-radius:4px; flex:none; }}
+details.past summary span {{ display:flex; flex-direction:column; min-width:0; }}
+details.past small {{ color:var(--muted); }}
+details.past video {{ margin-top:8px; }}
+a {{ color:#3b82f6; }}
 </style></head>
 <body><h1>{html.escape(title)}</h1>
 {body}
@@ -227,7 +261,8 @@ meter {{ display:block; width:100%; height:10px; }}
 """
 
 
-def main(out_dir: Path, usage_history: Path | None = None) -> None:
+def main(out_dir: Path, usage_history: Path | None = None, archive: Path | None = None,
+         current_tag: str | None = None) -> None:
     import yaml
 
     from pipeline.clients import get_client
@@ -235,6 +270,7 @@ def main(out_dir: Path, usage_history: Path | None = None) -> None:
     from pipeline.core.costs import CostRecorder
     from pipeline.core.db import init_db
     from pipeline.core.settings import load_settings
+    from scripts.release_episode import load_archive
     from scripts.usage_log import episode_usage, export_costs, load_history, row_key, summarize
 
     settings = load_settings()
@@ -255,7 +291,8 @@ def main(out_dir: Path, usage_history: Path | None = None) -> None:
         return usage_section(lines, episode_usage(history, episode_id))
 
     try:
-        build(out_dir, llm=llm, on_usage=recorder.record_llm, usage=usage)
+        archive_html = archive_section(load_archive(archive), current_tag) if archive else ""
+        build(out_dir, llm=llm, on_usage=recorder.record_llm, usage=usage, archive_html=archive_html)
     finally:
         conn.close()
 
@@ -265,5 +302,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("out_dir", nargs="?", type=Path, default=Path("_site"))
     parser.add_argument("--usage-history", type=Path, default=None, help="누적 사용량 파일 (usage-log 브랜치의 costs.jsonl)")
+    parser.add_argument("--archive", type=Path, default=None, help="보관된 릴리스 목록 (한 줄에 하나씩 JSON)")
+    parser.add_argument("--current-tag", default=None, help="이번 실행 릴리스 태그 (지난 영상 목록에서 뺀다)")
     args = parser.parse_args()
-    main(args.out_dir, args.usage_history)
+    main(args.out_dir, args.usage_history, args.archive, args.current_tag)
