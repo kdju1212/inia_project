@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
-      contents: write   # usage-log 브랜치에 사용량 기록을 쌓는다 (main은 건드리지 않음)
+      contents: write   # usage-log 브랜치에 사용량 기록, Releases에 영상 보관 (main 코드는 건드리지 않음)
     env:
       MOCK: ${{ inputs.mock && '1' || '0' }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -157,9 +157,39 @@ jobs:
             git push -q origin HEAD:usage-log
           fi
 
+      - name: 영상 보관 (GitHub Releases)
+        # 웹 페이지는 최신 영상으로 덮어쓰므로, 실행마다 영상을 릴리스로 올려 계속 남긴다.
+        id: release
+        if: ${{ success() && !inputs.mock }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUICK: ${{ inputs.quick }}
+        run: |
+          set -e
+          FLAGS="--run-number ${{ github.run_number }}"
+          if [ "$QUICK" = "true" ]; then FLAGS="$FLAGS --quick"; fi
+          python scripts/release_episode.py prepare _release $FLAGS
+          TAG=$(cat _release/tag.txt)
+          gh release create "$TAG" _release/files/* --title "$(cat _release/title.txt)" \
+            --notes-file _release/notes.md --target "$GITHUB_SHA"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: 지난 영상 목록 가져오기
+        if: ${{ success() && inputs.publish_web }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p _release
+          gh api "repos/${{ github.repository }}/releases?per_page=100" --paginate --jq '.[] | tojson' > _release/archive.jsonl
+          wc -l _release/archive.jsonl
+
       - name: 웹 페이지 만들기
         if: ${{ success() && inputs.publish_web }}
-        run: python scripts/build_site.py _site --usage-history _usage/costs.jsonl
+        run: |
+          python scripts/build_site.py _site --usage-history _usage/costs.jsonl \
+            --archive _release/archive.jsonl --current-tag "${{ steps.release.outputs.tag }}"
 
       - name: 웹 페이지 올릴 준비
         if: ${{ success() && inputs.publish_web }}
