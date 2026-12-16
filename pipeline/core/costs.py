@@ -129,12 +129,13 @@ class CostRecorder:
         if usage is None:
             return 0.0
         model = getattr(usage, "model", None)
+        provider = str(getattr(usage, "provider", "") or "anthropic")
         return (
-            self.record("anthropic", model, "input_tokens", getattr(usage, "input_tokens", 0))
-            + self.record("anthropic", model, "output_tokens", getattr(usage, "output_tokens", 0))
-            + self.record("anthropic", model, "cache_write_tokens", getattr(usage, "cache_write_tokens", 0))
-            + self.record("anthropic", model, "cache_read_tokens", getattr(usage, "cache_read_tokens", 0))
-            + self.record("anthropic", None, "searches", getattr(usage, "searches", 0))
+            self.record(provider, model, "input_tokens", getattr(usage, "input_tokens", 0))
+            + self.record(provider, model, "output_tokens", getattr(usage, "output_tokens", 0))
+            + self.record(provider, model, "cache_write_tokens", getattr(usage, "cache_write_tokens", 0))
+            + self.record(provider, model, "cache_read_tokens", getattr(usage, "cache_read_tokens", 0))
+            + self.record(provider, None, "searches", getattr(usage, "searches", 0))
         )
 
 

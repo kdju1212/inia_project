@@ -33,6 +33,8 @@ jobs:
   make-video:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    permissions:
+      contents: write   # usage-log 브랜치에 사용량 기록을 쌓는다 (main은 건드리지 않음)
     env:
       MOCK: ${{ inputs.mock && '1' || '0' }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -134,9 +136,30 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      - name: 사용량 누적 (usage-log 브랜치)
+        # 실행이 끝나면 DB가 사라지므로, 이번 실행의 비용 기록을 usage-log 브랜치의 costs.jsonl에 덧붙인다.
+        if: ${{ always() && !inputs.mock }}
+        continue-on-error: true
+        run: |
+          set -e
+          if git fetch -q origin usage-log 2>/dev/null; then
+            git worktree add -q -B usage-log _usage FETCH_HEAD
+          else
+            git worktree add -q --detach _usage
+            (cd _usage && git checkout -q --orphan usage-log && git rm -rfq .)
+          fi
+          python scripts/usage_log.py append _usage/costs.jsonl --db data/app.db
+          cd _usage
+          git add -A
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "사용량 기록 (실행 ${{ github.run_number }})"
+            git push -q origin HEAD:usage-log
+          fi
+
       - name: 웹 페이지 만들기
         if: ${{ success() && inputs.publish_web }}
-        run: python scripts/build_site.py _site
+        run: python scripts/build_site.py _site --usage-history _usage/costs.jsonl
 
       - name: 웹 페이지 올릴 준비
         if: ${{ success() && inputs.publish_web }}

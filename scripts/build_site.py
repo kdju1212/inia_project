@@ -1,16 +1,17 @@
 """완성된 에피소드를 브라우저에서 볼 수 있는 정적 페이지(index.html)로 만든다.
 
 GitHub Actions의 make-video 워크플로가 GitHub Pages에 올릴 때 쓴다.
-사용법: python scripts/build_site.py <출력 폴더>
+사용법: python scripts/build_site.py <출력 폴더> [--usage-history usage/costs.jsonl]
 """
 
 from __future__ import annotations
 
+import argparse
 import html
 import json
+import os
 import logging
 import shutil
-import sys
 from pathlib import Path
 from typing import Any, Callable
 
@@ -50,13 +51,74 @@ CATEGORY_KO = {
 CONFIDENCE_KO = {"high": "높음", "medium": "보통", "low": "낮음"}
 
 
+UNIT_KO = {
+    "chars": "자", "tokens": "토큰", "searches": "회", "credits": "크레딧", "images": "장",
+    "input_tokens": "입력 토큰", "output_tokens": "출력 토큰", "cache_write_tokens": "캐시 쓰기 토큰",
+    "cache_read_tokens": "캐시 읽기 토큰", "gb_months": "GB·월",
+}
+PERIOD_KO = {"month": "이번 달", "day": "오늘 (UTC)", "total": "전체"}
+SERVICE_KO = {
+    "google_tts": "구글 음성", "elevenlabs": "ElevenLabs 음성", "groq": "Groq 대본 AI", "anthropic": "Claude",
+    "openai_compat": "대본 AI", "tavily": "Tavily 검색", "replicate": "Replicate 이미지",
+    "cloudflare": "Cloudflare 이미지", "gemini": "Gemini 이미지", "storage": "저장소",
+}
+
+
+def _amount_text(value: float, unit: str) -> str:
+    if unit == "usd":
+        return f"${value:,.3f}"
+    number = f"{value:,.0f}" if float(value).is_integer() or value >= 100 else f"{value:,.2f}"
+    return f"{number} {UNIT_KO.get(unit, unit)}"
+
+
+def usage_section(lines: list[Any], episode_rows: list[dict]) -> str:
+    """남은 무료 사용량 표 + 이번 영상 사용량 표 (HTML)."""
+    parts: list[str] = ["<h2>사용량</h2>"]
+    if lines:
+        cards = []
+        for line in lines:
+            remaining = line.remaining
+            meter = ""
+            if line.limit:
+                meter = f"<meter min=0 max=1 low=0.7 high=0.9 optimum=0 value={min(line.used / line.limit, 1):.3f}></meter>"
+            head = (f"<b>{_amount_text(remaining, line.unit)}</b> 남음 / {_amount_text(line.limit, line.unit)}"
+                    if remaining is not None and line.limit is not None else "")
+            reset = f" · {html.escape(line.resets_at)} 초기화" if line.resets_at else ""
+            cards.append(
+                f"<div class=quota><div class=qtitle>{html.escape(line.label)}</div>"
+                f"<div class=qnum>{head}</div>{meter}"
+                f"<small>{PERIOD_KO.get(line.period, line.period)} {_amount_text(line.used, line.unit)} 사용"
+                f" · {html.escape(line.source)}{reset}</small></div>"
+            )
+        parts.append(
+            "<h3>남은 무료 사용량</h3><div class=quotas>" + "".join(cards) + "</div>"
+            "<p class=meta>조회: 서비스가 직접 알려 준 값. 추정: 이 파이프라인이 쓴 양을 더한 값이라, "
+            "같은 키를 다른 곳에서 쓰면 실제로 남은 양은 더 적습니다.</p>"
+        )
+    if episode_rows:
+        rows = "".join(
+            f"<tr><td>{html.escape(SERVICE_KO.get(str(r['provider']), str(r['provider'])))}</td>"
+            f"<td>{html.escape(str(r['model'] or '-'))}</td>"
+            f"<td>{_amount_text(r['quantity'], str(r['unit']))}</td><td>${r['usd']:,.3f}</td></tr>"
+            for r in episode_rows
+        )
+        total = sum(r["usd"] for r in episode_rows)
+        parts.append(
+            "<h3>이번 영상 사용량</h3><div class=table><table><tr><th>서비스</th><th>모델</th><th>사용</th><th>비용</th></tr>"
+            f"{rows}<tr><td colspan=3><b>합계</b></td><td><b>${total:,.3f}</b></td></tr></table></div>"
+        )
+    return "\n".join(parts) if len(parts) > 1 else ""
+
+
 def latest_episode(episodes_dir: Path) -> Path | None:
     candidates = [p for p in episodes_dir.iterdir() if (p / "episode.json").exists()] if episodes_dir.exists() else []
     return max(candidates, key=lambda p: (p / "episode.json").stat().st_mtime, default=None)
 
 
 def build(out_dir: Path, episodes_dir: Path = REPO_ROOT / "episodes", llm: Any = None,
-          on_usage: Callable[[Any], None] | None = None) -> Path:
+          on_usage: Callable[[Any], None] | None = None,
+          usage: Callable[[str], str] | None = None) -> Path:
+    """usage: 에피소드 id를 받아 사용량 섹션 HTML을 돌려주는 함수 (없으면 사용량을 싣지 않는다)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     episode_dir = latest_episode(episodes_dir)
     if episode_dir is None:
@@ -122,6 +184,8 @@ def build(out_dir: Path, episodes_dir: Path = REPO_ROOT / "episodes", llm: Any =
             for f, claim in zip(facts, claims)
         )
         parts.append(f"<details><summary>리서치 사실 {len(facts)}개</summary><ul>{items}</ul></details>")
+    if usage:
+        parts.append(usage(episode_dir.name))
 
     index = out_dir / "index.html"
     index.write_text(_page(title, "\n".join(parts)), encoding="utf-8")
@@ -148,6 +212,14 @@ video.short {{ width:min(100%, 320px); aspect-ratio:9/16; }}
 pre {{ white-space:pre-wrap; font-family:inherit; }}
 h3 {{ font-size:1rem; margin:1.2rem 0 .3rem; }}
 .script p {{ margin:.3rem 0; }}
+.table {{ overflow-x:auto; }}
+table {{ border-collapse:collapse; width:100%; font-size:.9rem; }}
+th, td {{ text-align:left; padding:6px 8px; border-bottom:1px solid #8884; vertical-align:top; }}
+.quotas {{ display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px; }}
+.quota {{ border:1px solid #8884; border-radius:8px; padding:10px 12px; }}
+.qtitle {{ font-weight:600; }} .qnum {{ margin:.2rem 0; }}
+.quota small {{ color:var(--muted); }}
+meter {{ display:block; width:100%; height:10px; }}
 </style></head>
 <body><h1>{html.escape(title)}</h1>
 {body}
@@ -155,11 +227,15 @@ h3 {{ font-size:1rem; margin:1.2rem 0 .3rem; }}
 """
 
 
-def main(out_dir: Path) -> None:
+def main(out_dir: Path, usage_history: Path | None = None) -> None:
+    import yaml
+
     from pipeline.clients import get_client
+    from pipeline.clients.quota import fetch_live_quotas
     from pipeline.core.costs import CostRecorder
     from pipeline.core.db import init_db
     from pipeline.core.settings import load_settings
+    from scripts.usage_log import episode_usage, export_costs, load_history, row_key, summarize
 
     settings = load_settings()
     llm = get_client("llm", settings)
@@ -167,12 +243,27 @@ def main(out_dir: Path) -> None:
     conn = init_db(settings.db_path)
     recorder = CostRecorder(conn, settings.pricing_path, episode_dir.name if episode_dir else "web", "web",
                             enabled=not settings.is_mock("llm"))
+    pricing = yaml.safe_load(settings.pricing_path.read_text(encoding="utf-8")) or {}
+    free_tiers = pricing.get("free_tiers") or {}
+
+    def usage(episode_id: str) -> str:
+        # 누적 파일 + 이번 실행 DB (같은 행은 한 번만)
+        history = load_history(usage_history) if usage_history else []
+        seen = {row_key(r) for r in history}
+        history += [r for r in export_costs(settings.db_path) if row_key(r) not in seen]
+        lines = summarize(history, free_tiers, fetch_live_quotas(os.environ))
+        return usage_section(lines, episode_usage(history, episode_id))
+
     try:
-        build(out_dir, llm=llm, on_usage=recorder.record_llm)
+        build(out_dir, llm=llm, on_usage=recorder.record_llm, usage=usage)
     finally:
         conn.close()
 
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    main(Path(sys.argv[1] if len(sys.argv) > 1 else "_site"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("out_dir", nargs="?", type=Path, default=Path("_site"))
+    parser.add_argument("--usage-history", type=Path, default=None, help="누적 사용량 파일 (usage-log 브랜치의 costs.jsonl)")
+    args = parser.parse_args()
+    main(args.out_dir, args.usage_history)

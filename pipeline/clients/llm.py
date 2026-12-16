@@ -48,6 +48,8 @@ class LLMUsage:
     searches: int = 0
     cache_write_tokens: int = 0
     cache_read_tokens: int = 0
+    # 비용 기록용 서비스 이름 ("anthropic", "groq" 등). 웹 사용량 표가 서비스별로 묶을 때 쓴다.
+    provider: str = "anthropic"
 
 
 class LLMClient(Protocol):
@@ -309,6 +311,7 @@ class OpenAICompatLLMClient:
         self.extra_body = dict(extra_body or {})  # 서비스별 추가 요청 값 (예: reasoning_effort)
         self._api_key = api_key
         self._url = base_url.rstrip("/") + "/chat/completions"
+        self.provider_name = "groq" if "groq.com" in base_url else "openai_compat"
         self.default_model = default_model
         self.model_aliases = model_aliases or {}
         self.json_mode = json_mode
@@ -423,7 +426,7 @@ class OpenAICompatLLMClient:
             {"role": "user", "content": user_content},
         ]
 
-        usage = LLMUsage(model=resolved)
+        usage = LLMUsage(model=resolved, provider=self.provider_name)
         self.last_usage = usage
         last_error: Exception | None = None
         for attempt in range(JSON_REPAIR_ATTEMPTS + 1):
@@ -456,7 +459,7 @@ class OpenAICompatLLMClient:
     def ping(self, model: str) -> str:
         """selftest용 최소 호출."""
         resolved = self.resolve_model(model)
-        usage = LLMUsage(model=resolved)
+        usage = LLMUsage(model=resolved, provider=self.provider_name)
         payload = {
             "model": resolved,
             "max_tokens": 32,
