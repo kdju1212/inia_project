@@ -33,6 +33,7 @@ REQUIRED_CATEGORIES = (
 )
 G1_MAX_WEAK_CATEGORIES = 1  # high 사실이 없는 필수 카테고리가 2개 이상이면 보류
 DEFAULT_MIN_FACTS = 3  # 숏츠(주제 자유) 형식: 사실이 이보다 적으면 보류
+DEFAULT_RESULTS_PER_REQUEST = 8  # 요청 나누기(llm_provider.split_requests)일 때 요청 하나에 넣는 검색 결과 수
 MAX_CLAIM_CHARS = 400  # 원문 장문 인용 저장 방지
 
 logger = logging.getLogger(__name__)
@@ -70,6 +71,25 @@ def check_gate_g1(facts: list[Fact], max_weak: int = G1_MAX_WEAK_CATEGORIES) -> 
         raise HoldError(f"G1: high 신뢰도 사실이 없는 필수 카테고리 {len(weak)}개 ({', '.join(weak)})")
     if weak:
         logger.warning("G1 통과, 단 high 사실이 없는 카테고리: %s", ", ".join(weak))
+
+
+def split_requests(settings: Settings) -> bool:
+    """요청당 토큰 한도가 작은 무료 LLM(Groq 등)이면 큰 요청을 여러 번으로 나눈다 (config.yaml)."""
+    return bool((settings.config.get("llm_provider") or {}).get("split_requests"))
+
+
+def merge_facts(batches: list[list[dict]]) -> list[dict]:
+    """여러 요청에서 나온 사실을 합친다. 같은 내용(대소문자·공백 무시)은 하나만 남기고 id를 f01부터 다시 매긴다."""
+    seen: set[str] = set()
+    merged: list[dict] = []
+    for batch in batches:
+        for fact in batch:
+            key = " ".join(str(fact.get("claim", "")).casefold().split())
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            merged.append({**fact, "id": f"f{len(merged) + 1:02d}"})
+    return merged
 
 
 def check_gate_short(facts: list[Fact], min_facts: int = DEFAULT_MIN_FACTS) -> None:
@@ -156,20 +176,29 @@ def run(
             )
             if not results:
                 raise HoldError("G1: 검색 결과가 하나도 없습니다")
-            logger.info("검색 %d회, 결과 %d개를 리서치 프롬프트에 넣음", len(queries), len(results))
-            raw = llm.complete_json(
-                prompt_name("research_from_results", episode.profile),
-                {
-                    "topic_slug": episode.topic_slug,
-                    "job_title": episode.job_title,
-                    "company": episode.company or NO_COMPANY,
-                    "search_results": format_search_results(
-                        results, int(research_cfg.get("result_chars", 1200))
-                    ),
-                },
-                ResearchOutput,
-                model=model,
-            )
+            per_request = (int(research_cfg.get("results_per_request", DEFAULT_RESULTS_PER_REQUEST))
+                           if split_requests(settings) else len(results))
+            batches = [results[i:i + per_request] for i in range(0, len(results), per_request)]
+            logger.info("검색 %d회, 결과 %d개를 리서치 요청 %d번에 나눠 넣음", len(queries), len(results), len(batches))
+            llm_costs = cost_recorder(conn, settings, episode, STAGE, "llm")
+            fact_batches: list[list[dict]] = []
+            for batch in batches:
+                part = llm.complete_json(
+                    prompt_name("research_from_results", episode.profile),
+                    {
+                        "topic_slug": episode.topic_slug,
+                        "job_title": episode.job_title,
+                        "company": episode.company or NO_COMPANY,
+                        "search_results": format_search_results(
+                            batch, int(research_cfg.get("result_chars", 1200))
+                        ),
+                    },
+                    ResearchOutput,
+                    model=model,
+                )
+                llm_costs.record_llm(getattr(llm, "last_usage", None))
+                fact_batches.append(list(part.get("facts") or []))  # type: ignore[union-attr]
+            raw = {"facts": merge_facts(fact_batches)}
         else:
             raw = llm.complete_json(
                 prompt_name("research", episode.profile),
@@ -184,7 +213,9 @@ def run(
                 web_search=True,
                 max_searches=max_searches,
             )
-        cost_recorder(conn, settings, episode, STAGE, "llm").record_llm(getattr(llm, "last_usage", None))
+        if not use_search_client:
+            cost_recorder(conn, settings, episode, STAGE, "llm").record_llm(getattr(llm, "last_usage", None))
+        (ep_dir / "research").mkdir(parents=True, exist_ok=True)
         (ep_dir / "research" / "facts.json").write_text(
             json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8"
         )

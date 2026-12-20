@@ -199,7 +199,7 @@ def test_failure_in_s06_then_resume_with_from(mock_settings, fake_render, monkey
     assert resumed.status == "done"
     episode = load_episode(failed.episode_dir)
     assert episode.stages["s10_report"].status == "done"
-    assert llm.calls["research"] == 1 and llm.calls["script"] == 1  # 앞 단계는 다시 돌지 않음
+    assert llm.calls["research"] == 1 and llm.calls["script_chapter"] == 9  # 앞 단계는 다시 돌지 않음
 
 
 def test_budget_exceeded_stops_before_next_stage_and_alerts(mock_settings, fake_render):

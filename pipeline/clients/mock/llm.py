@@ -17,6 +17,8 @@ _FIXTURE_FILES = {
     "research": "facts.json",
     "research_from_results": "facts.json",
     "script": "script.json",
+    "script_chapter": "script.json",  # 챕터 하나만 (chapter_number번째)
+    "script_meta": "script.json",  # 제목 후보, 설명, 태그만
     "factcheck": "factcheck.json",
     "shorts": "shorts.json",
     "weekly": "weekly.json",
@@ -115,6 +117,10 @@ class MockLLMClient:
         raw = json.loads((topic_dir / fixture_file).read_text(encoding="utf-8"))
         if prompt_name == "shorts":
             raw = raw[str(variables.get("short_type") or "tip")]
+        if prompt_name == "script_chapter":
+            raw = raw["chapters"][int(str(variables.get("chapter_number") or 1)) - 1]
+        if prompt_name == "script_meta":
+            raw = {k: raw[k] for k in ("title_candidates", "description", "tags")}
 
         if topic_slug == DEFAULT_FIXTURE_TOPIC:
             return raw
