@@ -170,18 +170,10 @@ def latest_episode(episodes_dir: Path) -> Path | None:
     return max(candidates, key=lambda p: (p / "episode.json").stat().st_mtime, default=None)
 
 
-def build(out_dir: Path, episodes_dir: Path = REPO_ROOT / "episodes", llm: Any = None,
-          on_usage: Callable[[Any], None] | None = None,
-          usage: Callable[[str], str] | None = None, archive_html: str = "", form_html: str = "") -> Path:
-    """usage: 에피소드 id를 받아 사용량 섹션 HTML을 돌려주는 함수 (없으면 사용량을 싣지 않는다).
-    archive_html: 지난 영상 목록 HTML (archive_section의 결과). form_html: 숏츠 주제 입력칸 (topic_form_section)."""
-    out_dir.mkdir(parents=True, exist_ok=True)
-    episode_dir = latest_episode(episodes_dir)
-    if episode_dir is None:
-        (out_dir / "index.html").write_text(
-            _page("영상 없음", "<p>아직 만들어진 영상이 없습니다.</p>" + form_html + archive_html), encoding="utf-8")
-        return out_dir / "index.html"
-
+def episode_detail(episode_dir: Path, out_dir: Path, llm: Any = None,
+                   on_usage: Callable[[Any], None] | None = None) -> tuple[str, bool, str]:
+    """이번 실행 에피소드의 자세한 내용 (영상, 대본, 리서치 사실). (페이지 제목, 한국어 숏츠인지, HTML)을 돌려준다.
+    영상 파일은 out_dir로 복사한다."""
     data = json.loads((episode_dir / "episode.json").read_text(encoding="utf-8"))
     korean = data.get("language") == "ko"
     short_only = data.get("video_format") == "short"
@@ -205,8 +197,7 @@ def build(out_dir: Path, episodes_dir: Path = REPO_ROOT / "episodes", llm: Any =
     meta = html.escape(episode_dir.name) if korean else f"원제: {html.escape(title_en)}<br>{html.escape(episode_dir.name)}"
     if short_only:
         meta = f"주제: {html.escape(str(data.get('job_title') or ''))}<br>{meta}"
-    parts: list[str] = [form_html] if form_html else []
-    parts.append(f"<p class=meta>{meta}</p>")
+    parts: list[str] = [f"<p class=meta>{meta}</p>"]
 
     def copy(rel: str) -> str | None:
         src = episode_dir / rel
@@ -249,18 +240,88 @@ def build(out_dir: Path, episodes_dir: Path = REPO_ROOT / "episodes", llm: Any =
             for f, claim in zip(facts, claims)
         )
         parts.append(f"<details><summary>리서치 사실 {len(facts)}개</summary><ul>{items}</ul></details>")
-    if usage:
-        parts.append(usage(episode_dir.name))
-    if archive_html:
-        parts.append(archive_html)
-
-    index = out_dir / "index.html"
-    index.write_text(_page(title, "\n".join(parts)), encoding="utf-8")
-    logger.info("페이지 생성: %s (%s)", index, episode_dir.name)
-    return index
+    return title, korean, "\n".join(parts)
 
 
-def _page(title: str, body: str) -> str:
+# 위쪽 메뉴: (파일 이름, 이름, 한국어 숏츠 페이지인지)
+PAGES = (("index.html", "미국 채널", False), ("ko.html", "한국어 숏츠", True))
+
+
+def is_korean_release(tag: str) -> bool:
+    """릴리스 태그로 한국어 숏츠인지 본다 (ep-<날짜>_ko-short-<해시>-r<번호>)."""
+    return "_ko-short-" in tag
+
+
+def nav_bar(active: str, has_usage: bool, has_archive: bool) -> str:
+    links = [f'<a href="{name}"{" class=on aria-current=page" if name == active else ""}>{label}</a>'
+             for name, label, _ in PAGES]
+    anchors = []
+    if has_usage:
+        anchors.append('<a href="#usage">사용량</a>')
+    if has_archive:
+        anchors.append('<a href="#archive">지난 영상</a>')
+    extra = f"<span class=sub>{''.join(anchors)}</span>" if anchors else ""
+    return f"<nav class=top><span class=tabs>{''.join(links)}</span>{extra}</nav>"
+
+
+def latest_release_section(entry: Any) -> str:
+    """이번 실행에서 만들지 않은 채널은 보관된 최신 영상을 보여 준다."""
+    if entry.long_url:
+        player = f'<video controls preload=metadata src="{html.escape(entry.long_url)}"></video>'
+    elif entry.short_urls:
+        player = f'<video class=short controls preload=metadata src="{html.escape(entry.short_urls[0])}"></video>'
+    else:
+        player = ""
+    link = f' · <a href="{html.escape(entry.page_url)}">보관 페이지</a>' if entry.page_url else ""
+    return (f"<h2>최신 영상</h2><p class=meta>{html.escape(entry.title)} · "
+            f"{html.escape(entry.published_at[:10])}{link}</p>{player}")
+
+
+def build(out_dir: Path, episodes_dir: Path = REPO_ROOT / "episodes", llm: Any = None,
+          on_usage: Callable[[Any], None] | None = None,
+          usage: Callable[[str], str] | None = None, archive: list[Any] | None = None,
+          current_tag: str | None = None, form_html: str = "") -> Path:
+    """미국 채널(index.html)과 한국어 숏츠(ko.html) 두 페이지를 만든다. 위쪽 메뉴로 오간다.
+
+    이번 실행 에피소드는 그 언어 페이지에 자세히 싣고, 다른 페이지는 보관된(Releases) 최신 영상을 싣는다.
+    usage: 에피소드 id를 받아 사용량 섹션 HTML을 돌려주는 함수 (없으면 싣지 않는다).
+    archive: 보관된 영상 목록 (load_archive 결과). current_tag: 이번 실행 릴리스 태그.
+    form_html: 숏츠 주제 입력칸 (topic_form_section), 한국어 숏츠 페이지 맨 위에 싣는다."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    episode_dir = latest_episode(episodes_dir)
+    detail: tuple[str, bool, str] | None = None
+    if episode_dir is not None:
+        detail = episode_detail(episode_dir, out_dir, llm, on_usage)
+    usage_html = usage(episode_dir.name) if usage and episode_dir is not None else ""
+    if usage_html:
+        usage_html = usage_html.replace("<h2>사용량</h2>", "<h2 id=usage>사용량</h2>", 1)
+    entries = [e for e in (archive or []) if e.tag != current_tag]
+
+    for name, label, korean in PAGES:
+        mine = [e for e in entries if is_korean_release(e.tag) == korean]
+        parts: list[str] = []
+        if korean and form_html:
+            parts.append(form_html)
+        if detail is not None and detail[1] == korean:
+            title, body = detail[0], detail[2]
+        elif mine:
+            title, body = label, latest_release_section(mine[0])
+            mine = mine[1:]
+        else:
+            title, body = label, "<p>아직 만들어진 영상이 없습니다.</p>"
+        parts.append(body)
+        past = archive_section(mine)
+        if usage_html:
+            parts.append(usage_html)
+        if past:
+            parts.append(past.replace("<h2>", "<h2 id=archive>", 1))
+        nav = nav_bar(name, bool(usage_html), bool(past))
+        (out_dir / name).write_text(_page(title, "\n".join(parts), nav), encoding="utf-8")
+    logger.info("페이지 생성: %s (%s)", out_dir, episode_dir.name if episode_dir else "에피소드 없음")
+    return out_dir / "index.html"
+
+
+def _page(title: str, body: str, nav: str = "") -> str:
     return f"""<!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -300,8 +361,16 @@ details.past video {{ margin-top:8px; }}
   border:1px solid #8888; background:transparent; color:inherit; }}
 #ko-form button {{ font-size:1rem; padding:8px 16px; border-radius:6px; border:0; background:#3b82f6; color:#fff; }}
 a {{ color:#3b82f6; }}
+nav.top {{ position:sticky; top:0; z-index:10; display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center;
+  justify-content:space-between; margin:-16px -16px 8px; padding:10px 16px; background:var(--bg);
+  border-bottom:1px solid #8884; }}
+nav.top .tabs {{ display:flex; gap:6px; }}
+nav.top .tabs a {{ padding:6px 12px; border-radius:999px; text-decoration:none; color:inherit; border:1px solid #8886; }}
+nav.top .tabs a.on {{ background:#3b82f6; border-color:#3b82f6; color:#fff; }}
+nav.top .sub {{ display:flex; gap:12px; font-size:.9rem; }}
+h2[id] {{ scroll-margin-top:64px; }}
 </style></head>
-<body><h1>{html.escape(title)}</h1>
+<body>{nav}<h1>{html.escape(title)}</h1>
 {body}
 </body></html>
 """
@@ -337,8 +406,8 @@ def main(out_dir: Path, usage_history: Path | None = None, archive: Path | None 
         return usage_section(lines, episode_usage(history, episode_id))
 
     try:
-        archive_html = archive_section(load_archive(archive), current_tag) if archive else ""
-        build(out_dir, llm=llm, on_usage=recorder.record_llm, usage=usage, archive_html=archive_html,
+        build(out_dir, llm=llm, on_usage=recorder.record_llm, usage=usage,
+              archive=load_archive(archive) if archive else [], current_tag=current_tag,
               form_html=topic_form_section(repo))
     finally:
         conn.close()
