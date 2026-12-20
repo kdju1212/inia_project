@@ -23,3 +23,21 @@ def trim_audio(src: Path, start: float, end: float, out: Path) -> Path:
         check=True,
     )
     return out
+
+
+def concat_audio(sources: list[Path], out: Path) -> Path:
+    """음성 파일들을 순서대로 이어 붙여 mp3 하나로 저장한다."""
+    if not sources:
+        raise ValueError("이어 붙일 음성 파일이 없습니다.")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    inputs: list[str] = []
+    for src in sources:
+        inputs += ["-i", str(src)]
+    streams = "".join(f"[{i}:a]" for i in range(len(sources)))
+    subprocess.run(
+        ["ffmpeg", "-y", "-v", "error", *inputs, "-filter_complex",
+         f"{streams}concat=n={len(sources)}:v=0:a=1[out]", "-map", "[out]",
+         "-c:a", "libmp3lame", "-q:a", "2", str(out)],
+        check=True,
+    )
+    return out

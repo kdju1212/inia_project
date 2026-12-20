@@ -43,5 +43,6 @@ export type EpisodeVideoProps = {
   hook: HookProps | null; // 숏폼(Vertical)에만 존재, 롱폼(Landscape)은 항상 null
   fps: number;
   subtitleMaxChars?: number | null; // 자막 한 줄 최대 글자 수 (없으면 화면별 기본값). 한국어는 더 작게
+  hideText?: boolean | null; // true면 자막과 강조 문구를 그리지 않는다 (사용자가 직접 편집할 깨끗한 영상)
 
 };

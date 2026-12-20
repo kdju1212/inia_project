@@ -60,6 +60,8 @@ class ShortClip(BaseModel):
     caption: str
     render_path: str | None = None
     publish_at: datetime | None = None
+    # 따로 내려받는 파일 (episode_dir 기준 경로): clean(자막·음성 없는 영상), voice(음성만), subtitles(.srt)
+    extras: dict[str, str] = {}
 
 
 class StageState(BaseModel):

@@ -20,6 +20,8 @@ from typing import Any, Callable
 logger = logging.getLogger("build_site")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+from scripts.release_episode import extra_label  # noqa: E402
+
 TRANSLATE_CHUNK = 30  # 한 번에 번역할 문장 수 (무료 LLM 토큰 한도 고려)
 # 이 머리말로 시작하는 이슈(저장소 주인이 연 것)가 한국어 숏츠 만들기를 시작한다 (.github/workflows/make-video.yml)
 KO_SHORT_ISSUE_PREFIX = "[숏츠]"
@@ -132,6 +134,7 @@ def archive_section(entries: list[Any], current_tag: str | None = None) -> str:
         if entry.long_url:
             links.append(f'<a href="{html.escape(entry.long_url)}">롱폼 받기</a>')
         links += [f'<a href="{html.escape(url)}">숏폼 {i}</a>' for i, url in enumerate(entry.short_urls, 1)]
+        links += [f'<a href="{html.escape(url)}">{html.escape(label)}</a>' for label, url in entry.extras]
         items.append(
             f"<details class=past><summary>{thumb}<span><b>{html.escape(entry.title)}</b>"
             f"<small>{html.escape(entry.published_at[:10])}</small></span></summary>"
@@ -218,6 +221,10 @@ def episode_detail(episode_dir: Path, out_dir: Path, llm: Any = None,
     if shorts:
         players = "".join(f"<video class=short controls preload=metadata src=\"{s}\"></video>" for s in shorts)
         parts.append(f"<h2>{'숏츠' if short_only else '숏폼'}</h2><div class=shorts>{players}</div>")
+    extras = sorted((episode_dir / "renders" / "extras").glob("*")) if (episode_dir / "renders" / "extras").is_dir() else []
+    downloads = [(label, rel) for p in extras
+                 if (label := extra_label(p.name)) and (rel := copy(p.relative_to(episode_dir).as_posix()))]
+    parts.append(downloads_section(downloads))
     if thumb:
         parts.append(f"<h2>썸네일</h2><img src=\"{thumb}\" alt=\"thumbnail\">")
     if description:
@@ -273,8 +280,19 @@ def latest_release_section(entry: Any) -> str:
     else:
         player = ""
     link = f' · <a href="{html.escape(entry.page_url)}">보관 페이지</a>' if entry.page_url else ""
+    downloads = downloads_section([(label, url) for label, url in entry.extras])
     return (f"<h2>최신 영상</h2><p class=meta>{html.escape(entry.title)} · "
-            f"{html.escape(entry.published_at[:10])}{link}</p>{player}")
+            f"{html.escape(entry.published_at[:10])}{link}</p>{player}{downloads}")
+
+
+def downloads_section(items: list[tuple[str, str]]) -> str:
+    """직접 편집용 파일 내려받기 링크 (음성만, 자막·음성 없는 영상, 자막 파일)."""
+    if not items:
+        return ""
+    links = "".join(f'<li><a href="{html.escape(url)}" download>{html.escape(label)}</a></li>' for label, url in items)
+    return ("<h2>따로 받기 (직접 편집용)</h2><ul class=downloads>" + links + "</ul>"
+            "<p class=meta>자막 파일(.srt)은 메모장이나 캡컷 같은 편집 앱에서 고칠 수 있고, "
+            "자막·음성 없는 영상에 음성과 고친 자막을 얹으면 됩니다.</p>")
 
 
 def build(out_dir: Path, episodes_dir: Path = REPO_ROOT / "episodes", llm: Any = None,
@@ -354,6 +372,7 @@ details.past summary img {{ width:96px; aspect-ratio:16/9; object-fit:cover; bor
 details.past summary span {{ display:flex; flex-direction:column; min-width:0; }}
 details.past small {{ color:var(--muted); }}
 details.past video {{ margin-top:8px; }}
+.downloads li {{ margin:.3rem 0; }}
 .make {{ border:1px solid #8884; border-radius:8px; padding:4px 12px 8px; }}
 .make h2 {{ margin-top:.8rem; }}
 #ko-form {{ display:flex; gap:8px; flex-wrap:wrap; }}

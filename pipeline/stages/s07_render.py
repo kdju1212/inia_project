@@ -10,7 +10,8 @@ from pathlib import Path
 from pipeline.clients.llm import NO_COMPANY
 from pipeline.clients.tts import tts_cost_key
 from pipeline.core.costs import CostRecorder
-from pipeline.core.media import probe_duration, trim_audio
+from pipeline.core.media import concat_audio, probe_duration, trim_audio
+from pipeline.core.subtitles import subtitle_cues, to_srt
 from pipeline.core.script_rules import has_first_person
 from pipeline.core.settings import Settings
 from pipeline.schemas.episode import Chapter, Episode, Sentence, ShortClip
@@ -295,8 +296,27 @@ def run(
         if actual > SHORT_MAX_SECONDS:
             logger.warning("숏츠 길이 %.1f초가 %d초를 넘음", actual, SHORT_MAX_SECONDS)
         short.render_path = out.relative_to(ep_dir).as_posix()
+        if (config.get("render") or {}).get("separate_files"):
+            short.extras = render_separate_files(episode, ep_dir, short.id)
         episode.shorts = [short]
         logger.info("숏츠 렌더 완료: %.1f초", actual)
+
+    def render_separate_files(episode: Episode, ep_dir: Path, short_id: str) -> dict[str, str]:
+        """직접 편집용 파일: 자막·음성 없는 영상, 음성만(mp3), 자막(.srt). 이름이 short_로 시작하지 않게 해서
+        웹 페이지/보관 목록이 숏츠 영상으로 착각하지 않게 한다."""
+        extras_dir = ep_dir / "renders" / "extras"
+        props = build_vertical_episode_props(episode, repo_root, FPS)
+        clean = extras_dir / f"clean_{short_id}.mp4"
+        render_composition("Vertical", {**props, "audioTracks": [], "hideText": True}, clean, repo_root,
+                           log_path=ep_dir / "logs" / f"render_clean_{short_id}.log")
+        voice = concat_audio([ep_dir / c.audio_path for c in episode.chapters if c.audio_path and c.sentences],
+                             extras_dir / f"voice_{short_id}.mp3")
+        srt = extras_dir / f"subtitles_{short_id}.srt"
+        srt.write_text(to_srt(subtitle_cues(episode.all_sentences(), int(props["subtitleMaxChars"]), FPS)),
+                       encoding="utf-8")
+        logger.info("따로 받기 파일 생성: %s, %s, %s", clean.name, voice.name, srt.name)
+        return {key: path.relative_to(ep_dir).as_posix()
+                for key, path in (("clean", clean), ("voice", voice), ("subtitles", srt))}
 
     def work(episode: Episode, ep_dir: Path, conn: sqlite3.Connection) -> None:
         if episode.is_short:
