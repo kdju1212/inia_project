@@ -8,7 +8,7 @@ from pathlib import Path
 
 from pipeline.clients.llm import NO_COMPANY
 from pipeline.core.script_rules import facts_prompt_json, has_first_person
-from pipeline.core.settings import Settings
+from pipeline.core.settings import Settings, prompt_name
 from pipeline.schemas.episode import Chapter, Episode
 from pipeline.schemas.llm_outputs import FactcheckOutput, SentenceVerdict
 from pipeline.stages.base import (
@@ -124,7 +124,7 @@ def run(
             {"id": s.id, "text": s.text, "fact_ids": s.fact_ids} for s in episode.all_sentences()
         ]
         raw = llm.complete_json(
-            "factcheck",
+            prompt_name("factcheck", episode.profile),
             {
                 "topic_slug": episode.topic_slug,
                 "job_title": episode.job_title,

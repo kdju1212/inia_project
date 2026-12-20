@@ -23,6 +23,17 @@ _FIXTURE_FILES = {
 }
 # 입력에 따라 답이 정해지는 프롬프트는 픽스처 대신 코드로 만든다.
 _DYNAMIC_PROMPTS = ("image_qc", "title_thumb", "translate_ko")
+# 프로필별 프롬프트(예: script_ko_short)는 tests/fixtures/<폴더>/의 정답지로 답한다.
+_PROFILE_FIXTURE_DIRS = {"ko_short": "ko-short"}
+
+
+def split_profile(prompt_name: str) -> tuple[str, str | None]:
+    """"script_ko_short" -> ("script", "ko_short"). 프로필이 없으면 (이름, None)."""
+    for profile in _PROFILE_FIXTURE_DIRS:
+        suffix = f"_{profile}"
+        if prompt_name.endswith(suffix):
+            return prompt_name[: -len(suffix)], profile
+    return prompt_name, None
 
 
 def _retarget(value: object, job_title: str, company: str | None) -> object:
@@ -61,13 +72,18 @@ class MockLLMClient:
         max_searches: int = 0,
         images: list[Path] | None = None,
     ) -> dict | list:
-        if prompt_name not in _FIXTURE_FILES and prompt_name not in _DYNAMIC_PROMPTS:
+        base, profile = split_profile(prompt_name)
+        if base not in _FIXTURE_FILES and base not in _DYNAMIC_PROMPTS:
             raise NotImplementedError(f"'{prompt_name}' 프롬프트의 목 응답은 정의되지 않았습니다.")
 
         prompt_chars = len(render_prompt(prompt_name, variables)) if self.strict_prompts else 0
 
-        if prompt_name == "image_qc":
-            data: object = {"pass": True, "reason": "mock: 검수 생략"}
+        if profile is not None and base in _FIXTURE_FILES:
+            data: object = json.loads(
+                (self.fixtures_dir / _PROFILE_FIXTURE_DIRS[profile] / _FIXTURE_FILES[base]).read_text(encoding="utf-8")
+            )
+        elif prompt_name == "image_qc":
+            data = {"pass": True, "reason": "mock: 검수 생략"}
         elif prompt_name == "translate_ko":
             data = {"items": [f"[번역] {t}" for t in json.loads(str(variables.get("texts_json") or "[]"))]}
         elif prompt_name == "title_thumb":

@@ -12,6 +12,7 @@ import html
 import json
 import os
 import logging
+import re
 import shutil
 from pathlib import Path
 from typing import Any, Callable
@@ -20,6 +21,8 @@ logger = logging.getLogger("build_site")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TRANSLATE_CHUNK = 30  # 한 번에 번역할 문장 수 (무료 LLM 토큰 한도 고려)
+# 이 머리말로 시작하는 이슈(저장소 주인이 연 것)가 한국어 숏츠 만들기를 시작한다 (.github/workflows/make-video.yml)
+KO_SHORT_ISSUE_PREFIX = "[숏츠]"
 
 
 def translate_texts(llm: Any, texts: list[str], on_usage: Callable[[Any], None] | None = None) -> list[str]:
@@ -119,8 +122,12 @@ def archive_section(entries: list[Any], current_tag: str | None = None) -> str:
     items = []
     for entry in past:
         thumb = f'<img loading=lazy src="{html.escape(entry.thumb_url)}" alt="">' if entry.thumb_url else ""
-        player = (f'<video controls preload=none src="{html.escape(entry.long_url)}"></video>'
-                  if entry.long_url else "")
+        if entry.long_url:
+            player = f'<video controls preload=none src="{html.escape(entry.long_url)}"></video>'
+        elif entry.short_urls:  # 숏츠 전용 영상
+            player = f'<video class=short controls preload=none src="{html.escape(entry.short_urls[0])}"></video>'
+        else:
+            player = ""
         links = [f'<a href="{html.escape(entry.page_url)}">보관 페이지</a>'] if entry.page_url else []
         if entry.long_url:
             links.append(f'<a href="{html.escape(entry.long_url)}">롱폼 받기</a>')
@@ -133,6 +140,31 @@ def archive_section(entries: list[Any], current_tag: str | None = None) -> str:
     return f"<h2>지난 영상 ({len(past)}개)</h2>" + "".join(items)
 
 
+def topic_form_section(repo: str | None) -> str:
+    """한국어 숏츠 주제 입력칸. 공개 페이지에 키를 둘 수 없으므로, 제목이 채워진 GitHub 이슈 작성
+    화면을 연다. 저장소 주인이 이슈를 등록하면 워크플로가 영상을 만든다."""
+    if not repo or not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
+        return ""
+    base = json.dumps(f"https://github.com/{repo}/issues/new")
+    prefix = json.dumps(KO_SHORT_ISSUE_PREFIX + " ", ensure_ascii=False)
+    note = json.dumps("이 이슈를 등록하면 제목의 주제로 한국어 숏츠(30~60초)를 만듭니다. "
+                      "저장소 주인이 등록한 이슈만 실행됩니다.", ensure_ascii=False)
+    return f"""<section class=make><h2>한국어 숏츠 만들기</h2>
+<form id=ko-form><input id=ko-topic maxlength=100 required placeholder="예: 편의점 알바 첫 출근 꿀팁" aria-label="숏츠 주제">
+<button type=submit>만들기</button></form>
+<p class=meta>누르면 GitHub 이슈 작성 화면이 열립니다. 거기서 등록(Create) 버튼을 누르면 영상 만들기가 시작되고,
+약 15~25분 뒤 이 페이지와 그 이슈의 댓글에 결과가 올라옵니다. 저장소 주인 계정으로 등록한 이슈만 실행됩니다.</p>
+<script>
+document.getElementById("ko-form").addEventListener("submit", function (event) {{
+  event.preventDefault();
+  var topic = document.getElementById("ko-topic").value.trim();
+  if (!topic) return;
+  var params = new URLSearchParams({{ title: {prefix} + topic, body: {note} }});
+  window.open({base} + "?" + params.toString(), "_blank", "noopener");
+}});
+</script></section>"""
+
+
 def latest_episode(episodes_dir: Path) -> Path | None:
     candidates = [p for p in episodes_dir.iterdir() if (p / "episode.json").exists()] if episodes_dir.exists() else []
     return max(candidates, key=lambda p: (p / "episode.json").stat().st_mtime, default=None)
@@ -140,17 +172,19 @@ def latest_episode(episodes_dir: Path) -> Path | None:
 
 def build(out_dir: Path, episodes_dir: Path = REPO_ROOT / "episodes", llm: Any = None,
           on_usage: Callable[[Any], None] | None = None,
-          usage: Callable[[str], str] | None = None, archive_html: str = "") -> Path:
+          usage: Callable[[str], str] | None = None, archive_html: str = "", form_html: str = "") -> Path:
     """usage: 에피소드 id를 받아 사용량 섹션 HTML을 돌려주는 함수 (없으면 사용량을 싣지 않는다).
-    archive_html: 지난 영상 목록 HTML (archive_section의 결과)."""
+    archive_html: 지난 영상 목록 HTML (archive_section의 결과). form_html: 숏츠 주제 입력칸 (topic_form_section)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     episode_dir = latest_episode(episodes_dir)
     if episode_dir is None:
         (out_dir / "index.html").write_text(
-            _page("영상 없음", "<p>아직 만들어진 영상이 없습니다.</p>" + archive_html), encoding="utf-8")
+            _page("영상 없음", "<p>아직 만들어진 영상이 없습니다.</p>" + form_html + archive_html), encoding="utf-8")
         return out_dir / "index.html"
 
     data = json.loads((episode_dir / "episode.json").read_text(encoding="utf-8"))
+    korean = data.get("language") == "ko"
+    short_only = data.get("video_format") == "short"
     title_en = data.get("title") or data.get("job_title") or episode_dir.name
     description_en = data.get("description") or ""
     facts = data.get("facts") or []
@@ -160,14 +194,19 @@ def build(out_dir: Path, episodes_dir: Path = REPO_ROOT / "episodes", llm: Any =
 
     # 페이지는 한국어로 보여 준다: [제목, 설명, 챕터 제목들, 대본 문장들, 사실들]을 한 번에 번역
     originals = [title_en, description_en, *chapter_titles_en, *sentences_en, *[f.get("claim", "") for f in facts]]
-    translated = translate_texts(llm, originals, on_usage) if llm is not None else originals
+    # 한국어로 만든 영상은 번역하지 않는다
+    translated = translate_texts(llm, originals, on_usage) if llm is not None and not korean else originals
     it = iter(translated)
     title, description = next(it), next(it)
     chapter_titles = [next(it) for _ in chapter_titles_en]
     sentences = [next(it) for _ in sentences_en]
     claims = [next(it) for _ in facts]
 
-    parts: list[str] = [f"<p class=meta>원제: {html.escape(title_en)}<br>{html.escape(episode_dir.name)}</p>"]
+    meta = html.escape(episode_dir.name) if korean else f"원제: {html.escape(title_en)}<br>{html.escape(episode_dir.name)}"
+    if short_only:
+        meta = f"주제: {html.escape(str(data.get('job_title') or ''))}<br>{meta}"
+    parts: list[str] = [form_html] if form_html else []
+    parts.append(f"<p class=meta>{meta}</p>")
 
     def copy(rel: str) -> str | None:
         src = episode_dir / rel
@@ -187,7 +226,7 @@ def build(out_dir: Path, episodes_dir: Path = REPO_ROOT / "episodes", llm: Any =
     shorts = [s for s in shorts if s]
     if shorts:
         players = "".join(f"<video class=short controls preload=metadata src=\"{s}\"></video>" for s in shorts)
-        parts.append(f"<h2>숏폼</h2><div class=shorts>{players}</div>")
+        parts.append(f"<h2>{'숏츠' if short_only else '숏폼'}</h2><div class=shorts>{players}</div>")
     if thumb:
         parts.append(f"<h2>썸네일</h2><img src=\"{thumb}\" alt=\"thumbnail\">")
     if description:
@@ -200,7 +239,8 @@ def build(out_dir: Path, episodes_dir: Path = REPO_ROOT / "episodes", llm: Any =
             lines = "".join(f"<p>{html.escape(t)}</p>" for t in sentences[pos:pos + count])
             pos += count
             blocks.append(f"<h3>{html.escape(chapter_title)}</h3>{lines}")
-        parts.append(f"<h2>대본 (한국어 번역)</h2><div class=script>{''.join(blocks)}</div>")
+        heading = "대본" if korean else "대본 (한국어 번역)"
+        parts.append(f"<h2>{heading}</h2><div class=script>{''.join(blocks)}</div>")
     if facts:
         items = "".join(
             f"<li><b>{html.escape(CATEGORY_KO.get(f.get('category', ''), f.get('category', '')))}</b> "
@@ -253,6 +293,12 @@ details.past summary img {{ width:96px; aspect-ratio:16/9; object-fit:cover; bor
 details.past summary span {{ display:flex; flex-direction:column; min-width:0; }}
 details.past small {{ color:var(--muted); }}
 details.past video {{ margin-top:8px; }}
+.make {{ border:1px solid #8884; border-radius:8px; padding:4px 12px 8px; }}
+.make h2 {{ margin-top:.8rem; }}
+#ko-form {{ display:flex; gap:8px; flex-wrap:wrap; }}
+#ko-form input {{ flex:1 1 220px; min-width:0; font-size:1rem; padding:8px 10px; border-radius:6px;
+  border:1px solid #8888; background:transparent; color:inherit; }}
+#ko-form button {{ font-size:1rem; padding:8px 16px; border-radius:6px; border:0; background:#3b82f6; color:#fff; }}
 a {{ color:#3b82f6; }}
 </style></head>
 <body><h1>{html.escape(title)}</h1>
@@ -262,7 +308,7 @@ a {{ color:#3b82f6; }}
 
 
 def main(out_dir: Path, usage_history: Path | None = None, archive: Path | None = None,
-         current_tag: str | None = None) -> None:
+         current_tag: str | None = None, repo: str | None = None) -> None:
     import yaml
 
     from pipeline.clients import get_client
@@ -292,7 +338,8 @@ def main(out_dir: Path, usage_history: Path | None = None, archive: Path | None 
 
     try:
         archive_html = archive_section(load_archive(archive), current_tag) if archive else ""
-        build(out_dir, llm=llm, on_usage=recorder.record_llm, usage=usage, archive_html=archive_html)
+        build(out_dir, llm=llm, on_usage=recorder.record_llm, usage=usage, archive_html=archive_html,
+              form_html=topic_form_section(repo))
     finally:
         conn.close()
 
@@ -304,5 +351,7 @@ if __name__ == "__main__":
     parser.add_argument("--usage-history", type=Path, default=None, help="누적 사용량 파일 (usage-log 브랜치의 costs.jsonl)")
     parser.add_argument("--archive", type=Path, default=None, help="보관된 릴리스 목록 (한 줄에 하나씩 JSON)")
     parser.add_argument("--current-tag", default=None, help="이번 실행 릴리스 태그 (지난 영상 목록에서 뺀다)")
+    parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY"),
+                        help="숏츠 주제 입력칸이 이슈를 열 저장소 (owner/name). 없으면 입력칸을 싣지 않는다")
     args = parser.parse_args()
-    main(args.out_dir, args.usage_history, args.archive, args.current_tag)
+    main(args.out_dir, args.usage_history, args.archive, args.current_tag, args.repo)

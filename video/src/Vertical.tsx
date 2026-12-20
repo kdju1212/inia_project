@@ -9,12 +9,13 @@ import { BlurBackground } from "./components/BlurBackground";
 import { HookTitle } from "./components/HookTitle";
 import { bgmVolumeAtFrame, narrationFrameRanges, FrameRange } from "./audio";
 
-// 자막 한 줄 최대 글자 수 (글자 크기 40px 기준, 화면 폭 안에 한 줄로 들어가게)
+// 자막 한 줄 최대 글자 수 기본값 (영문, 글자 크기 40px 기준). props.subtitleMaxChars가 있으면 그 값
 const SUBTITLE_MAX_CHARS = 30;
 
 export const Vertical: React.FC<EpisodeVideoProps> = (props) => {
   const { fps } = useVideoConfig();
   const { sentences, audioTracks, bgmPath, watermarkPath, hook } = props;
+  const subtitleMaxChars = props.subtitleMaxChars || SUBTITLE_MAX_CHARS;
 
   const hookFrames = hook ? Math.round(hook.duration * fps) : 0;
 
@@ -61,7 +62,7 @@ export const Vertical: React.FC<EpisodeVideoProps> = (props) => {
               text={sentence.text}
               position="lowerCenter"
               durationInFrames={durationInFrames}
-              maxChars={SUBTITLE_MAX_CHARS}
+              maxChars={subtitleMaxChars}
             />
             {sentence.emphasis ? <EmphasisPop text={sentence.emphasis} /> : null}
           </Sequence>

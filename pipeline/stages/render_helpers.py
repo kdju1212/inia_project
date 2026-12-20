@@ -86,6 +86,19 @@ def build_landscape_props(episode: Episode, repo_root: Path, fps: int = 30) -> d
     }
 
 
+# 세로 영상 자막 한 줄 최대 글자 수. 한글은 영문보다 폭이 넓어 더 적게 넣는다.
+VERTICAL_SUBTITLE_MAX_CHARS = {"en": 30, "ko": 16}
+
+
+def build_vertical_episode_props(episode: Episode, repo_root: Path, fps: int = 30) -> dict:
+    """숏츠 전용 에피소드(video_format="short")를 처음부터 끝까지 세로 영상 하나로 만드는 props.
+    훅 화면 없이 바로 본문이 시작한다."""
+    props = build_landscape_props(episode, repo_root, fps)
+    props["chapters"] = []
+    props["subtitleMaxChars"] = VERTICAL_SUBTITLE_MAX_CHARS.get(episode.language, 30)
+    return props
+
+
 def build_shorts_props(
     short: ShortClip,
     episode: Episode,
@@ -127,6 +140,7 @@ def build_shorts_props(
         "audioTracks": audio_tracks or [],
         "bgmPath": _find_bgm(repo_root),
         "watermarkPath": _watermark_path(repo_root),
+        "subtitleMaxChars": VERTICAL_SUBTITLE_MAX_CHARS.get(episode.language, 30),
         "hook": {
             "text": short.hook,
             "audioPath": hook_audio_relpath,

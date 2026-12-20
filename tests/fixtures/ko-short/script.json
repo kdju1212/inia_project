@@ -1,0 +1,22 @@
+{
+  "chapters": [
+    {"id": "c01", "title": "시작", "sentences": [
+      {"id": "c01_s01", "text": "편의점 알바 첫날, 이것만 알고 가면 훨씬 덜 떨립니다.", "fact_ids": [], "image_prompt": "A nervous young part-time worker standing in front of a bright convenience store at night, cartoon style", "emphasis": "첫날 체크", "short_candidate": null}
+    ]},
+    {"id": "c02", "title": "출근 전", "sentences": [
+      {"id": "c02_s01", "text": "일을 시작하기 전에 근로계약서를 쓰고 한 부를 꼭 받아 두세요.", "fact_ids": ["f02"], "image_prompt": "A hand holding a signed employment contract over a store counter", "emphasis": null, "short_candidate": null}
+    ]},
+    {"id": "c03", "title": "첫날 배우는 것", "sentences": [
+      {"id": "c03_s01", "text": "첫날에는 보통 점장님이나 선임이 계산대 사용법부터 알려 줍니다.", "fact_ids": ["f01"], "image_prompt": "A friendly manager showing a new worker how to use a point-of-sale register", "emphasis": null, "short_candidate": null},
+      {"id": "c03_s02", "text": "술과 담배를 팔 때는 신분증 확인 규칙을 반드시 기억하세요.", "fact_ids": ["f04"], "image_prompt": "A cashier checking an ID card at a convenience store counter, no logos", "emphasis": "신분증 확인", "short_candidate": null},
+      {"id": "c03_s03", "text": "유통기한이 지난 상품을 확인하는 일도 자주 맡게 됩니다.", "fact_ids": ["f03"], "image_prompt": "A worker checking expiration dates on packaged food on a store shelf", "emphasis": null, "short_candidate": null}
+    ]},
+    {"id": "c04", "title": "마무리", "sentences": [
+      {"id": "c04_s01", "text": "교대할 때 현금 점검을 함께 하는 매장이 많으니 미리 물어보세요.", "fact_ids": ["f05"], "image_prompt": "Two workers counting cash together at a register during a shift change", "emphasis": null, "short_candidate": null},
+      {"id": "c04_s02", "text": "매장마다 조금씩 다를 수 있으니 모르는 건 바로 물어보는 게 제일 좋습니다.", "fact_ids": [], "image_prompt": "A new worker raising a hand to ask a question, smiling coworker nearby", "emphasis": null, "short_candidate": null}
+    ]}
+  ],
+  "title_candidates": ["편의점 알바 첫날, 이것만 알고 가세요", "편의점 첫 출근 전에 꼭 알아야 할 것"],
+  "description": "편의점 아르바이트 첫날에 무엇을 배우고 무엇을 조심해야 하는지 짧게 정리했습니다. 매장마다 다를 수 있으니 근무지에서 꼭 확인하세요.",
+  "tags": ["편의점알바", "첫출근", "알바팁"]
+}

@@ -34,12 +34,15 @@ def _duration_text(seconds: float) -> str:
 
 
 def prepare(episode_dir: Path, out_dir: Path, run_number: int, quick: bool = False) -> bool:
-    """올릴 파일과 릴리스 정보를 out_dir에 만든다. 롱폼이 없으면 False (올릴 것이 없음)."""
+    """올릴 파일과 릴리스 정보를 out_dir에 만든다. 영상이 하나도 없으면 False (올릴 것이 없음).
+    숏츠 전용 에피소드(한국어 숏츠 등)는 롱폼 없이 숏츠만 올린다."""
     long_mp4 = episode_dir / "renders" / "long.mp4"
-    if not long_mp4.exists():
-        logger.warning("롱폼 영상이 없어 보관하지 않음: %s", episode_dir)
-        return False
     data = json.loads((episode_dir / "episode.json").read_text(encoding="utf-8"))
+    short_only = data.get("video_format") == "short"
+    has_shorts = any((episode_dir / "renders").glob("short_*.mp4"))
+    if not (long_mp4.exists() or (short_only and has_shorts)):
+        logger.warning("보관할 영상이 없음: %s", episode_dir)
+        return False
     files = out_dir / "files"
     files.mkdir(parents=True, exist_ok=True)
     sources = [long_mp4, *sorted((episode_dir / "renders").glob("short_*.mp4")),
@@ -53,15 +56,21 @@ def prepare(episode_dir: Path, out_dir: Path, run_number: int, quick: bool = Fal
     title = data.get("title") or data.get("job_title") or episode_dir.name
     date = episode_dir.name[:8]
     date_text = f"{date[:4]}-{date[4:6]}-{date[6:]}" if date.isdigit() else ""
-    prefix = "[테스트] " if quick else ""
+    prefix = ("[테스트] " if quick else "") + ("[숏츠] " if short_only else "")
     shorts = len(list(files.glob("short_*.mp4")))
+    if short_only:
+        what = f"- 주제: {data.get('job_title', '')} ({data.get('language', '')} 숏츠)"
+        length = f"- 숏츠 길이: {_duration_text(duration)}"
+    else:
+        what = f"- 직무: {data.get('job_title', '')}" + (f" ({data['company']})" if data.get("company") else "")
+        length = f"- 롱폼 길이: {_duration_text(duration)}, 숏폼 {shorts}개"
 
     (out_dir / "tag.txt").write_text(release_tag(episode_dir.name, run_number), encoding="utf-8")
     (out_dir / "title.txt").write_text(f"{prefix}{date_text} {title}".strip(), encoding="utf-8")
     (out_dir / "notes.md").write_text(
         "\n".join([
-            f"- 직무: {data.get('job_title', '')}" + (f" ({data['company']})" if data.get("company") else ""),
-            f"- 롱폼 길이: {_duration_text(duration)}, 숏폼 {shorts}개",
+            what,
+            length,
             f"- 에피소드: `{episode_dir.name}`, 실행 번호 {run_number}" + (" (짧은 테스트)" if quick else ""),
             "",
             "필요 없으면 이 릴리스를 지워도 됩니다 (영상만 지워지고 코드는 그대로).",

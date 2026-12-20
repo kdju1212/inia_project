@@ -1,12 +1,21 @@
 name: make-video
 
-# 수동 실행 전용: 영상만 만들고 업로드는 하지 않는다.
+# 영상만 만들고 업로드는 하지 않는다.
 # 결과물(롱폼, 숏폼, 썸네일, 리포트)은 실행 화면 아래쪽 Artifacts 에서 내려받는다.
+# - 수동 실행: Actions 화면에서 Run workflow
+# - 한국어 숏츠: 저장소 주인이 제목이 "[숏츠] 주제"인 이슈를 열면 그 주제로 숏츠 1편을 만들고 이슈에 결과를 남긴다
+#   (웹 페이지의 "한국어 숏츠 만들기" 입력칸이 이 이슈 작성 화면을 연다)
 on:
+  issues:
+    types: [opened]
   workflow_dispatch:
     inputs:
       topic:
         description: "주제 슬러그 (비우면 자동 선택). 예: amazon-fc-associate"
+        required: false
+        default: ""
+      ko_topic:
+        description: "한국어 숏츠 주제 문장 (적으면 topic 대신 이 주제로 한국어 숏츠 1편만 만든다)"
         required: false
         default: ""
       mock:
@@ -31,10 +40,18 @@ permissions:
 
 jobs:
   make-video:
+    # 이슈로 시작하는 실행은 저장소 주인이 연 "[숏츠]" 이슈만 (다른 사람이 크레딧을 쓰지 못하게)
+    if: >-
+      github.event_name != 'issues' ||
+      (github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, '[숏츠]'))
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
       contents: write   # usage-log 브랜치에 사용량 기록, Releases에 영상 보관 (main 코드는 건드리지 않음)
+      issues: write     # 숏츠 이슈에 "시작했어요" 댓글
+    outputs:
+      publish_web: ${{ steps.opts.outputs.publish_web }}
+      release_tag: ${{ steps.release.outputs.tag }}
     env:
       MOCK: ${{ inputs.mock && '1' || '0' }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -48,6 +65,40 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: 실행 옵션 정리
+        id: opts
+        env:
+          EVENT: ${{ github.event_name }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          INPUT_KO_TOPIC: ${{ inputs.ko_topic }}
+          INPUT_PUBLISH_WEB: ${{ inputs.publish_web }}
+        run: |
+          python3 - <<'PY'
+          import os, secrets
+          if os.environ["EVENT"] == "issues":
+              topic = os.environ["ISSUE_TITLE"].split("]", 1)[1]
+              publish_web = "true"
+          else:
+              topic = os.environ.get("INPUT_KO_TOPIC", "")
+              publish_web = os.environ.get("INPUT_PUBLISH_WEB", "false")
+          topic = " ".join(topic.split())
+          delimiter = "EOF_" + secrets.token_hex(8)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"ko_topic<<{delimiter}\n{topic}\n{delimiter}\n")
+              out.write(f"publish_web={publish_web}\n")
+          print("한국어 숏츠 주제:", topic or "(없음)")
+          PY
+
+      - name: 이슈에 시작 알림
+        if: ${{ github.event_name == 'issues' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/${{ github.repository }}/issues/${{ github.event.issue.number }}/comments" \
+            -f body="한국어 숏츠 만들기를 시작했어요. 보통 15~25분 걸립니다. 진행 상황: $RUN_URL"
 
       - uses: actions/setup-python@v5
         with:
@@ -120,10 +171,15 @@ jobs:
           set -o pipefail
           ARGS="--no-upload"
           if [ "$MOCK" = "1" ]; then ARGS="$ARGS --mock"; fi
-          if [ -n "$TOPIC" ]; then ARGS="$ARGS --topic $TOPIC"; fi
-          python -m pipeline.run $ARGS 2>&1 | tee run.log
+          if [ -n "$KO_TOPIC" ]; then
+            python -m pipeline.run $ARGS --custom-topic "$KO_TOPIC" --language ko --format short 2>&1 | tee run.log
+          else
+            if [ -n "$TOPIC" ]; then ARGS="$ARGS --topic $TOPIC"; fi
+            python -m pipeline.run $ARGS 2>&1 | tee run.log
+          fi
         env:
           TOPIC: ${{ inputs.topic }}
+          KO_TOPIC: ${{ steps.opts.outputs.ko_topic }}
 
       - name: 결과물 올리기
         if: always()
@@ -176,7 +232,7 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: 지난 영상 목록 가져오기
-        if: ${{ success() && inputs.publish_web }}
+        if: ${{ success() && steps.opts.outputs.publish_web == 'true' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -186,13 +242,14 @@ jobs:
           wc -l _release/archive.jsonl
 
       - name: 웹 페이지 만들기
-        if: ${{ success() && inputs.publish_web }}
+        if: ${{ success() && steps.opts.outputs.publish_web == 'true' }}
         run: |
           python scripts/build_site.py _site --usage-history _usage/costs.jsonl \
-            --archive _release/archive.jsonl --current-tag "${{ steps.release.outputs.tag }}"
+            --archive _release/archive.jsonl --current-tag "${{ steps.release.outputs.tag }}" \
+            --repo "${{ github.repository }}"
 
       - name: 웹 페이지 올릴 준비
-        if: ${{ success() && inputs.publish_web }}
+        if: ${{ success() && steps.opts.outputs.publish_web == 'true' }}
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
@@ -200,7 +257,7 @@ jobs:
   publish-web:
     # 완성된 영상을 GitHub Pages(https://<사용자>.github.io/<저장소>/)에 올린다. 가장 최근 실행 결과로 덮어쓴다.
     needs: make-video
-    if: ${{ inputs.publish_web }}
+    if: ${{ needs.make-video.outputs.publish_web == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -208,6 +265,36 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  notify-issue:
+    # 숏츠 이슈에 결과(웹 페이지, 보관 링크)를 댓글로 남기고, 성공하면 이슈를 닫는다.
+    needs: [make-video, publish-web]
+    if: ${{ always() && github.event_name == 'issues' && needs.make-video.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.make-video.result }}
+          PAGE_URL: ${{ needs.publish-web.outputs.page_url }}
+          TAG: ${{ needs.make-video.outputs.release_tag }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ISSUE: repos/${{ github.repository }}/issues/${{ github.event.issue.number }}
+          RELEASES: ${{ github.server_url }}/${{ github.repository }}/releases/tag
+        run: |
+          if [ "$RESULT" = "success" ]; then
+            BODY="한국어 숏츠가 완성됐어요."
+            if [ -n "$PAGE_URL" ]; then BODY="$BODY"$'\n'"- 웹 페이지: $PAGE_URL"; fi
+            if [ -n "$TAG" ]; then BODY="$BODY"$'\n'"- 영상 보관: $RELEASES/$TAG"; fi
+            BODY="$BODY"$'\n'"- 실행 기록: $RUN_URL"
+            gh api "$ISSUE/comments" -f body="$BODY"
+            gh api -X PATCH "$ISSUE" -f state=closed -f state_reason=completed
+          else
+            gh api "$ISSUE/comments" -f body="영상을 만들지 못했어요 (결과: $RESULT). 실행 기록에서 이유를 확인해 주세요: $RUN_URL"
+          fi

@@ -1,0 +1,9 @@
+{
+  "facts": [
+    {"id": "f01", "claim": "편의점 아르바이트 첫날에는 보통 점장이나 선임 근무자가 포스(계산대) 사용법을 먼저 알려 준다.", "category": "orientation", "confidence": "high", "varies_by_location": true, "sources": ["SAMPLE - not verified"], "source_count": 1},
+    {"id": "f02", "claim": "근로계약서는 일을 시작하기 전에 작성하고 한 부를 받아 두는 것이 원칙이다.", "category": "prep", "confidence": "high", "varies_by_location": false, "sources": ["SAMPLE - not verified"], "source_count": 1},
+    {"id": "f03", "claim": "유통기한이 지난 상품을 확인해 빼는 일(폐기 확인)은 편의점 근무에서 자주 맡는 업무다.", "category": "tasks", "confidence": "medium", "varies_by_location": true, "sources": ["SAMPLE - not verified"], "source_count": 1},
+    {"id": "f04", "claim": "신분증 확인이 필요한 술과 담배 판매 규칙은 첫날 꼭 배우는 내용이다.", "category": "mistakes", "confidence": "high", "varies_by_location": false, "sources": ["SAMPLE - not verified"], "source_count": 1},
+    {"id": "f05", "claim": "교대할 때 시재(현금) 점검을 함께 하는 매장이 많다.", "category": "end_of_shift", "confidence": "medium", "varies_by_location": true, "sources": ["SAMPLE - not verified"], "source_count": 1}
+  ]
+}

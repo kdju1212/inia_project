@@ -19,6 +19,8 @@ Category = Literal[
 Confidence = Literal["high", "medium", "low"]
 ShortCandidate = Literal["mistake", "packing_list", "tip"]
 StageStatus = Literal["pending", "running", "done", "failed", "held"]
+Language = Literal["en", "ko"]
+VideoFormat = Literal["long", "short"]
 
 
 class Fact(BaseModel):
@@ -75,6 +77,9 @@ class Episode(BaseModel):
     company: str | None
     created_at: datetime
     config_version: str
+    # 영상 언어와 형식. 기본은 영어 롱폼(+숏폼 클립). "ko"+"short"는 한국어 숏츠 한 편만 만든다.
+    language: Language = "en"
+    video_format: VideoFormat = "long"
     facts: list[Fact] = []
     chapters: list[Chapter] = []
     shorts: list[ShortClip] = []
@@ -92,6 +97,17 @@ class Episode(BaseModel):
     rerun_request: str | None = None
     # 게이트별 재실행 횟수 (예: {"G2": 1}). 재실행 상한을 episode.json에 남겨 재시작해도 유지되게 한다.
     gate_retries: dict[str, int] = {}
+
+    @property
+    def profile(self) -> str | None:
+        """config.yaml의 profiles 아래에서 덮어쓸 설정 이름 (예: "ko_short"). 기본 영어 롱폼이면 None."""
+        if (self.language, self.video_format) == ("en", "long"):
+            return None
+        return f"{self.language}_{self.video_format}"
+
+    @property
+    def is_short(self) -> bool:
+        return self.video_format == "short"
 
     def all_sentences(self) -> list[Sentence]:
         return [sentence for chapter in self.chapters for sentence in chapter.sentences]

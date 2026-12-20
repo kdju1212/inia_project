@@ -1,0 +1,12 @@
+{
+  "sentence_verdicts": [
+    {"sentence_id": "c01_s01", "verdict": "supported"},
+    {"sentence_id": "c02_s01", "verdict": "supported"},
+    {"sentence_id": "c03_s01", "verdict": "supported"},
+    {"sentence_id": "c03_s02", "verdict": "supported"},
+    {"sentence_id": "c03_s03", "verdict": "supported"},
+    {"sentence_id": "c04_s01", "verdict": "supported"},
+    {"sentence_id": "c04_s02", "verdict": "supported"}
+  ],
+  "removed_title_candidates": []
+}

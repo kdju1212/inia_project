@@ -124,13 +124,26 @@ def execute(
     no_upload: bool = False,
     clients: Clients | None = None,
     today: date | None = None,
+    custom_topic: str | None = None,
+    language: str = "ko",
+    video_format: str = "short",
 ) -> RunResult:
     for value in (from_stage, only):
         if value and value not in ALL_STAGES:
             raise ValueError(f"알 수 없는 단계: {value} (가능: {', '.join(ALL_STAGES)})")
     today = today or date.today()
+    if custom_topic is not None:
+        if topic:
+            raise ValueError("--topic과 --custom-topic은 함께 쓸 수 없습니다.")
+        if language not in ("en", "ko") or video_format not in ("long", "short"):
+            raise ValueError(f"지원하지 않는 언어/형식: {language}/{video_format}")
+        # 프로필 설정이 config.yaml에 있는지 미리 확인한다 (en/long은 기본 설정)
+        if (language, video_format) != ("en", "long"):
+            settings.with_profile(f"{language}_{video_format}")
     options = {"topic": topic, "episode": str(episode) if episode else None, "from": from_stage,
-               "only": only, "force": force, "no_upload": no_upload, "mock": settings.mock_all}
+               "only": only, "force": force, "no_upload": no_upload, "mock": settings.mock_all,
+               "custom_topic": custom_topic, "language": language if custom_topic else None,
+               "format": video_format if custom_topic else None}
 
     with RunLock(settings.repo_root / "data" / "run.lock"):
         conn = init_db(settings.db_path)
@@ -138,7 +151,9 @@ def execute(
             run_id = _start_run(conn, options)
             save_config_snapshot(conn, settings.config_version, settings.config)
             result = _execute_locked(settings, conn, topic=topic, episode=episode, from_stage=from_stage,
-                                     only=only, force=force, no_upload=no_upload, clients=clients, today=today)
+                                     only=only, force=force, no_upload=no_upload, clients=clients, today=today,
+                                     custom=(custom_topic, language, video_format) if custom_topic is not None
+                                     else None)
             episode_id = result.episode_dir.name if result.episode_dir else None
             _finish_run(conn, run_id, result.status, episode_id,
                         result.messages[-1] if result.status != "done" and result.messages else None)
@@ -159,6 +174,7 @@ def _execute_locked(
     no_upload: bool,
     clients: Clients | None,
     today: date,
+    custom: tuple[str, str, str] | None = None,
 ) -> RunResult:
     telegram = resolve_client("telegram", settings, clients)
     limit = float(settings.config.get("budget", {}).get("daily_usd", 0))
@@ -203,8 +219,14 @@ def _execute_locked(
                 message = notify(f"[First Day Guide] 오늘 주제 시도 횟수({max_attempts}회)를 모두 썼습니다.")
                 return RunResult("held", EXIT_HELD, None, [message])
             guard(TOPIC_STAGE)
-            episode_dir = s01_topic.run(settings, topic=topic, force=force and start == TOPIC_STAGE,
-                                        today=today, exclude_slugs=excluded if not topic else None)
+            if custom is not None:
+                custom_text, language, video_format = custom
+                episode_dir = s01_topic.run_custom(settings, custom_text, language=language,  # type: ignore[arg-type]
+                                                   video_format=video_format,  # type: ignore[arg-type]
+                                                   force=force and start == TOPIC_STAGE, today=today)
+            else:
+                episode_dir = s01_topic.run(settings, topic=topic, force=force and start == TOPIC_STAGE,
+                                            today=today, exclude_slugs=excluded if not topic else None)
             state["episode_id"] = episode_dir.name
             if stop == TOPIC_STAGE:
                 return RunResult("done", EXIT_OK, episode_dir)
@@ -218,7 +240,7 @@ def _execute_locked(
                 return _conclude(result_episode, episode_dir, notify, retrying=False)
 
             attempts += 1
-            retrying = topic is None and attempts < max_attempts
+            retrying = topic is None and custom is None and attempts < max_attempts
             result = _conclude(result_episode, episode_dir, notify, retrying=retrying)
             if not retrying:
                 return result
@@ -261,12 +283,17 @@ def main(
     only: str | None = typer.Option(None, "--only", help="이 단계 하나만 실행"),
     force: bool = typer.Option(False, "--force", help="이미 done인 단계도 다시 실행"),
     no_upload: bool = typer.Option(False, "--no-upload", help="s09_upload를 건너뜀"),
+    custom_topic: str | None = typer.Option(None, "--custom-topic",
+                                            help="topics.csv 대신 직접 적은 주제 문장 (예: 한국어 숏츠)"),
+    language: str = typer.Option("ko", "--language", help="--custom-topic의 영상 언어 (en, ko)"),
+    video_format: str = typer.Option("short", "--format", help="--custom-topic의 영상 형식 (long, short)"),
 ) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
     settings = load_cli_settings(mock)
     try:
         result = execute(settings, topic=topic, episode=episode, from_stage=from_stage, only=only,
-                         force=force, no_upload=no_upload)
+                         force=force, no_upload=no_upload, custom_topic=custom_topic, language=language,
+                         video_format=video_format)
     except LockedError as exc:
         logger.error("%s", exc)
         raise typer.Exit(code=EXIT_LOCKED)
