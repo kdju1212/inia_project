@@ -31,7 +31,8 @@ REQUIRED_CATEGORIES = (
     "end_of_shift",
     "mistakes",
 )
-G1_MAX_WEAK_CATEGORIES = 1  # high 사실이 없는 필수 카테고리가 2개 이상이면 보류
+G1_MAX_WEAK_CATEGORIES = 1  # 근거 있는(medium 이상) 사실이 없는 필수 카테고리가 2개 이상이면 보류
+USABLE_CONFIDENCE = ("high", "medium")
 DEFAULT_MIN_FACTS = 3  # 숏츠(주제 자유) 형식: 사실이 이보다 적으면 보류
 DEFAULT_RESULTS_PER_REQUEST = 8  # 요청 나누기(llm_provider.split_requests)일 때 요청 하나에 넣는 검색 결과 수
 MAX_CLAIM_CHARS = 400  # 원문 장문 인용 저장 방지
@@ -60,7 +61,14 @@ def validate_facts(facts: list[Fact]) -> list[Fact]:
 
 
 def weak_categories(facts: list[Fact]) -> list[str]:
-    """confidence=high 사실이 하나도 없는 필수 카테고리 목록."""
+    """근거 있는(confidence high 또는 medium) 사실이 하나도 없는 필수 카테고리 목록.
+    medium = 실제 검색 결과 1곳에서 확인한 사실. low는 세지 않는다."""
+    covered = {f.category for f in facts if f.confidence in USABLE_CONFIDENCE}
+    return [c for c in REQUIRED_CATEGORIES if c not in covered]
+
+
+def unconfirmed_categories(facts: list[Fact]) -> list[str]:
+    """서로 다른 사이트 2곳에서 확인한(high) 사실이 없는 필수 카테고리 목록 (경고용)."""
     strong = {f.category for f in facts if f.confidence == "high"}
     return [c for c in REQUIRED_CATEGORIES if c not in strong]
 
@@ -68,9 +76,13 @@ def weak_categories(facts: list[Fact]) -> list[str]:
 def check_gate_g1(facts: list[Fact], max_weak: int = G1_MAX_WEAK_CATEGORIES) -> None:
     weak = weak_categories(facts)
     if len(weak) > max_weak:
-        raise HoldError(f"G1: high 신뢰도 사실이 없는 필수 카테고리 {len(weak)}개 ({', '.join(weak)})")
+        raise HoldError(f"G1: 근거 있는 사실이 없는 필수 카테고리 {len(weak)}개 ({', '.join(weak)})")
     if weak:
-        logger.warning("G1 통과, 단 high 사실이 없는 카테고리: %s", ", ".join(weak))
+        logger.warning("G1 통과, 단 근거 있는 사실이 없는 카테고리: %s", ", ".join(weak))
+    unconfirmed = unconfirmed_categories(facts)
+    if unconfirmed:
+        logger.warning("사이트 2곳에서 확인한(high) 사실이 없는 카테고리 %d개: %s",
+                       len(unconfirmed), ", ".join(unconfirmed))
 
 
 def split_requests(settings: Settings) -> bool:
