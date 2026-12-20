@@ -91,7 +91,7 @@ def run(
                 prompt=compose_prompt(style, group[0].image_prompt),
                 out_path=ep_dir / "images" / f"{group[0].id}.png",
                 model=image_model,
-                aspect="16:9",
+                aspect="9:16" if episode.is_short else "16:9",
                 reference_images=refs,
             )
             for group in groups

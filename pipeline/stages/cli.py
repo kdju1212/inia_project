@@ -6,6 +6,7 @@ from typing import Protocol
 
 import typer
 
+from pipeline.core.episode_io import load_episode
 from pipeline.core.settings import Settings, load_settings
 from pipeline.schemas.episode import Episode
 
@@ -33,6 +34,7 @@ def stage_app(stage_name: str, runner: StageRunner) -> typer.Typer:
     ) -> None:
         logging.basicConfig(level=logging.INFO)
         settings = load_cli_settings(mock)
+        settings = settings.with_profile(load_episode(episode.resolve()).profile)
         result = runner(episode.resolve(), settings, force=force)
         status = result.stages[stage_name].status
         if status == "failed":

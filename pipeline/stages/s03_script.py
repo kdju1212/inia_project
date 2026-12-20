@@ -12,10 +12,11 @@ from pipeline.core.costs import CostRecorder
 from pipeline.core.script_rules import (
     facts_prompt_json,
     script_violations,
+    spoken_chars,
     target_word_count,
     unhedged_location_sentences,
 )
-from pipeline.core.settings import Settings
+from pipeline.core.settings import Settings, prompt_name
 from pipeline.schemas.episode import Episode
 from pipeline.schemas.llm_outputs import ScriptOutput
 from pipeline.stages.base import (
@@ -49,7 +50,17 @@ def run(
     model = settings.config.get("models", {}).get("llm")
     target_minutes = float(script_cfg.get("target_minutes", 12))
 
+    def check(episode: Episode, script: ScriptOutput) -> list[str]:
+        if episode.is_short:
+            return script_violations(
+                script.chapters, episode.facts,
+                section_range=(int(script_cfg.get("min_sections", 3)), int(script_cfg.get("max_sections", 6))),
+                char_range=(int(script_cfg.get("min_chars", 170)), int(script_cfg.get("max_chars", 320))),
+            )
+        return script_violations(script.chapters, episode.facts)
+
     def request(episode: Episode, previous_violations: str, costs: CostRecorder) -> ScriptOutput:
+        name = prompt_name("script", episode.profile)
         variables: dict[str, object] = {
             "topic_slug": episode.topic_slug,
             "job_title": episode.job_title,
@@ -61,12 +72,18 @@ def run(
             "facts_json": facts_prompt_json(episode.facts),
             "previous_violations": previous_violations,
         }
+        if episode.is_short:
+            variables.update({
+                key: script_cfg.get(key, default)
+                for key, default in (("target_seconds", 45), ("min_chars", 170), ("max_chars", 320),
+                                     ("min_sections", 3), ("max_sections", 6))
+            })
         try:
-            raw = llm.complete_json("script", variables, ScriptOutput, model=model)
+            raw = llm.complete_json(name, variables, ScriptOutput, model=model)
         except (ValidationError, ValueError) as exc:
             costs.record_llm(getattr(llm, "last_usage", None))
             logger.warning("대본 응답 파싱 실패, 1회 재시도: %s", exc)
-            raw = llm.complete_json("script", variables, ScriptOutput, model=model)
+            raw = llm.complete_json(name, variables, ScriptOutput, model=model)
         costs.record_llm(getattr(llm, "last_usage", None))
         return ScriptOutput.model_validate(raw)
 
@@ -76,11 +93,11 @@ def run(
 
         costs = cost_recorder(conn, settings, episode, STAGE, "llm")
         script = request(episode, NO_VIOLATIONS, costs)
-        violations = script_violations(script.chapters, episode.facts)
+        violations = check(episode, script)
         if violations:
             logger.warning("대본 규칙 위반 %d건, 위반 목록을 붙여 1회 재요청", len(violations))
             script = request(episode, _format_violations(violations), costs)
-            violations = script_violations(script.chapters, episode.facts)
+            violations = check(episode, script)
             if violations:
                 (ep_dir / "research" / "script_violations.txt").write_text(
                     _format_violations(violations), encoding="utf-8"
@@ -98,6 +115,10 @@ def run(
         episode.description = script.description
         episode.tags = script.tags
 
+        if episode.is_short:
+            logger.info("대본 완료: 구간 %d개, 문장 %d개, %d자 (공백 제외)",
+                        len(script.chapters), len(episode.all_sentences()), spoken_chars(script.chapters))
+            return
         words = sum(len(s.text.split()) for s in episode.all_sentences())
         logger.info(
             "대본 완료: 챕터 %d개, 문장 %d개, %d단어 (목표 %d단어)",

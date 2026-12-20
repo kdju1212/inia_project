@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 
 from pipeline.clients.llm import NO_COMPANY
 from pipeline.clients.search import SearchResult
-from pipeline.core.settings import Settings
+from pipeline.core.settings import Settings, prompt_name
 from pipeline.schemas.episode import Episode, Fact
 from pipeline.schemas.llm_outputs import ResearchOutput
 from pipeline.stages.base import (
@@ -32,6 +32,7 @@ REQUIRED_CATEGORIES = (
     "mistakes",
 )
 G1_MAX_WEAK_CATEGORIES = 1  # high 사실이 없는 필수 카테고리가 2개 이상이면 보류
+DEFAULT_MIN_FACTS = 3  # 숏츠(주제 자유) 형식: 사실이 이보다 적으면 보류
 MAX_CLAIM_CHARS = 400  # 원문 장문 인용 저장 방지
 
 logger = logging.getLogger(__name__)
@@ -69,6 +70,13 @@ def check_gate_g1(facts: list[Fact], max_weak: int = G1_MAX_WEAK_CATEGORIES) -> 
         raise HoldError(f"G1: high 신뢰도 사실이 없는 필수 카테고리 {len(weak)}개 ({', '.join(weak)})")
     if weak:
         logger.warning("G1 통과, 단 high 사실이 없는 카테고리: %s", ", ".join(weak))
+
+
+def check_gate_short(facts: list[Fact], min_facts: int = DEFAULT_MIN_FACTS) -> None:
+    """숏츠는 정해진 카테고리가 없으므로, 쓸 만한(low가 아닌) 사실 수만 본다."""
+    usable = [f for f in facts if f.confidence != "low"]
+    if len(usable) < min_facts:
+        raise HoldError(f"G1: 근거 있는 사실이 {len(usable)}개뿐 (최소 {min_facts}개)")
 
 
 def build_queries(templates: list[str], job_title: str, company: str | None) -> list[str]:
@@ -150,7 +158,7 @@ def run(
                 raise HoldError("G1: 검색 결과가 하나도 없습니다")
             logger.info("검색 %d회, 결과 %d개를 리서치 프롬프트에 넣음", len(queries), len(results))
             raw = llm.complete_json(
-                "research_from_results",
+                prompt_name("research_from_results", episode.profile),
                 {
                     "topic_slug": episode.topic_slug,
                     "job_title": episode.job_title,
@@ -164,7 +172,7 @@ def run(
             )
         else:
             raw = llm.complete_json(
-                "research",
+                prompt_name("research", episode.profile),
                 {
                     "topic_slug": episode.topic_slug,
                     "job_title": episode.job_title,
@@ -185,6 +193,9 @@ def run(
             facts = drop_unknown_sources(facts, {r.url for r in results})
         episode.facts = facts
         logger.info("사실 %d개 확보", len(facts))
+        if episode.is_short:
+            check_gate_short(facts, int(research_cfg.get("min_facts", DEFAULT_MIN_FACTS)))
+            return
         for category in REQUIRED_CATEGORIES:
             in_cat = [f for f in facts if f.category == category]
             logger.info("  %s: %d개 (high %d개)", category, len(in_cat),

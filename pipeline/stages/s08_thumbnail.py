@@ -71,6 +71,11 @@ def run(
         titles = valid_titles(episode.title_candidates, banned, max_chars)
         if not titles:
             raise HoldError("규칙을 통과한 제목 후보가 없음")
+        if episode.is_short:
+            # 숏츠는 유튜브가 영상에서 썸네일을 고르므로 만들지 않는다. 제목만 정한다.
+            episode.title = titles[0]
+            logger.info("숏츠라 썸네일 생략, 제목 확정: %s", episode.title)
+            return
 
         image_costs = cost_recorder(conn, settings, episode, STAGE, "images")
         llm_costs = cost_recorder(conn, settings, episode, STAGE, "llm")

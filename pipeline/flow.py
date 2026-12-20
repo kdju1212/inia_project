@@ -60,6 +60,8 @@ def run_episode_stages(
     last = names.index(stop) if stop else len(names) - 1
     forced_until = last if force else -1
     episode = load_episode(episode_dir)
+    # 한국어 숏츠 등 에피소드 형식에 맞는 설정(config.yaml의 profiles.<이름>)으로 바꾼다.
+    settings = settings.with_profile(episode.profile)
 
     while index <= last:
         name, stage_run = EPISODE_STAGES[index]

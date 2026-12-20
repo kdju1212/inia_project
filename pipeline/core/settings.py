@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import copy
 import hashlib
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import yaml
@@ -80,6 +81,32 @@ class Settings:
         if self.mock_all:
             return True
         return self.mock_providers.get(provider, True)
+
+    def with_profile(self, profile: str | None) -> "Settings":
+        """config.yaml의 profiles.<profile> 값을 기본 설정 위에 덮어쓴 설정을 돌려준다.
+        profile이 None이면 그대로. 없는 프로필 이름이면 오류."""
+        if not profile:
+            return self
+        profiles = self.config.get("profiles") or {}
+        if profile not in profiles:
+            raise ValueError(f"config.yaml에 profiles.{profile} 설정이 없습니다.")
+        return replace(self, config=deep_merge(self.config, profiles[profile] or {}))
+
+
+def deep_merge(base: dict, override: dict) -> dict:
+    """override의 값을 base 위에 덮어쓴 새 dict. 둘 다 dict인 값은 안쪽까지 합친다."""
+    merged = copy.deepcopy(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = deep_merge(merged[key], value)
+        else:
+            merged[key] = copy.deepcopy(value)
+    return merged
+
+
+def prompt_name(base: str, profile: str | None) -> str:
+    """프로필별 프롬프트 파일 이름. 예: ("script", "ko_short") -> "script_ko_short"."""
+    return f"{base}_{profile}" if profile else base
 
 
 def _config_version(config_path: Path) -> str:

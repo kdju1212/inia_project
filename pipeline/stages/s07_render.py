@@ -20,6 +20,7 @@ from pipeline.stages.cli import stage_app
 from pipeline.stages.render_helpers import (
     build_landscape_props,
     build_shorts_props,
+    build_vertical_episode_props,
     episode_relative_to_repo,
     render_composition,
 )
@@ -33,6 +34,8 @@ DURATION_MISMATCH_SECONDS = 1.0
 LONG_URL_PLACEHOLDER = "{LONG_URL}"
 CHAPTERS_HEADER = "Chapters:"
 HOOK_ATTEMPTS = 2
+SHORT_ONLY_ID = "short_1"
+SHORT_MAX_SECONDS = 60  # 숏츠 전용 에피소드 목표 상한 (넘으면 경고만)
 
 logger = logging.getLogger(__name__)
 
@@ -280,7 +283,25 @@ def run(
         episode.shorts = shorts
         logger.info("숏폼 %d개 렌더 완료: %s", len(shorts), ", ".join(s.type for s in shorts))
 
+    def render_short_only(episode: Episode, ep_dir: Path) -> None:
+        """숏츠 전용 에피소드: 대본 전체를 세로 영상 하나로 렌더한다 (롱폼, 훅 없음)."""
+        short = ShortClip(id=SHORT_ONLY_ID, type="tip", hook="",
+                          sentence_ids=[s.id for s in episode.all_sentences()],
+                          caption=episode.description or "")
+        out = ep_dir / "renders" / f"{short.id}.mp4"
+        render_composition("Vertical", build_vertical_episode_props(episode, repo_root, FPS), out, repo_root,
+                           log_path=ep_dir / "logs" / f"render_{short.id}.log")
+        actual = check_length(out, episode.total_duration())
+        if actual > SHORT_MAX_SECONDS:
+            logger.warning("숏츠 길이 %.1f초가 %d초를 넘음", actual, SHORT_MAX_SECONDS)
+        short.render_path = out.relative_to(ep_dir).as_posix()
+        episode.shorts = [short]
+        logger.info("숏츠 렌더 완료: %.1f초", actual)
+
     def work(episode: Episode, ep_dir: Path, conn: sqlite3.Connection) -> None:
+        if episode.is_short:
+            render_short_only(episode, ep_dir)
+            return
         render_long(episode, ep_dir)
         render_shorts(episode, ep_dir, conn)
 

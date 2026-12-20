@@ -69,3 +69,31 @@ thumbnail:
 upload:
   privacy: "private"
   long_publish_time_et: "18:00"
+# 에피소드 형식별로 위 설정을 덮어쓰는 값. 에피소드의 language/video_format이 ko/short면 profiles.ko_short를 쓴다.
+# 자동 개선 에이전트는 이 아래를 바꾸지 않는다 (allowed_keys에 없음).
+profiles:
+  ko_short:
+    tts:
+      providers: [google, elevenlabs]
+      google_voice: "ko-KR-Chirp3-HD-Charon"   # 한국어 남성 목소리 (ElevenLabs는 models.tts_voice_id 목소리로 한국어를 읽음)
+      google_language: "ko-KR"
+    research:
+      max_searches: 6
+      results_per_query: 4
+      result_chars: 700
+      min_facts: 3                  # 사실이 이보다 적으면 보류
+      # {job}에는 사용자가 적은 주제 문장이 들어간다
+      search_queries:
+        - "{job}"
+        - "{job} 주의할 점"
+        - "{job} 꿀팁"
+        - "{job} 후기"
+    script:
+      target_seconds: 45            # 숏츠 목표 길이 (30~60초)
+      min_chars: 170                # 대본 전체 글자 수(공백 제외) 하한, 약 30초
+      max_chars: 320                # 상한, 약 60초
+      min_sections: 3
+      max_sections: 6
+      tone: "친근하고 실용적인 존댓말, 과장 없이"
+    images:
+      min_seconds_per_image: 4

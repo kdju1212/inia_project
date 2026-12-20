@@ -7,6 +7,7 @@
   - 예: Amazon 물류센터, Amazon Flex, UPS 상하차, Walmart, Target, Costco, Starbucks, McDonald's, Chick-fil-A, CNA, 신규 간호사, CDL 교육
 - 매일 1회 실행: 롱폼 1편(10~15분, 1920x1080) + 숏폼 2~3개(1080x1920, 길이는 장면에 맞게 자동, 훅 포함 1분 30초 미만)
 - 업로드: 유튜브(롱폼, 쇼츠), 인스타그램 릴스(숏폼). 틱톡은 2차 확장 대상
+- 한국어 숏츠(선택): 사용자가 적은 주제로 30~60초 세로 영상 1편. `config.yaml`의 `profiles.ko_short`와 `prompts/*_ko_short.md`를 쓰고 롱폼/썸네일/업로드는 하지 않는다 (README 16장)
 - 주 1회 YouTube Analytics 데이터를 수집해 `config.yaml`을 자동 조정
 - 사람 개입 없이 돌아가되, 품질 게이트에 걸리면 해당 주제를 보류하고 다음 주제로 넘어간다
 

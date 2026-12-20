@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import logging
 import random
 from datetime import date, datetime, timedelta
@@ -16,12 +17,13 @@ from pipeline.core.episode_io import (
 )
 from pipeline.core.settings import Settings
 from pipeline.core.topics import TopicRow, read_topics, topics_path, write_topics
-from pipeline.schemas.episode import Episode
+from pipeline.schemas.episode import Episode, Language, VideoFormat
 from pipeline.stages.base import run_stage
 from pipeline.stages.cli import load_cli_settings
 
 STAGE = "s01_topic"
 MAX_CONSECUTIVE_DAYS = 2  # 같은 카테고리는 최대 2일 연속까지만 (3일 연속 금지)
+MAX_CUSTOM_TOPIC_CHARS = 100
 
 logger = logging.getLogger(__name__)
 
@@ -140,17 +142,81 @@ def run(
     return episode_dir
 
 
+def normalize_custom_topic(text: str) -> str:
+    """사용자가 적은 주제 문장: 줄바꿈/연속 공백 정리, 길이 제한."""
+    topic = " ".join(text.split())
+    if not topic:
+        raise ValueError("주제가 비어 있습니다.")
+    if len(topic) > MAX_CUSTOM_TOPIC_CHARS:
+        raise ValueError(f"주제가 너무 깁니다 ({len(topic)}자, 최대 {MAX_CUSTOM_TOPIC_CHARS}자).")
+    return topic
+
+
+def custom_slug(topic: str, language: str, video_format: str) -> str:
+    """폴더 이름과 릴리스 태그에 쓸 수 있게 영문/숫자만으로 만든다 (주제 문장의 해시)."""
+    digest = hashlib.sha1(topic.encode("utf-8")).hexdigest()[:8]
+    return f"{language}-{video_format}-{digest}"
+
+
+def run_custom(
+    settings: Settings,
+    topic_text: str,
+    *,
+    language: Language = "ko",
+    video_format: VideoFormat = "short",
+    force: bool = False,
+    today: date | None = None,
+) -> Path:
+    """topics.csv와 상관없이, 사용자가 적은 주제 문장으로 에피소드를 만든다 (예: 한국어 숏츠)."""
+    today = today or date.today()
+    topic = normalize_custom_topic(topic_text)
+    slug = custom_slug(topic, language, video_format)
+    episode_id = make_episode_id(slug, today)
+    episode_dir = create_episode_dir(settings.repo_root, episode_id)
+    if episode_json_path(episode_dir).exists():
+        episode = load_episode(episode_dir)
+    else:
+        episode = Episode(
+            id=episode_id,
+            topic_slug=slug,
+            job_title=topic,
+            company=None,
+            created_at=datetime.now().astimezone(),
+            config_version=settings.config_version,
+            language=language,
+            video_format=video_format,
+            stages={},
+        )
+
+    def note(ep: Episode, ep_dir: Path) -> None:
+        logger.info("직접 정한 주제 (%s/%s): %s", ep.language, ep.video_format, ep.job_title)
+
+    conn = init_db(settings.db_path)
+    try:
+        run_stage(STAGE, episode, episode_dir, conn, note, force=force)
+    finally:
+        conn.close()
+    return episode_dir
+
+
 app = typer.Typer(add_completion=False, help="s01_topic: 오늘 주제를 골라 에피소드를 만든다.")
 
 
 @app.command()
 def main(
     topic: str | None = typer.Option(None, "--topic", help="주제 slug 강제 지정"),
+    custom_topic: str | None = typer.Option(None, "--custom-topic", help="topics.csv 대신 직접 적은 주제 문장"),
+    language: str = typer.Option("ko", "--language", help="--custom-topic의 영상 언어 (en, ko)"),
+    video_format: str = typer.Option("short", "--format", help="--custom-topic의 영상 형식 (long, short)"),
     force: bool = typer.Option(False, "--force"),
     mock: bool = typer.Option(False, "--mock"),
 ) -> None:
     logging.basicConfig(level=logging.INFO)
-    episode_dir = run(load_cli_settings(mock), topic=topic, force=force)
+    if custom_topic:
+        episode_dir = run_custom(load_cli_settings(mock), custom_topic, language=language,  # type: ignore[arg-type]
+                                 video_format=video_format, force=force)  # type: ignore[arg-type]
+    else:
+        episode_dir = run(load_cli_settings(mock), topic=topic, force=force)
     logger.info("에피소드 폴더: %s", episode_dir)
 
 

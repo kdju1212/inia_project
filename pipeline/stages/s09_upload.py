@@ -85,6 +85,10 @@ def run(
     max_chars = int(settings.rules.get("title_max_chars", 70))
 
     def work(episode: Episode, ep_dir: Path, conn: sqlite3.Connection) -> None:
+        if episode.profile is not None:
+            # 지금 연결된 유튜브 채널은 영어 채널 하나뿐이라, 다른 언어/형식 영상은 올리지 않는다.
+            logger.info("%s 형식은 업로드할 채널이 설정되지 않아 업로드를 건너뜁니다.", episode.profile)
+            return
         if not episode.title or not episode.thumbnail_path:
             raise ValueError("제목/썸네일이 없습니다. s08_thumbnail을 먼저 실행하세요.")
         long_path = ep_dir / "renders" / "long.mp4"
