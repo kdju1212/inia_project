@@ -20,6 +20,13 @@ TODAY = date(2026, 12, 13)
 BANNED = ["SHOCKING", "INSANE", "YOU WON'T BELIEVE", "SECRET", "EXPOSED"]
 
 
+@pytest.fixture(autouse=True)
+def _single_request(mock_settings):
+    """이 파일은 대본/팩트체크를 한 번에 요청하는 흐름(Claude 등)을 검사한다.
+    요청 나누기(무료 Groq용)는 tests/test_split_requests.py에서 검사한다."""
+    mock_settings.config.setdefault("llm_provider", {})["split_requests"] = False
+
+
 def run_episode_stages(episode_dir: Path, settings: Settings, **kwargs: object):
     kwargs.setdefault("stop", "s04_factcheck")
     return _run_episode_stages(episode_dir, settings, **kwargs)

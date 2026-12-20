@@ -20,6 +20,14 @@ class ScriptOutput(BaseModel):
     tags: list[str]
 
 
+class ScriptMetaOutput(BaseModel):
+    """script_meta 프롬프트 응답 (챕터별로 나눠 쓴 대본의 제목 후보, 설명, 태그)."""
+
+    title_candidates: list[str]
+    description: str
+    tags: list[str]
+
+
 class SentenceVerdict(BaseModel):
     sentence_id: str
     verdict: Verdict

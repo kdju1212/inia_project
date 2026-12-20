@@ -11,6 +11,7 @@ llm_provider:
   json_mode: true
   max_tokens: 16000                       # 추론 모델은 생각 토큰도 여기에 포함된다
   vision: false                           # 이미지 입력 지원 모델이면 true (false면 이미지 검수를 건너뜀)
+  split_requests: true                    # 요청당 토큰 한도가 작은 무료 등급(Groq 8,000)용: 리서치/대본/팩트체크를 여러 번 나눠 요청
   extra_body:                             # 요청에 그대로 붙이는 서비스별 값
     reasoning_effort: low                 # gpt-oss 등 추론 모델의 생각 토큰을 줄인다
 models:

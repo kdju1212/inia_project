@@ -24,6 +24,7 @@ STAGE = "s04_factcheck"
 RERUN_FROM = "s03_script"
 GATE = "G2"
 MAX_G2_RERUNS = 1
+DEFAULT_SENTENCES_PER_REQUEST = 25  # 요청 나누기(llm_provider.split_requests)일 때 팩트체크 요청 하나의 문장 수
 
 logger = logging.getLogger(__name__)
 
@@ -115,6 +116,7 @@ def run(
     model = settings.config.get("models", {}).get("llm")
     rules = settings.rules
     max_ratio = float(rules.get("factcheck", {}).get("max_removed_ratio", 0.2))
+    split = bool((settings.config.get("llm_provider") or {}).get("split_requests"))
 
     def work(episode: Episode, ep_dir: Path, conn: sqlite3.Connection) -> None:
         if not episode.chapters:
@@ -123,20 +125,43 @@ def run(
         sentences = [
             {"id": s.id, "text": s.text, "fact_ids": s.fact_ids} for s in episode.all_sentences()
         ]
-        raw = llm.complete_json(
-            prompt_name("factcheck", episode.profile),
-            {
-                "topic_slug": episode.topic_slug,
-                "job_title": episode.job_title,
-                "company": episode.company or NO_COMPANY,
-                "facts_json": facts_prompt_json(episode.facts),
-                "script_sentences_json": json.dumps(sentences, ensure_ascii=False, separators=(",", ":")),
-                "title_candidates_json": json.dumps(episode.title_candidates, ensure_ascii=False),
-            },
-            FactcheckOutput,
-            model=model,
-        )
-        cost_recorder(conn, settings, episode, STAGE, "llm").record_llm(getattr(llm, "last_usage", None))
+        # 요청당 토큰 한도가 작은 무료 LLM이면 문장을 묶음으로 나눠 검사하고, 묶음마다 인용한 사실만 넣는다.
+        chunk_size = int(rules.get("factcheck", {}).get("sentences_per_request", DEFAULT_SENTENCES_PER_REQUEST)) \
+            if split else max(1, len(sentences))
+        chunks = [sentences[i:i + chunk_size] for i in range(0, len(sentences), chunk_size)]
+        llm_costs = cost_recorder(conn, settings, episode, STAGE, "llm")
+        verdicts: list[dict] = []
+        removed_titles: list[str] = []
+        for number, chunk in enumerate(chunks, start=1):
+            last = number == len(chunks)
+            if split:
+                cited = {fid for item in chunk for fid in item["fact_ids"]}
+                facts = [f for f in episode.facts if f.id in cited]
+            else:
+                facts = episode.facts
+            part = llm.complete_json(
+                prompt_name("factcheck", episode.profile),
+                {
+                    "topic_slug": episode.topic_slug,
+                    "job_title": episode.job_title,
+                    "company": episode.company or NO_COMPANY,
+                    "facts_json": facts_prompt_json(facts),
+                    "script_sentences_json": json.dumps(chunk, ensure_ascii=False, separators=(",", ":")),
+                    # 제목 후보는 마지막 묶음에서 한 번만 본다
+                    "title_candidates_json": json.dumps(episode.title_candidates if last else [],
+                                                        ensure_ascii=False),
+                },
+                FactcheckOutput,
+                model=model,
+            )
+            llm_costs.record_llm(getattr(llm, "last_usage", None))
+            ids = {item["id"] for item in chunk}
+            verdicts += [v for v in part.get("sentence_verdicts") or [] if v.get("sentence_id") in ids]  # type: ignore[union-attr]
+            if last:
+                removed_titles = list(part.get("removed_title_candidates") or [])  # type: ignore[union-attr]
+        if len(chunks) > 1:
+            logger.info("팩트체크를 요청 %d번에 나눠 함", len(chunks))
+        raw = {"sentence_verdicts": verdicts, "removed_title_candidates": removed_titles}
         (ep_dir / "research" / "factcheck.json").write_text(
             json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8"
         )
