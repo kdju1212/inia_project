@@ -82,9 +82,38 @@ def test_archive_section_hides_current_run_and_escapes(tmp_path: Path):
     assert archive_section(entries[:1], current_tag="ep-b-r2") == ""
 
 
-def test_build_site_appends_archive(tmp_path: Path):
-    _episode(tmp_path)
-    index = build(tmp_path / "_site", tmp_path / "episodes", archive_html="<h2>지난 영상 (2개)</h2>")
-    assert "지난 영상 (2개)" in index.read_text(encoding="utf-8")
-    empty = build(tmp_path / "_site2", tmp_path / "none", archive_html="<h2>지난 영상 (2개)</h2>")
-    assert "지난 영상 (2개)" in empty.read_text(encoding="utf-8")
+def _archive(tmp_path: Path) -> list:
+    path = tmp_path / "archive.jsonl"
+    path.write_text("\n".join([
+        _release("ep-20261216_amazon-fc-associate-r23", "2026-12-16T10:00:00Z", ["long.mp4", "thumbnail.jpg"]),
+        _release("ep-20261215_target-associate-r20", "2026-12-15T10:00:00Z", ["long.mp4"]),
+        _release("ep-20261220_ko-short-abcd1234-r30", "2026-12-20T10:00:00Z", ["short_1.mp4"]),
+        _release("ep-20261219_ko-short-ffff0000-r29", "2026-12-19T10:00:00Z", ["short_1.mp4"]),
+    ]), encoding="utf-8")
+    return load_archive(path)
+
+
+def test_build_site_splits_archive_by_channel(tmp_path: Path):
+    _episode(tmp_path)  # 이번 실행은 미국 채널 영상
+    out = tmp_path / "_site"
+    build(out, tmp_path / "episodes", archive=_archive(tmp_path),
+          current_tag="ep-20261216_amazon-fc-associate-r23")
+    en = (out / "index.html").read_text(encoding="utf-8")
+    ko = (out / "ko.html").read_text(encoding="utf-8")
+    for page in (en, ko):
+        assert '<nav class=top>' in page and 'href="index.html"' in page and 'href="ko.html"' in page
+        assert page.index("<nav") < page.index("<h1>")
+    assert 'href="index.html" class=on' in en and 'href="ko.html" class=on' in ko
+    # 미국 페이지: 이번 영상을 자세히 + 지난 미국 영상 1개 (이번 태그와 한국어 숏츠는 빠짐)
+    assert "renders/long.mp4" in en and "지난 영상 (1개)" in en and "target-associate" in en
+    assert "ko-short" not in en
+    # 한국어 페이지: 이번 실행 영상이 없으므로 보관된 최신 숏츠 + 나머지 1개
+    assert "<h2>최신 영상</h2>" in ko and "ko-short-abcd1234-r30/short_1.mp4" in ko
+    assert "지난 영상 (1개)" in ko and "ffff0000" in ko and "amazon-fc-associate" not in ko
+
+
+def test_build_site_without_anything_writes_both_pages(tmp_path: Path):
+    out = tmp_path / "_site"
+    build(out, tmp_path / "none")
+    for name in ("index.html", "ko.html"):
+        assert "아직 만들어진 영상이 없습니다" in (out / name).read_text(encoding="utf-8")

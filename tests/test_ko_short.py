@@ -238,7 +238,8 @@ def test_build_site_shows_korean_short_without_translation(tmp_path: Path):
 
     index = build(tmp_path / "_site", tmp_path / "episodes", llm=FailingLLM(),
                   form_html=topic_form_section("owner/repo"))
-    page = index.read_text(encoding="utf-8")
+    page = (index.parent / "ko.html").read_text(encoding="utf-8")
+    assert "아직 만들어진 영상이 없습니다" in index.read_text(encoding="utf-8")  # 미국 채널 페이지
     assert "<h2>숏츠</h2>" in page and "renders/short_1.mp4" in page
     assert "<h2>대본</h2>" in page and "한국어 번역" not in page and "원제" not in page
     assert "신분증 확인 규칙" in page
