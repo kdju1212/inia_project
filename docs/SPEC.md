@@ -146,7 +146,7 @@ class Episode(BaseModel):
 - 우선 출처: 회사 공식 채용/온보딩 페이지, 공식 FAQ, 레딧 해당 서브레딧, 직원 후기 사이트, 최근 2년 이내 뉴스
 - 출력: `facts` 리스트 (위 스키마). 원문은 요약만 저장하고 긴 인용은 저장하지 않는다
 - 필수 카테고리: prep, arrival, orientation, tasks, breaks, end_of_shift, mistakes
-- **게이트 G1:** 필수 카테고리 중 `confidence=high` 사실이 하나도 없는 카테고리가 2개 이상이면 `held`
+- **게이트 G1:** 필수 카테고리 중 근거 있는 사실(`confidence` high 또는 medium, 실제 검색 결과 1곳 이상)이 하나도 없는 카테고리가 2개 이상이면 `held`. high 사실(서로 다른 사이트 2곳)이 없는 카테고리는 경고로 남긴다
 
 ### s03_script — 대본
 - 입력: facts, `config.yaml`의 `script.*` (목표 길이, 훅 길이, 말투)

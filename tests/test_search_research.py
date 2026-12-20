@@ -212,7 +212,7 @@ def test_g1_threshold_is_configurable():
     from pipeline.stages.s02_research import check_gate_g1
 
     facts = [Fact(id="f1", claim="c", category="prep", sources=["https://a.test"], source_count=1,
-                  confidence="high", varies_by_location=False)]
+                  confidence="medium", varies_by_location=False)]
     with pytest.raises(HoldError):
         check_gate_g1(facts)
     check_gate_g1(facts, max_weak=7)

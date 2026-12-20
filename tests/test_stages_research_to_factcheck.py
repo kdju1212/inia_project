@@ -107,11 +107,11 @@ def test_s02_passes_research_settings_to_llm(mock_settings):
 # ---------- G1 ----------
 
 
-def test_g1_holds_when_two_required_categories_lack_high_confidence(mock_settings, fixtures_copy):
+def test_g1_holds_when_two_required_categories_lack_usable_facts(mock_settings, fixtures_copy):
     def weaken(data: dict) -> None:
         for fact in data["facts"]:
             if fact["category"] in ("breaks", "end_of_shift"):
-                fact["confidence"] = "medium"
+                fact["confidence"] = "low"
 
     edit_fixture(fixtures_copy, "facts.json", weaken)
     episode_dir = _new_episode(mock_settings)
@@ -124,6 +124,21 @@ def test_g1_holds_when_two_required_categories_lack_high_confidence(mock_setting
     assert "breaks" in episode.hold_reason and "end_of_shift" in episode.hold_reason
     assert "s03_script" not in episode.stages
     assert len(episode.facts) == 24  # 보류여도 수집한 사실은 기록
+
+
+def test_g1_passes_when_categories_have_only_single_source_facts(mock_settings, fixtures_copy, caplog):
+    def weaken(data: dict) -> None:
+        for fact in data["facts"]:
+            fact["confidence"] = "medium"  # 모든 사실이 사이트 1곳에서만 확인됨
+
+    edit_fixture(fixtures_copy, "facts.json", weaken)
+    episode_dir = _new_episode(mock_settings)
+    with caplog.at_level("WARNING"):
+        episode = s02_research.run(
+            episode_dir, mock_settings, clients={"llm": MockLLMClient(fixtures_copy)}
+        )
+    assert episode.stages["s02_research"].status == "done"
+    assert "high) 사실이 없는 카테고리 7개" in caplog.text
 
 
 def test_g1_passes_with_only_one_weak_category(mock_settings, fixtures_copy):
