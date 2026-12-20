@@ -13,6 +13,17 @@ class ResearchOutput(BaseModel):
     facts: list[Fact]
 
 
+class FactSupport(BaseModel):
+    fact_id: str
+    sources: list[str] = Field(default_factory=list)
+
+
+class CorroborationOutput(BaseModel):
+    """research_corroborate 프롬프트 응답: 이 검색 결과 묶음에서 각 사실을 뒷받침하는 URL."""
+
+    supports: list[FactSupport] = Field(default_factory=list)
+
+
 class ScriptOutput(BaseModel):
     chapters: list[Chapter]
     title_candidates: list[str]
