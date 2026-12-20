@@ -24,7 +24,7 @@ _FIXTURE_FILES = {
     "weekly": "weekly.json",
 }
 # 입력에 따라 답이 정해지는 프롬프트는 픽스처 대신 코드로 만든다.
-_DYNAMIC_PROMPTS = ("image_qc", "title_thumb", "translate_ko")
+_DYNAMIC_PROMPTS = ("image_qc", "title_thumb", "translate_ko", "research_corroborate")
 # 프로필별 프롬프트(예: script_ko_short)는 tests/fixtures/<폴더>/의 정답지로 답한다.
 _PROFILE_FIXTURE_DIRS = {"ko_short": "ko-short"}
 
@@ -86,6 +86,8 @@ class MockLLMClient:
             )
         elif prompt_name == "image_qc":
             data = {"pass": True, "reason": "mock: 검수 생략"}
+        elif prompt_name == "research_corroborate":
+            data = {"supports": []}  # 목 모드: 추가 근거 없음 (정답지 사실의 출처를 그대로 쓴다)
         elif prompt_name == "translate_ko":
             data = {"items": [f"[번역] {t}" for t in json.loads(str(variables.get("texts_json") or "[]"))]}
         elif prompt_name == "title_thumb":

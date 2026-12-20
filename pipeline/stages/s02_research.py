@@ -11,7 +11,7 @@ from pipeline.clients.llm import NO_COMPANY
 from pipeline.clients.search import SearchResult
 from pipeline.core.settings import Settings, prompt_name
 from pipeline.schemas.episode import Episode, Fact
-from pipeline.schemas.llm_outputs import ResearchOutput
+from pipeline.schemas.llm_outputs import CorroborationOutput, ResearchOutput
 from pipeline.stages.base import (
     Clients,
     HoldError,
@@ -90,6 +90,33 @@ def merge_facts(batches: list[list[dict]]) -> list[dict]:
             seen.add(key)
             merged.append({**fact, "id": f"f{len(merged) + 1:02d}"})
     return merged
+
+
+def apply_supports(facts: list[dict], supports: list[dict], allowed_urls: set[str]) -> int:
+    """교차 확인 응답의 URL을 사실의 출처에 더한다. 이 묶음의 검색 결과에 있는 URL만 받는다.
+    새로 더한 출처 수를 돌려준다. 신뢰도(high/medium)는 나중에 출처 도메인 수로 다시 정한다."""
+    by_id = {str(f.get("id")): f for f in facts}
+    added = 0
+    for support in supports:
+        fact = by_id.get(str(support.get("fact_id")))
+        if fact is None:
+            continue
+        sources = [str(u) for u in fact.get("sources") or []]
+        for url in support.get("sources") or []:
+            url = str(url).strip()
+            if url in allowed_urls and url not in sources:
+                sources.append(url)
+                added += 1
+        fact["sources"] = sources
+    return added
+
+
+def corroboration_facts_json(facts: list[dict]) -> str:
+    """교차 확인 요청에 넣을 사실 목록 (토큰을 아끼려고 id, 카테고리, 문장만)."""
+    return json.dumps(
+        [{"id": f.get("id"), "category": f.get("category"), "claim": f.get("claim")} for f in facts],
+        ensure_ascii=False,
+    )
 
 
 def check_gate_short(facts: list[Fact], min_facts: int = DEFAULT_MIN_FACTS) -> None:
@@ -198,7 +225,33 @@ def run(
                 )
                 llm_costs.record_llm(getattr(llm, "last_usage", None))
                 fact_batches.append(list(part.get("facts") or []))  # type: ignore[union-attr]
-            raw = {"facts": merge_facts(fact_batches)}
+            merged = merge_facts(fact_batches)
+            if len(batches) > 1 and not episode.is_short and merged:
+                # 묶음마다 따로 뽑으면 다른 사이트의 같은 내용이 서로 이어지지 않아 high 사실이 거의 안 나온다.
+                # 모든 사실을 각 묶음의 검색 결과와 다시 대조해, 뒷받침하는 URL을 출처에 더한다.
+                facts_json = corroboration_facts_json(merged)
+                added = 0
+                for batch in batches:
+                    found = llm.complete_json(
+                        "research_corroborate",
+                        {
+                            "job_title": episode.job_title,
+                            "company": episode.company or NO_COMPANY,
+                            "facts_json": facts_json,
+                            "search_results": format_search_results(
+                                batch, int(research_cfg.get("result_chars", 1200))
+                            ),
+                        },
+                        CorroborationOutput,
+                        model=model,
+                    )
+                    llm_costs.record_llm(getattr(llm, "last_usage", None))
+                    added += apply_supports(
+                        merged, list(found.get("supports") or []),  # type: ignore[union-attr]
+                        {r.url for r in batch},
+                    )
+                logger.info("교차 확인: 사실 %d개에 출처 %d개 추가", len(merged), added)
+            raw = {"facts": merged}
         else:
             raw = llm.complete_json(
                 prompt_name("research", episode.profile),
