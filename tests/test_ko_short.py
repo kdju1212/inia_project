@@ -155,9 +155,18 @@ def test_korean_short_flow_renders_one_vertical_video(mock_settings, fake_render
     assert "script" not in llm.calls and "shorts" not in llm.calls and "title_thumb" not in llm.calls
     assert llm.variables["script_ko_short"][0]["max_chars"] == mock_settings.with_profile("ko_short").config["script"]["max_chars"]
 
-    # 세로 영상 하나, 훅 없음, 한국어 자막 폭
-    assert [c["composition"] for c in fake_render] == ["Vertical"]
+    # 세로 영상 하나(+ 직접 편집용 깨끗한 영상), 훅 없음, 한국어 자막 폭
+    assert [c["composition"] for c in fake_render] == ["Vertical", "Vertical"]
     props = fake_render[0]["props"]
+    clean_props = fake_render[1]["props"]
+    assert clean_props["hideText"] is True and clean_props["audioTracks"] == []
+    extras = episode.shorts[0].extras
+    assert set(extras) == {"clean", "voice", "subtitles"}
+    for rel in extras.values():
+        assert (episode_dir / rel).exists() and not Path(rel).name.startswith("short_")
+    assert probe_duration(episode_dir / extras["voice"]) == pytest.approx(episode.total_duration(), abs=0.3)
+    srt = (episode_dir / extras["subtitles"]).read_text(encoding="utf-8")
+    assert srt.startswith("1\n00:00:00,000 --> ") and "신분증 확인" in srt
     assert props["hook"] is None and props["subtitleMaxChars"] == 16
     assert len(props["sentences"]) == len(episode.all_sentences())
     assert not (episode_dir / "renders" / "long.mp4").exists()
@@ -256,3 +265,61 @@ def test_topic_form_prefix_matches_workflow():
     workflow = (Path(__file__).parent.parent / ".github" / "workflows" / "make-video.yml").read_text(encoding="utf-8")
     assert "startsWith(github.event.issue.title, '[숏츠]')" in workflow
     assert '"[숏츠] "' in topic_form_section("owner/repo")
+
+
+# ---------- 따로 받기 (음성, 깨끗한 영상, 자막) ----------
+
+
+def test_split_subtitle_matches_screen_rules():
+    from pipeline.core.subtitles import split_subtitle
+
+    assert split_subtitle("편의점 알바 첫날, 이것만 알고 가면 훨씬 덜 떨립니다.", 16) == [
+        "편의점 알바 첫날,", "이것만 알고 가면 훨씬 덜", "떨립니다."]
+    assert all(len(c) <= 16 for c in split_subtitle("가나다 " * 20, 16))
+    assert split_subtitle("   ", 16) == []
+
+
+def test_subtitle_cues_cover_each_sentence_in_order():
+    from pipeline.core.subtitles import subtitle_cues, to_srt
+    from pipeline.schemas.episode import Sentence
+
+    sentences = [Sentence(id="a", text="첫 문장입니다.", fact_ids=[], image_prompt="x", emphasis=None,
+                          short_candidate=None, start=0.0, end=2.0),
+                 Sentence(id="b", text="두 번째 문장은 조금 더 길어서 두 줄로 나뉩니다.", fact_ids=[], image_prompt="x",
+                          emphasis=None, short_candidate=None, start=2.0, end=6.0)]
+    cues = subtitle_cues(sentences, 16)
+    assert cues[0].start == 0 and cues[0].end == 2.0
+    assert len(cues) >= 3 and cues[-1].end == 6.0
+    assert all(a.end <= b.start + 1e-9 for a, b in zip(cues, cues[1:]))
+    assert "00:00:02,000 --> " in to_srt(cues)
+
+
+def test_prepare_and_archive_include_separate_files(tmp_path: Path):
+    from scripts.release_episode import load_archive
+
+    ep = _short_episode(tmp_path)
+    (ep / "renders" / "extras").mkdir()
+    for name in ("clean_short_1.mp4", "voice_short_1.mp3", "subtitles_short_1.srt", "clean_short_1.props.json"):
+        (ep / "renders" / "extras" / name).write_bytes(b"x")
+    out = tmp_path / "_release"
+    prepare(ep, out, run_number=6)
+    assert sorted(p.name for p in (out / "files").iterdir()) == [
+        "clean_short_1.mp4", "short_1.mp4", "subtitles_short_1.srt", "voice_short_1.mp3"]
+    assert "직접 편집용" in (out / "notes.md").read_text()
+
+    line = json.dumps({"tag_name": "ep-20261220_ko-short-abcd1234-r6", "name": "t", "published_at": "2026-12-20",
+                       "assets": [{"name": n, "browser_download_url": f"https://dl/{n}"}
+                                  for n in sorted(p.name for p in (out / "files").iterdir())]})
+    (tmp_path / "a.jsonl").write_text(line, encoding="utf-8")
+    entry = load_archive(tmp_path / "a.jsonl")[0]
+    assert entry.short_urls == ["https://dl/short_1.mp4"]
+    assert [label for label, _ in entry.extras] == ["자막·음성 없는 영상", "자막 파일 (srt)", "음성만 (mp3)"]
+
+    # 웹 페이지: 이번 영상(자세히)과 보관된 최신 영상 모두 내려받기 링크
+    build(tmp_path / "_site", tmp_path / "episodes")
+    page = (tmp_path / "_site" / "ko.html").read_text(encoding="utf-8")
+    assert "따로 받기 (직접 편집용)" in page and 'href="renders/extras/voice_short_1.mp3" download' in page
+    assert (tmp_path / "_site" / "renders" / "extras" / "subtitles_short_1.srt").exists()
+    assert "props.json" not in page
+    build(tmp_path / "_site2", tmp_path / "none", archive=[entry])
+    assert 'href="https://dl/voice_short_1.mp3" download' in (tmp_path / "_site2" / "ko.html").read_text(encoding="utf-8")

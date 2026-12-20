@@ -524,3 +524,6 @@ tts:
 - 프롬프트는 `pipeline/prompts/*_ko_short.md`(리서치, 대본, 팩트체크). 이미지 설명만 영어로 쓴다.
 - 롱폼, 썸네일, 업로드는 하지 않는다 (연결된 유튜브 채널이 영어 채널 하나뿐). 결과는 웹 페이지와 Releases(`[숏츠]` 제목)에 남는다.
 - 음성은 구글 키(`GOOGLE_TTS_API_KEY`)가 있어야 한국어 남성 목소리가 된다. 없으면 ElevenLabs 목소리가 한국어를 읽는다.
+- **따로 받기 (직접 편집용)**: 완성본 말고도 자막·음성 없는 영상(`clean_short_1.mp4`), 음성만(`voice_short_1.mp3`),
+  자막 파일(`subtitles_short_1.srt`)을 만든다 (`profiles.ko_short.render.separate_files`). 웹 페이지의 "따로 받기"와
+  Releases에서 내려받는다. 자막 파일은 메모장이나 캡컷 같은 편집 앱에서 고친 뒤, 깨끗한 영상에 음성과 함께 얹으면 된다.

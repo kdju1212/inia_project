@@ -58,13 +58,15 @@ export const Vertical: React.FC<EpisodeVideoProps> = (props) => {
               durationInFrames={durationInFrames}
               fit="contain"
             />
-            <Subtitle
-              text={sentence.text}
-              position="lowerCenter"
-              durationInFrames={durationInFrames}
-              maxChars={subtitleMaxChars}
-            />
-            {sentence.emphasis ? <EmphasisPop text={sentence.emphasis} /> : null}
+            {props.hideText ? null : (
+              <Subtitle
+                text={sentence.text}
+                position="lowerCenter"
+                durationInFrames={durationInFrames}
+                maxChars={subtitleMaxChars}
+              />
+            )}
+            {sentence.emphasis && !props.hideText ? <EmphasisPop text={sentence.emphasis} /> : null}
           </Sequence>
         );
       })}

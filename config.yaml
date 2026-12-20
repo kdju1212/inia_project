@@ -97,3 +97,5 @@ profiles:
       tone: "친근하고 실용적인 존댓말, 과장 없이"
     images:
       min_seconds_per_image: 4
+    render:
+      separate_files: true          # 자막·음성 없는 영상, 음성(mp3), 자막(.srt)도 따로 만든다 (직접 편집용)

@@ -14,13 +14,21 @@ import argparse
 import json
 import logging
 import shutil
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 logger = logging.getLogger("release_episode")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TAG_PREFIX = "ep-"
+# 직접 편집용으로 따로 받는 파일 (renders/extras/): 파일 이름 앞부분 -> 웹 페이지에 보일 이름
+EXTRA_KINDS = {("voice_", ".mp3"): "음성만 (mp3)", ("clean_", ".mp4"): "자막·음성 없는 영상",
+               ("subtitles_", ".srt"): "자막 파일 (srt)"}
+
+
+def extra_label(name: str) -> str | None:
+    return next((label for (prefix, suffix), label in EXTRA_KINDS.items()
+                 if name.startswith(prefix) and name.endswith(suffix)), None)
 
 
 def release_tag(episode_id: str, run_number: int) -> str:
@@ -46,7 +54,8 @@ def prepare(episode_dir: Path, out_dir: Path, run_number: int, quick: bool = Fal
     files = out_dir / "files"
     files.mkdir(parents=True, exist_ok=True)
     sources = [long_mp4, *sorted((episode_dir / "renders").glob("short_*.mp4")),
-               episode_dir / "thumbs" / "thumbnail.jpg"]
+               episode_dir / "thumbs" / "thumbnail.jpg",
+               *sorted(p for p in (episode_dir / "renders" / "extras").glob("*") if extra_label(p.name))]
     for src in sources:
         if src.exists():
             shutil.copy2(src, files / src.name)
@@ -73,6 +82,8 @@ def prepare(episode_dir: Path, out_dir: Path, run_number: int, quick: bool = Fal
             length,
             f"- 에피소드: `{episode_dir.name}`, 실행 번호 {run_number}" + (" (짧은 테스트)" if quick else ""),
             "",
+            *(["- 직접 편집용: 음성만(voice_*.mp3), 자막·음성 없는 영상(clean_*.mp4), 자막(subtitles_*.srt)", ""]
+              if any(extra_label(f.name) for f in files.iterdir()) else []),
             "필요 없으면 이 릴리스를 지워도 됩니다 (영상만 지워지고 코드는 그대로).",
         ]) + "\n",
         encoding="utf-8",
@@ -90,6 +101,7 @@ class ArchiveEntry:
     long_url: str | None
     thumb_url: str | None
     short_urls: list[str]
+    extras: list[tuple[str, str]] = field(default_factory=list)  # (보일 이름, 주소)
 
 
 def load_archive(path: Path) -> list[ArchiveEntry]:
@@ -112,7 +124,10 @@ def load_archive(path: Path) -> list[ArchiveEntry]:
             page_url=str(release.get("html_url") or ""),
             long_url=assets.get("long.mp4"),
             thumb_url=assets.get("thumbnail.jpg"),
-            short_urls=[url for name, url in sorted(assets.items()) if name and name.startswith("short_")],
+            short_urls=[url for name, url in sorted(assets.items())
+                        if name and name.startswith("short_") and name.endswith(".mp4")],
+            extras=[(label, url) for name, url in sorted(assets.items())
+                    if name and (label := extra_label(name))],
         ))
     return sorted(entries, key=lambda e: e.published_at, reverse=True)
 
