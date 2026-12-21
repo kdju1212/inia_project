@@ -526,8 +526,14 @@ tts:
 
 영어 채널은 그대로 두고, 주제를 직접 적으면 한국어 숏츠(세로, 30~60초) 한 편을 만든다.
 
-- **웹 페이지에서**: 맨 위 "한국어 숏츠 만들기" 칸에 주제를 적고 "만들기" → GitHub 이슈 작성 화면이 열리면
-  등록(Create)을 누른다. 제목이 `[숏츠] 주제`인 이슈를 **저장소 주인 계정으로** 등록했을 때만 실행된다
+- **웹 페이지에서 바로**: 맨 위 "한국어 숏츠 만들기" 칸에 주제를 적고 "만들기"를 누르면 그 자리에서 제작이 시작된다.
+  페이지가 GitHub API로 make-video 워크플로를 실행하므로, 처음 한 번은 그 브라우저에 GitHub 열쇠를 저장해야 한다:
+  1. https://github.com/settings/personal-access-tokens/new 에서 Fine-grained token을 만든다.
+  2. Repository access: Only select repositories → 이 저장소 하나. Permissions: Repository permissions의 **Actions만 Read and write**.
+  3. 페이지의 열쇠 칸에 붙여 넣고 저장한다. 열쇠는 그 브라우저(localStorage)에만 남고 저장소·웹페이지에는 올라가지 않는다.
+     다른 기기에서는 다시 한 번 저장한다. 열쇠를 잃어버렸거나 의심되면 GitHub에서 그 열쇠를 지우면(Revoke) 바로 막힌다.
+- **웹 페이지에서 이슈로 (열쇠 없는 기기)**: 입력칸 아래 "GitHub 이슈로 만들기"를 누르면 이슈 작성 화면이 열린다.
+  제목이 `[숏츠] 주제`인 이슈를 **저장소 주인 계정으로** 등록했을 때만 실행된다
   (다른 사람이 이슈를 열어도 크레딧을 쓰지 않는다). 시작과 끝에 그 이슈에 댓글이 달리고, 성공하면 이슈가 닫힌다.
 - **Actions 화면에서**: make-video를 Run workflow로 실행할 때 `ko_topic`에 주제 문장을 적는다.
 - **명령으로**: `python -m pipeline.run --custom-topic "편의점 알바 첫 출근" --language ko --format short`
@@ -535,6 +541,7 @@ tts:
   검색어, 대본 글자 수 170~320자(공백 제외), 이미지 9:16). 에피소드의 `language`/`video_format`이 `ko`/`short`면
   모든 단계가 이 값을 기본 설정 위에 덮어써서 쓴다.
 - 프롬프트는 `pipeline/prompts/*_ko_short.md`(리서치, 대본, 팩트체크). 이미지 설명만 영어로 쓴다.
+- 그림 스타일은 `data/assets/style_ko_short.md`(흑백 애니메이션풍, 같은 주인공, 한국 장소). 미국 채널은 `style.md`.
 - 롱폼, 썸네일, 업로드는 하지 않는다 (연결된 유튜브 채널이 영어 채널 하나뿐). 결과는 웹 페이지와 Releases(`[숏츠]` 제목)에 남는다.
 - 음성은 구글 키(`GOOGLE_TTS_API_KEY`)가 있어야 한국어 남성 목소리가 된다. 없으면 ElevenLabs 목소리가 한국어를 읽는다.
 - **따로 받기 (직접 편집용)**: 완성본 말고도 자막·음성 없는 영상(`clean_short_1.mp4`), 음성만(`voice_short_1.mp3`),
