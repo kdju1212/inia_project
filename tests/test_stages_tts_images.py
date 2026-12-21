@@ -113,6 +113,22 @@ def test_style_is_extracted_from_code_block_and_prepended(mock_settings):
     assert compose_prompt(style, "worker at gate") == "flat 2D style\nno text\n\nScene: worker at gate"
 
 
+def test_profile_style_overrides_default_style(mock_settings):
+    assets = mock_settings.repo_root / "data" / "assets"
+    assets.mkdir(parents=True, exist_ok=True)
+    (assets / "style.md").write_text("```\nflat 2D style\n```\n", encoding="utf-8")
+    (assets / "style_ko_short.md").write_text("```\nmonochrome ink, Korea\n```\n", encoding="utf-8")
+    assert load_style(mock_settings.repo_root, "ko_short") == "monochrome ink, Korea"
+    assert load_style(mock_settings.repo_root) == "flat 2D style"
+    assert load_style(mock_settings.repo_root, "other_profile") == "flat 2D style"  # 전용 파일이 없으면 기본
+
+
+def test_repo_ko_short_style_is_korean_monochrome():
+    from pathlib import Path as _Path
+    style = load_style(_Path(__file__).resolve().parents[1], "ko_short")
+    assert "monochrome" in style and "Korea" in style and "no on-image text" in style
+
+
 @pytest.mark.parametrize("use_batch", [True, False])
 def test_s06_assigns_shared_images_via_batch_or_sync_path(mock_settings, use_batch):
     mock_settings.config["images"]["use_batch"] = use_batch

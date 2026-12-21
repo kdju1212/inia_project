@@ -82,7 +82,7 @@ def run(
     def work(episode: Episode, ep_dir: Path, conn: sqlite3.Connection) -> None:
         image_costs = cost_recorder(conn, settings, episode, STAGE, "images")
         qc_costs = cost_recorder(conn, settings, episode, STAGE, "llm")
-        style = load_style(settings.repo_root)
+        style = load_style(settings.repo_root, episode.profile)
         refs = reference_images(settings.repo_root)
 
         groups = group_sentences(episode.chapters, min_seconds)
