@@ -267,6 +267,23 @@ def test_topic_form_prefix_matches_workflow():
     assert '"[숏츠] "' in topic_form_section("owner/repo")
 
 
+def test_topic_form_dispatches_workflow_directly():
+    import yaml
+
+    form = topic_form_section("owner/repo")
+    assert '"https://api.github.com/repos/owner/repo/actions/workflows/make-video.yml/dispatches"' in form
+    assert "localStorage" in form and "github_pat_" not in form.replace('placeholder="github_pat_..."', "")
+    # 페이지가 보내는 입력 이름이 워크플로 입력과 같아야 한다 (모르는 입력이면 GitHub가 422로 거절)
+    workflow = yaml.safe_load((Path(__file__).parent.parent / ".github" / "workflows" / "make-video.yml")
+                              .read_text(encoding="utf-8"))
+    declared = set(workflow[True]["workflow_dispatch"]["inputs"])  # YAML 1.1에서 on: 키는 True
+    sent = {"mock", "quick", "placeholder_images", "publish_web", "topic", "ko_topic", "minutes"}
+    assert sent <= declared
+    for name in sent:
+        assert f"{name}:" in form
+    assert 'mock: "false"' in form and 'publish_web: "true"' in form
+
+
 # ---------- 따로 받기 (음성, 깨끗한 영상, 자막) ----------
 
 

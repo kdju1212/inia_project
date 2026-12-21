@@ -143,29 +143,115 @@ def archive_section(entries: list[Any], current_tag: str | None = None) -> str:
     return f"<h2>지난 영상 ({len(past)}개)</h2>" + "".join(items)
 
 
+TOKEN_STORAGE_KEY = "inia_ko_short_token"
+DISPATCH_WORKFLOW = "make-video.yml"
+DISPATCH_REF = "main"
+
+_FORM_SCRIPT = r"""
+(function () {
+  var KEY = __KEY__, API = __API__, ISSUE = __ISSUE__, PREFIX = __PREFIX__, NOTE = __NOTE__, RUNS = __RUNS__;
+  var form = document.getElementById("ko-form"), input = document.getElementById("ko-topic");
+  var status = document.getElementById("ko-status"), setup = document.getElementById("ko-setup");
+  var tokenInput = document.getElementById("ko-token"), forget = document.getElementById("ko-forget");
+  function getToken() { try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; } }
+  function setToken(v) { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (e) {} }
+  function refresh() {
+    var has = !!getToken();
+    setup.hidden = has;
+    forget.hidden = !has;
+  }
+  function say(text, link) {
+    status.textContent = text;
+    if (link) {
+      var a = document.createElement("a");
+      a.href = link; a.target = "_blank"; a.rel = "noopener"; a.textContent = " 진행 상황 보기";
+      status.appendChild(a);
+    }
+  }
+  document.getElementById("ko-save").addEventListener("click", function () {
+    var v = tokenInput.value.trim();
+    if (!v) { say("열쇠를 붙여 넣어 주세요."); return; }
+    setToken(v); tokenInput.value = ""; refresh(); say("열쇠를 이 브라우저에 저장했어요. 이제 주제를 적고 만들기를 누르세요.");
+  });
+  forget.addEventListener("click", function () { setToken(""); refresh(); say("이 브라우저에서 열쇠를 지웠어요."); });
+  document.getElementById("ko-issue").addEventListener("click", function (event) {
+    event.preventDefault();
+    var topic = input.value.trim();
+    if (!topic) { say("주제를 먼저 적어 주세요."); return; }
+    var params = new URLSearchParams({ title: PREFIX + topic, body: NOTE });
+    window.open(ISSUE + "?" + params.toString(), "_blank", "noopener");
+  });
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    var topic = input.value.trim(), token = getToken();
+    if (!topic) return;
+    if (!token) { say("먼저 아래에 GitHub 열쇠를 한 번 저장해 주세요."); setup.hidden = false; return; }
+    var button = form.querySelector("button"); button.disabled = true; say("요청 보내는 중…");
+    fetch(API, {
+      method: "POST",
+      headers: { "Accept": "application/vnd.github+json", "Authorization": "Bearer " + token,
+                 "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" },
+      body: JSON.stringify({ ref: __REF__, inputs: { mock: "false", quick: "false", placeholder_images: "false",
+                                                      publish_web: "true", topic: "", ko_topic: topic, minutes: "" } })
+    }).then(function (res) {
+      if (res.status === 204) {
+        input.value = "";
+        say("만들기 시작했어요: \u201c" + topic + "\u201d. 약 15~25분 뒤 이 페이지를 새로고침하면 올라와 있어요.", RUNS);
+      } else if (res.status === 401) {
+        say("열쇠가 맞지 않거나 기한이 지났어요. 열쇠를 지우고 새로 저장해 주세요.");
+      } else if (res.status === 403 || res.status === 404) {
+        say("이 열쇠로는 영상 만들기를 시작할 수 없어요. 열쇠 권한에서 Actions를 '읽기와 쓰기'로 골랐는지 확인해 주세요. (오류 " + res.status + ")");
+      } else {
+        say("요청이 실패했어요 (오류 " + res.status + "). 잠시 뒤 다시 눌러 주세요.");
+      }
+    }).catch(function () {
+      say("인터넷 연결 문제로 요청을 보내지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+    }).then(function () { button.disabled = false; });
+  });
+  refresh();
+})();
+"""
+
+
 def topic_form_section(repo: str | None) -> str:
-    """한국어 숏츠 주제 입력칸. 공개 페이지에 키를 둘 수 없으므로, 제목이 채워진 GitHub 이슈 작성
-    화면을 연다. 저장소 주인이 이슈를 등록하면 워크플로가 영상을 만든다."""
+    """한국어 숏츠 주제 입력칸. '만들기'를 누르면 페이지가 GitHub API로 워크플로를 바로 실행한다.
+    공개 페이지에 키를 둘 수 없으므로, 저장소 주인이 만든 GitHub 열쇠(토큰)를 그 사람의 브라우저
+    (localStorage)에만 저장해 쓴다. 열쇠가 없는 기기에서는 GitHub 이슈로 만드는 방법도 남겨 둔다."""
     if not repo or not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
         return ""
-    base = json.dumps(f"https://github.com/{repo}/issues/new")
-    prefix = json.dumps(KO_SHORT_ISSUE_PREFIX + " ", ensure_ascii=False)
-    note = json.dumps("이 이슈를 등록하면 제목의 주제로 한국어 숏츠(30~60초)를 만듭니다. "
-                      "저장소 주인이 등록한 이슈만 실행됩니다.", ensure_ascii=False)
+    values = {
+        "__KEY__": TOKEN_STORAGE_KEY,
+        "__API__": f"https://api.github.com/repos/{repo}/actions/workflows/{DISPATCH_WORKFLOW}/dispatches",
+        "__ISSUE__": f"https://github.com/{repo}/issues/new",
+        "__PREFIX__": KO_SHORT_ISSUE_PREFIX + " ",
+        "__NOTE__": "이 이슈를 등록하면 제목의 주제로 한국어 숏츠(30~60초)를 만듭니다. 저장소 주인이 등록한 이슈만 실행됩니다.",
+        "__RUNS__": f"https://github.com/{repo}/actions/workflows/{DISPATCH_WORKFLOW}",
+        "__REF__": DISPATCH_REF,
+    }
+    script = _FORM_SCRIPT
+    for placeholder, value in values.items():
+        # json.dumps 결과를 <script> 안에 넣으므로 "</"가 태그를 닫지 않게 막는다
+        script = script.replace(placeholder, json.dumps(value, ensure_ascii=False).replace("</", "<\\/"))
+    token_url = "https://github.com/settings/personal-access-tokens/new"
     return f"""<section class=make><h2>한국어 숏츠 만들기</h2>
 <form id=ko-form><input id=ko-topic maxlength=100 required placeholder="예: 편의점 알바 첫 출근 꿀팁" aria-label="숏츠 주제">
 <button type=submit>만들기</button></form>
-<p class=meta>누르면 GitHub 이슈 작성 화면이 열립니다. 거기서 등록(Create) 버튼을 누르면 영상 만들기가 시작되고,
-약 15~25분 뒤 이 페이지와 그 이슈의 댓글에 결과가 올라옵니다. 저장소 주인 계정으로 등록한 이슈만 실행됩니다.</p>
-<script>
-document.getElementById("ko-form").addEventListener("submit", function (event) {{
-  event.preventDefault();
-  var topic = document.getElementById("ko-topic").value.trim();
-  if (!topic) return;
-  var params = new URLSearchParams({{ title: {prefix} + topic, body: {note} }});
-  window.open({base} + "?" + params.toString(), "_blank", "noopener");
-}});
-</script></section>"""
+<p id=ko-status class=meta role=status aria-live=polite></p>
+<div id=ko-setup class=meta hidden>
+<p><b>처음 한 번만:</b> 이 브라우저에 GitHub 열쇠(토큰)를 저장하면, 만들기를 누를 때 바로 시작돼요.
+열쇠는 이 브라우저에만 저장되고 저장소나 웹페이지에는 올라가지 않아요.</p>
+<ol>
+<li><a href="{html.escape(token_url)}" target=_blank rel=noopener>GitHub 열쇠 만들기</a>를 엽니다 (Fine-grained token).</li>
+<li>Repository access는 <b>Only select repositories</b>에서 <code>{html.escape(repo)}</code> 하나만 고릅니다.</li>
+<li>Permissions의 Repository permissions에서 <b>Actions</b>만 <b>Read and write</b>로 바꾸고 만듭니다.</li>
+<li>만들어진 열쇠를 아래에 붙여 넣고 저장합니다.</li>
+</ol>
+<input id=ko-token type=password autocomplete=off placeholder="github_pat_..." aria-label="GitHub 열쇠">
+<button type=button id=ko-save>저장</button>
+</div>
+<p class=meta>열쇠가 없는 기기에서는 <a href="#" id=ko-issue>GitHub 이슈로 만들기</a>
+<button type=button id=ko-forget hidden>이 브라우저에서 열쇠 지우기</button></p>
+<script>{script}</script></section>"""
 
 
 def latest_episode(episodes_dir: Path) -> Path | None:
