@@ -8,8 +8,8 @@
             "hair": "#dcae7a", "hair_style": "bob", "eye": "#6b6a1e", "cheek": "#ffaaaa", "ears": "#9fcf94",
             "clip": "#e0404a", "apron": "#ffffff", "tail": "#9a6a48", "socks": "#ffffff", "plush": "#9a6a48",
             "scale": 0.95}},
-    "boss": {"pos": [-2.6, 0.6], "look": {"shirt": "#8a5cd1", "pants": "#2c2c34", "hair": "#888888", "scale": 1.08}},
-    "nari": {"pos": [2.6, 0.4], "look": {"shirt": "#f28b3c", "pants": "#3a3f6b", "hair": null, "hat": "#3c9df2"}}
+    "boss": {"pos": [-2.6, 0.6], "look": {"shirt": "#2a2a30", "inner": "#f4f4f4", "pants": "#2c2c34", "hair": "#9aa0aa", "scale": 1.08}},
+    "nari": {"pos": [2.6, 0.4], "look": {"shirt": "#f28b3c", "inner": "#ffffff", "pants": "#3a3f6b", "hair": "#3c7ff2"}}
   },
   "lines": [
     {"text": "이 마을에서는 인사를 안 하면 그 자리에서 꽈당 넘어진다.", "shot": "wide", "focus": null,
