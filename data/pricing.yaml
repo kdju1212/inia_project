@@ -39,6 +39,10 @@ replicate:
   # https://replicate.com/black-forest-labs/flux-schnell 의 가격을 확인해 맞출 것 (2026-12 기준 추정값)
   black-forest-labs/flux-schnell:
     per_image_usd: 0.003
+  # https://replicate.com/minimax/h3-lite 정가 (2026-10-31 Replicate 블로그 기준, 초당). 할인 중이어도 정가로 기록한다
+  minimax/h3-lite:
+    per_second_usd_480p: 0.025
+    per_second_usd_768p: 0.04
 
 cloudflare:
   # Workers AI 하루 무료 사용량 안에서는 0

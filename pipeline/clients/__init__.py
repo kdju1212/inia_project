@@ -18,6 +18,7 @@ _CLIENT_NAMES = (
     "storage",
     "telegram",
     "search",
+    "video",
 )
 
 
@@ -50,6 +51,10 @@ def _build_mock(name: str) -> Any:
         return MockTelegramClient()
     if name == "search":
         return MockSearchClient()
+    if name == "video":
+        from pipeline.clients.mock.video import MockVideoClient
+
+        return MockVideoClient()
     raise ValueError(f"알 수 없는 클라이언트 이름: {name}")  # pragma: no cover
 
 
@@ -120,6 +125,12 @@ def _build_real(name: str, settings: Settings) -> Any:
         return GeminiImageClient(env["GEMINI_API_KEY"])
     if name == "tts":
         return _build_tts(settings, env)
+    if name == "video":
+        from pipeline.clients.video_replicate import DEFAULT_MODEL as VIDEO_MODEL
+        from pipeline.clients.video_replicate import ReplicateVideoClient
+
+        video_cfg = settings.config.get("video") or {}
+        return ReplicateVideoClient(env["REPLICATE_API_TOKEN"], model=str(video_cfg.get("replicate_model") or VIDEO_MODEL))
     if name == "youtube":
         from pipeline.clients.youtube import YouTubeDataClient
 
