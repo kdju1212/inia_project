@@ -6,7 +6,10 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-Action = Literal["idle", "bounce", "jump", "wave", "shake", "yawn", "surprised", "float", "land", "walk", "talk"]
+Action = Literal["idle", "bounce", "jump", "wave", "shake", "nod", "yawn", "surprised", "float", "land", "walk",
+                 "run", "talk", "spin", "dance", "point", "laugh", "cry", "fall", "getup"]
+Face = Literal["neutral", "happy", "sad", "angry", "surprised", "sleepy"]
+Emote = Literal["!", "?", "zzz", "..."]
 Shot = Literal["wide", "medium", "close"]
 Sfx = Literal["whoosh", "pop", "ding", "boing"]
 
@@ -30,8 +33,12 @@ class CharacterSpec(BaseModel):
 class ActorAction(BaseModel):
     do: Action = "idle"
     height: float | None = Field(None, ge=0, le=10)  # float
-    to: tuple[float, float] | None = None  # walk
+    to: tuple[float, float] | None = None  # walk, run
     look: Literal["left", "right", "back", "front"] | None = None
+    at: str | None = None  # 이 캐릭터 쪽을 본다
+    face: Face | None = None  # 비우면 동작에 맞는 표정
+    emote: Emote | None = None  # 머리 위에 톡 튀어나오는 기호
+    turns: float | None = Field(None, ge=0.5, le=4)  # spin
 
 
 class Line(BaseModel):
@@ -40,6 +47,7 @@ class Line(BaseModel):
     focus: str | None = None
     actors: dict[str, ActorAction] = {}
     sfx: Sfx | None = None
+    shake: bool = False  # 화면 흔들기 (pop, boing은 자동)
 
 
 class Plan(BaseModel):
@@ -54,10 +62,11 @@ class Plan(BaseModel):
     @model_validator(mode="after")
     def _names_exist(self) -> "Plan":
         for i, line in enumerate(self.lines, start=1):
-            unknown = [n for n in [*line.actors, *([line.focus] if line.focus else [])] if n not in self.characters]
+            names = [*line.actors, *([line.focus] if line.focus else []), *(a.at for a in line.actors.values() if a.at)]
+            unknown = [n for n in names if n not in self.characters]
             if unknown:
                 raise ValueError(f"{i}번째 줄에 없는 캐릭터: {unknown}")
             for name, act in line.actors.items():
-                if act.do == "walk" and act.to is None:
-                    raise ValueError(f"{i}번째 줄 {name}: walk에는 to가 필요합니다")
+                if act.do in ("walk", "run") and act.to is None:
+                    raise ValueError(f"{i}번째 줄 {name}: {act.do}에는 to가 필요합니다")
         return self

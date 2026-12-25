@@ -61,3 +61,30 @@ def test_mock_tts_makes_silent_audio_of_estimated_length(tmp_path: Path, monkeyp
 def test_examples_are_valid_json() -> None:
     for path in (TOWN / "examples").glob("*/plan.json"):
         json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_plan_accepts_new_actions_faces_and_emotes() -> None:
+    import json
+    from pathlib import Path
+
+    from town.engine.plan import Plan
+
+    plan = Plan.model_validate(json.loads(Path("town/examples/demo/plan.json").read_text(encoding="utf-8")))
+    used = {a.do for line in plan.lines for a in line.actors.values()}
+    assert {"run", "point", "laugh", "cry", "spin", "dance", "nod"} <= used
+    assert any(a.emote for line in plan.lines for a in line.actors.values())
+
+
+def test_plan_rejects_run_without_target_and_unknown_look_at() -> None:
+    import pytest
+    from pydantic import ValidationError
+
+    from town.engine.plan import Plan
+
+    base = {"title": "t", "characters": {"a": {}, "b": {}}}
+    with pytest.raises(ValidationError):
+        Plan.model_validate({**base, "lines": [{"text": "x", "actors": {"a": {"do": "run"}}}]})
+    with pytest.raises(ValidationError):
+        Plan.model_validate({**base, "lines": [{"text": "x", "actors": {"a": {"do": "point", "at": "zz"}}}]})
+    with pytest.raises(ValidationError):
+        Plan.model_validate({**base, "lines": [{"text": "x", "actors": {"a": {"emote": "@@"}}}]})

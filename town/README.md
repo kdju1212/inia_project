@@ -36,9 +36,14 @@
 - **lines**: 한 줄 = 내레이션 한 문장 = 한 컷. 줄마다 카메라가 바뀝니다.
 - **shot**: `wide`(마을 전체), `medium`(인물 한 명), `close`(얼굴)
 - **focus**: 카메라가 따라갈 캐릭터 (없으면 가운데)
-- **do** (동작): `idle` 가만히, `bounce` 통통, `jump` 크게 점프, `wave` 손 흔들기, `shake` 고개 젓기,
-  `yawn` 하품, `surprised` 깜짝, `float` 떠오르기(`height`), `land` 내려오기, `walk` 걷기(`to: [x, y]`),
-  `talk` 말하기. `look`: `left`/`right`/`back`/`front`
+- **do** (동작): `idle` 숨쉬기·두리번, `bounce` 통통, `jump` 웅크렸다 크게 점프, `wave` 손 흔들기, `shake` 고개 젓기,
+  `nod` 끄덕이기, `yawn` 하품, `surprised` 깜짝, `float` 떠오르기(`height`), `land` 쿵 내려오기,
+  `walk` 걷기·`run` 달리기(`to: [x, y]`), `talk` 말하기, `spin` 빙글(`turns`), `dance` 춤, `point` 가리키기,
+  `laugh` 웃기, `cry` 울기, `fall` 넘어지기, `getup` 일어나기
+- **방향**: `look` (`left`/`right`/`back`/`front`) 또는 `at` (다른 캐릭터 이름 쪽을 봄)
+- **face** (표정, 비우면 동작에 맞게): `neutral` `happy` `sad` `angry` `surprised` `sleepy`
+- **emote** (머리 위 기호): `!` `?` `zzz` `...`
+- 줄의 `shake: true`는 화면 흔들기 (`pop`, `boing` 효과음이면 자동)
 - **sfx** (효과음): `whoosh` 휙, `pop` 뿅, `ding` 띵, `boing` 띠용
 - **look** (생김새): `skin` `shirt` `pants` `shoes` `hair`(null이면 대머리) `hat` `cheek` 색과 `scale`(키)
 - 목소리: `ko-KR-SunHiNeural`(여), `ko-KR-InJoonNeural`(남), `ko-KR-HyunsuMultilingualNeural`(남)
