@@ -338,6 +338,50 @@ def episode_detail(episode_dir: Path, out_dir: Path, llm: Any = None,
 
 # 위쪽 메뉴: (파일 이름, 이름, 한국어 숏츠 페이지인지)
 PAGES = (("index.html", "미국 채널", False), ("ko.html", "한국어 숏츠", True))
+# AI 영상 클립 시험 결과 (scripts/ai_clip_test.py, 릴리스 태그 clip-test-<번호>)
+CLIP_TEST_PAGE = ("ai.html", "AI 영상 시험")
+CLIP_TEST_TAG_PREFIX = "clip-test-"
+
+
+def load_clip_tests(path: Path | None) -> list[dict]:
+    """보관된 릴리스 목록(한 줄에 하나씩 JSON)에서 AI 영상 시험만 골라 최신 순으로 돌려준다."""
+    if path is None or not path.exists():
+        return []
+    tests: list[dict] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        release = json.loads(line)
+        tag = str(release.get("tag_name") or "")
+        if not tag.startswith(CLIP_TEST_TAG_PREFIX):
+            continue
+        assets = {a.get("name"): a.get("browser_download_url") for a in release.get("assets") or []}
+        tests.append({
+            "tag": tag,
+            "title": str(release.get("name") or tag),
+            "notes": str(release.get("body") or ""),
+            "published_at": str(release.get("published_at") or release.get("created_at") or ""),
+            "page_url": str(release.get("html_url") or ""),
+            "video_url": assets.get("ai_clip_test.mp4"),
+            "images": [url for name, url in sorted(assets.items()) if name and name.endswith(".png")],
+        })
+    return sorted(tests, key=lambda t: t["published_at"], reverse=True)
+
+
+def clip_tests_section(tests: list[dict]) -> str:
+    if not tests:
+        return "<h2>AI 영상 시험</h2><p>아직 시험 영상이 없습니다.</p>"
+    parts = ["<h2>AI 영상 시험</h2><p class=meta>장면 이미지를 AI 영상 모델로 움직여 이어 붙인 시험 영상입니다.</p>"]
+    for t in tests:
+        player = (f'<video class=short controls preload=metadata src="{html.escape(t["video_url"])}"></video>'
+                  if t["video_url"] else "")
+        pics = "".join(f'<a href="{html.escape(u)}"><img class=thumb src="{html.escape(u)}" alt="장면 이미지"></a>'
+                       for u in t["images"])
+        link = f' · <a href="{html.escape(t["page_url"])}">보관 페이지</a>' if t["page_url"] else ""
+        notes = f"<p class=meta>{html.escape(t['notes'])}</p>" if t["notes"] else ""
+        parts.append(f"<h3>{html.escape(t['title'])}</h3><p class=meta>{html.escape(t['published_at'][:10])}{link}</p>"
+                     f"{notes}{player}<div class=thumbs>{pics}</div>")
+    return "\n".join(parts)
 
 
 def is_korean_release(tag: str) -> bool:
@@ -346,8 +390,9 @@ def is_korean_release(tag: str) -> bool:
 
 
 def nav_bar(active: str, has_usage: bool, has_archive: bool) -> str:
+    tabs = [(name, label) for name, label, _ in PAGES] + [CLIP_TEST_PAGE]
     links = [f'<a href="{name}"{" class=on aria-current=page" if name == active else ""}>{label}</a>'
-             for name, label, _ in PAGES]
+             for name, label in tabs]
     anchors = []
     if has_usage:
         anchors.append('<a href="#usage">사용량</a>')
@@ -384,7 +429,7 @@ def downloads_section(items: list[tuple[str, str]]) -> str:
 def build(out_dir: Path, episodes_dir: Path = REPO_ROOT / "episodes", llm: Any = None,
           on_usage: Callable[[Any], None] | None = None,
           usage: Callable[[str], str] | None = None, archive: list[Any] | None = None,
-          current_tag: str | None = None, form_html: str = "") -> Path:
+          current_tag: str | None = None, form_html: str = "", clip_tests: list[dict] | None = None) -> Path:
     """미국 채널(index.html)과 한국어 숏츠(ko.html) 두 페이지를 만든다. 위쪽 메뉴로 오간다.
 
     이번 실행 에피소드는 그 언어 페이지에 자세히 싣고, 다른 페이지는 보관된(Releases) 최신 영상을 싣는다.
@@ -421,6 +466,9 @@ def build(out_dir: Path, episodes_dir: Path = REPO_ROOT / "episodes", llm: Any =
             parts.append(past.replace("<h2>", "<h2 id=archive>", 1))
         nav = nav_bar(name, bool(usage_html), bool(past))
         (out_dir / name).write_text(_page(title, "\n".join(parts), nav), encoding="utf-8")
+    clip_name, clip_label = CLIP_TEST_PAGE
+    (out_dir / clip_name).write_text(
+        _page(clip_label, clip_tests_section(clip_tests or []), nav_bar(clip_name, False, False)), encoding="utf-8")
     logger.info("페이지 생성: %s (%s)", out_dir, episode_dir.name if episode_dir else "에피소드 없음")
     return out_dir / "index.html"
 
@@ -441,6 +489,8 @@ h1 {{ font-size:1.4rem; }} h2 {{ font-size:1.1rem; margin-top:2rem; }}
 video, img {{ width:100%; border-radius:8px; background:#000; }}
 .shorts {{ display:flex; gap:12px; flex-wrap:wrap; }}
 video.short {{ width:min(100%, 320px); aspect-ratio:9/16; }}
+.thumbs {{ display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }}
+img.thumb {{ width:96px; aspect-ratio:9/16; object-fit:cover; }}
 pre {{ white-space:pre-wrap; font-family:inherit; }}
 h3 {{ font-size:1rem; margin:1.2rem 0 .3rem; }}
 .script p {{ margin:.3rem 0; }}
@@ -513,7 +563,7 @@ def main(out_dir: Path, usage_history: Path | None = None, archive: Path | None 
     try:
         build(out_dir, llm=llm, on_usage=recorder.record_llm, usage=usage,
               archive=load_archive(archive) if archive else [], current_tag=current_tag,
-              form_html=topic_form_section(repo))
+              form_html=topic_form_section(repo), clip_tests=load_clip_tests(archive))
     finally:
         conn.close()
 
