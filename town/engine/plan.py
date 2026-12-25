@@ -55,6 +55,7 @@ class Plan(BaseModel):
     voice: str = "ko-KR-SunHiNeural"
     rate: str = "+8%"
     seed: int = 7
+    energy: float = Field(0.5, ge=0.1, le=1.0)  # 움직임 크기 (1 = 크게, 0.5 = 기본, 0.3 = 차분하게)
     palette: dict[str, str] = {}
     characters: dict[str, CharacterSpec]
     lines: list[Line] = Field(min_length=1)

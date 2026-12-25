@@ -216,6 +216,9 @@ def build_town(seed: int, palette: dict) -> None:
 # ---------- 애니메이션 ----------
 
 
+ENERGY = 0.5  # main()에서 plan의 energy로 바꾼다
+
+
 def ease(t: float) -> float:
     t = min(max(t, 0.0), 1.0)
     return t * t * (3 - 2 * t)
@@ -443,6 +446,21 @@ def pose(ch: "Character", action: dict, t: float, dur: float, frame: int, fps: i
             arm_l_side, arm_r_side = -1.2, 1.2
         z = z + 0.18 * math.sin(sec * 2)
 
+    # --- 움직임 크기 (plan의 energy, 1 = 원래 크기) ---
+    e = ENERGY
+    leg_l, leg_r, arm_l, arm_r = leg_l * e, leg_r * e, arm_l * e, arm_r * e
+    arm_l_side = -0.06 + (arm_l_side + 0.06) * e if arm_l_side else 0.0
+    arm_r_side = 0.06 + (arm_r_side - 0.06) * e if arm_r_side else 0.0
+    head_tilt, head_turn, head_roll = head_tilt * e, head_turn * e, head_roll * e
+    lean, sway = lean * e, sway * e
+    stretch = 1 + (stretch - 1) * e
+    if kind not in ("float", "land"):
+        z = ch.z + (z - ch.z) * e
+    if kind in ("spin",):
+        pass  # 도는 각도는 그대로
+    elif kind not in ("walk", "run"):
+        turn = facing(ch, action, targets) + (turn - facing(ch, action, targets)) * e
+
     # --- 적용 ---
     ch.root.location = (x, y, z + (0.26 if tilt < -1.4 else 0.0))
     ch.root.rotation_euler = (0, 0, turn)
@@ -522,13 +540,14 @@ def place_camera(cam: bpy.types.Object, shot: str, focus: Vector, t: float, t_no
     target = Vector((focus.x, focus.y, focus.z + look_h))
     loc = Vector((focus.x * 0.9, focus.y - back * push, focus.z + height))
     if shake and t < 0.45:
-        amp = 0.18 * (1 - t / 0.45)
+        amp = 0.18 * ENERGY * (1 - t / 0.45)
         loc.x += amp * math.sin(t * 95 + seed)
         loc.z += amp * math.sin(t * 77 + seed * 2)
     cam.location = loc
     cam.rotation_euler = (target - loc).to_track_quat("-Z", "Y").to_euler()
     # 컷이 바뀌면 살짝 넓게 시작해서 확 다가간다
-    cam.data.lens = lens * (0.86 + 0.14 * overshoot(t / 0.28))
+    punch = 0.14 * ENERGY
+    cam.data.lens = lens * (1 - punch + punch * overshoot(t / 0.28))
     cam.keyframe_insert("location", frame=frame)
     cam.keyframe_insert("rotation_euler", frame=frame)
     cam.data.keyframe_insert("lens", frame=frame)
@@ -539,6 +558,8 @@ def place_camera(cam: bpy.types.Object, shot: str, focus: Vector, t: float, t_no
 
 def main(job_path: Path) -> None:
     job = json.loads(job_path.read_text(encoding="utf-8"))
+    global ENERGY
+    ENERGY = float(job["plan"].get("energy", 0.5))
     plan, timings = job["plan"], job["lines"]
     fps = int(job.get("fps", 30))
     scene = bpy.context.scene
