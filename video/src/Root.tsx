@@ -4,6 +4,7 @@ import { Landscape } from "./Landscape";
 import { Vertical } from "./Vertical";
 import { EpisodeVideoProps } from "./types";
 import { calculateVideoMetadata } from "./calculateMetadata";
+import { ClipTest, ClipTestProps, calculateClipTestMetadata } from "./ClipTest";
 
 const defaultProps: EpisodeVideoProps = {
   sentences: [],
@@ -37,6 +38,16 @@ export const RemotionRoot: React.FC = () => {
         durationInFrames={30}
         defaultProps={defaultProps}
         calculateMetadata={calculateVideoMetadata}
+      />
+      <Composition
+        id="ClipTest"
+        component={ClipTest}
+        width={1080}
+        height={1920}
+        fps={30}
+        durationInFrames={30}
+        defaultProps={{ clips: [], fps: 30 } as ClipTestProps}
+        calculateMetadata={calculateClipTestMetadata}
       />
     </>
   );

@@ -1,0 +1,81 @@
+name: AI 영상 클립 시험
+
+# 손으로만 실행한다. 컷 3개 x (장면 이미지 + AI 영상 클립)을 만들고 이어 붙인 10초 영상을 산출물로 올린다.
+on:
+  workflow_dispatch:
+    inputs:
+      resolution:
+        description: "영상 해상도 (768P 추천)"
+        type: choice
+        options: ["768P", "480P"]
+        default: "768P"
+      max_usd:
+        description: "예상 비용이 이걸 넘으면 시작하지 않음 (달러)"
+        default: "1.0"
+      mock:
+        description: "목 모드 (비용 없음, 동작 확인용)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-clip-test
+  cancel-in-progress: false
+
+jobs:
+  clip-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      REPLICATE_API_TOKEN: ${{ secrets.REPLICATE_API_TOKEN }}
+      MOCK: ${{ inputs.mock && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: video/package-lock.json
+
+      - name: 시스템 패키지 (ffmpeg, 폰트, 크롬 실행용 라이브러리)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-cjk fonts-dejavu-core \
+            libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 \
+            libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64
+
+      - name: 파이썬 패키지 설치
+        run: pip install -e .
+
+      - name: 렌더러(Remotion) 패키지 설치
+        run: npm ci
+        working-directory: video
+
+      - name: 시험 영상 만들기
+        env:
+          RESOLUTION: ${{ inputs.resolution }}
+          MAX_USD: ${{ inputs.max_usd }}
+        run: python scripts/ai_clip_test.py --out "$RUNNER_TEMP/clip_test" --resolution "$RESOLUTION" --max-usd "$MAX_USD"
+
+      - name: 결과 요약
+        if: always()
+        run: cat "$RUNNER_TEMP/clip_test/summary.json" >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: 산출물 올리기
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-clip-test
+          path: |
+            ${{ runner.temp }}/clip_test/*.mp4
+            ${{ runner.temp }}/clip_test/*.png
+            ${{ runner.temp }}/clip_test/summary.json
+          retention-days: 14

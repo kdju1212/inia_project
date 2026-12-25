@@ -22,6 +22,7 @@ PROVIDER_ENV_KEYS: dict[str, str] = {
     "storage": "STORAGE_ACCESS_KEY",
     "telegram": "TELEGRAM_BOT_TOKEN",
     "search": "TAVILY_API_KEY",
+    "video": "REPLICATE_API_TOKEN",  # 이미지 → 영상 클립 (Replicate)
 }
 
 

@@ -61,6 +61,11 @@ def _compute_usd(pricing: dict, provider: str, model: str | None, unit: str, qua
         model_pricing = (provider_pricing.get(model) or {}) if model else {}
         if unit == "images":
             return quantity * model_pricing.get("per_image_usd", 0)
+        if unit.startswith("video_seconds"):
+            # 영상 길이(초) 단위. "video_seconds_768p"처럼 해상도가 붙으면 per_second_usd_768p 단가를 쓴다
+            suffix = unit[len("video_seconds"):].lstrip("_")
+            key = f"per_second_usd_{suffix}" if suffix else "per_second_usd"
+            return quantity * model_pricing.get(key, model_pricing.get("per_second_usd", 0))
         return 0.0
 
     if provider == "tavily":
