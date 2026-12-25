@@ -1,0 +1,83 @@
+name: 마을 이야기 영상 만들기
+
+# town/ 폴더의 3D 블록 캐릭터 숏츠. 손으로만 실행한다. 비용 0원 (블렌더 + 무료 edge-tts).
+# 결과는 Releases(town-<번호>)에 보관한다. 다른 워크플로(영상 파이프라인)와 서로 기다리지 않는다.
+on:
+  workflow_dispatch:
+    inputs:
+      plan:
+        description: "plan.json 경로 (저장소 기준)"
+        default: "town/examples/demo/plan.json"
+      preview:
+        description: "미리보기 (절반 크기, 빠르게)"
+        type: boolean
+        default: false
+      mock_voice:
+        description: "목소리 없이 (인터넷 음성 안 씀)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: town-video
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write   # Releases에 영상 보관 (코드는 건드리지 않음)
+    env:
+      TOWN_MOCK: ${{ inputs.mock_voice && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: town/requirements.txt
+
+      - name: 블렌더, ffmpeg, 한글 폰트, 소프트웨어 OpenGL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender ffmpeg fonts-noto-cjk libegl1 libegl-mesa0 libgl1-mesa-dri libgles2
+          blender --version | head -1
+
+      - name: 파이썬 패키지
+        run: pip install -r town/requirements.txt pytest
+
+      - name: 테스트
+        run: python -m pytest -q town/tests
+
+      - name: 영상 만들기
+        env:
+          PLAN: ${{ inputs.plan }}
+          PREVIEW: ${{ inputs.preview }}
+        run: |
+          case "$PLAN" in town/*.json) ;; *) echo "plan은 town/ 아래 .json 이어야 합니다"; exit 1;; esac
+          FLAGS=""
+          if [ "$PREVIEW" = "true" ]; then FLAGS="--preview"; fi
+          python -m town.engine.render "$PLAN" --out "$RUNNER_TEMP/town" $FLAGS
+          cat "$RUNNER_TEMP/town/summary.json" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 영상 보관 (GitHub Releases)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ inputs.plan }}
+        run: |
+          D="$RUNNER_TEMP/town"
+          TITLE=$(python -c "import json,sys; print(json.load(open(sys.argv[1]))['title'])" "$D/summary.json")
+          gh release create "town-${{ github.run_number }}" "$D/out.mp4" "$D/captions.srt" "$D/summary.json" \
+            --title "마을 이야기 ${{ github.run_number }}: $TITLE" --notes "plan: $PLAN" --target "$GITHUB_SHA"
+
+      - name: 렌더 로그 (실패했을 때)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: town-logs
+          path: ${{ runner.temp }}/town/work/blender.log
+          retention-days: 7

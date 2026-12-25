@@ -1,0 +1,416 @@
+"""블렌더 안에서 실행되는 장면 스크립트: 블록 캐릭터 + 마을 세트 + 애니메이션 + 카메라 → 무음 mp4.
+
+    blender -b --factory-startup -P town/engine/blender_scene.py -- --job job.json
+
+job.json (town/engine/render.py가 만든다):
+    {"plan": {...plan.json...}, "lines": [{"start": 0.0, "end": 2.4}, ...], "total": 12.3,
+     "fps": 30, "width": 1080, "height": 1920, "engine": "EEVEE"|"CYCLES", "samples": 16,
+     "out": "/abs/path/video.mp4", "frame_end": null}
+
+캐릭터는 이 프로젝트에서 새로 만든 블록 캐릭터다 (다른 게임의 아바타·아이템은 쓰지 않는다).
+블렌더의 bpy만 쓰고 외부 파일은 읽지 않는다 (job.json 제외).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import random
+import sys
+from pathlib import Path
+
+import bpy
+from mathutils import Vector
+
+# ---------- 공통 ----------
+
+
+def hex_rgba(value: str) -> tuple[float, float, float, float]:
+    value = value.lstrip("#")
+    r, g, b = (int(value[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    # sRGB → 선형
+    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (r, g, b)]
+    return (lin[0], lin[1], lin[2], 1.0)
+
+
+_MATS: dict[str, bpy.types.Material] = {}
+
+
+def mat(color: str, rough: float = 0.6, emit: float = 0.0) -> bpy.types.Material:
+    key = f"{color}-{rough}-{emit}"
+    if key in _MATS:
+        return _MATS[key]
+    m = bpy.data.materials.new(key)
+    m.use_nodes = True
+    bsdf = m.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = hex_rgba(color)
+    bsdf.inputs["Roughness"].default_value = rough
+    if emit:
+        bsdf.inputs["Emission Color"].default_value = hex_rgba(color)
+        bsdf.inputs["Emission Strength"].default_value = emit
+    _MATS[key] = m
+    return m
+
+
+def box(name: str, size: tuple[float, float, float], loc: tuple[float, float, float], color: str,
+        parent: bpy.types.Object | None = None, bevel: float = 0.06, rough: float = 0.6) -> bpy.types.Object:
+    bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
+    obj = bpy.context.active_object
+    obj.name = name
+    obj.scale = size
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    if bevel:
+        mod = obj.modifiers.new("bevel", "BEVEL")
+        mod.width = bevel
+        mod.segments = 3
+    obj.data.materials.append(mat(color, rough))
+    if parent is not None:
+        # loc는 부모 기준 좌표다
+        obj.parent = parent
+        obj.matrix_parent_inverse.identity()
+        obj.location = loc
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
+    return obj
+
+
+def empty(name: str, loc: tuple[float, float, float], parent: bpy.types.Object | None = None) -> bpy.types.Object:
+    obj = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(obj)
+    obj.location = loc
+    if parent is not None:
+        obj.parent = parent
+    return obj
+
+
+# ---------- 캐릭터 ----------
+
+DEFAULT_LOOK = {"skin": "#ffd7a8", "shirt": "#f2b134", "pants": "#3a3f4b", "shoes": "#ffffff",
+                "hair": "#3b2a1f", "hat": None, "cheek": "#ff9a9a", "scale": 1.0}
+
+
+class Character:
+    """뿌리(root) → 엉덩이(hip) → 몸통, 다리 / 어깨 → 팔 / 목 → 머리(+얼굴). 앞은 -Y 방향."""
+
+    def __init__(self, name: str, look: dict, pos: tuple[float, float]):
+        lk = {**DEFAULT_LOOK, **(look or {})}
+        self.name = name
+        self.root = empty(f"{name}_root", (pos[0], pos[1], 0.0))
+        s = float(lk["scale"])
+        self.root.scale = (s, s, s)
+        self.hip = empty(f"{name}_hip", (0, 0, 0.9), self.root)
+        self.legs = []
+        for side, x in (("L", -0.24), ("R", 0.24)):
+            pivot = empty(f"{name}_leg{side}", (x, 0, 0), self.hip)
+            box(f"{name}_legmesh{side}", (0.44, 0.46, 0.82), (0, 0, -0.43), lk["pants"], pivot, 0.05)
+            box(f"{name}_shoe{side}", (0.46, 0.52, 0.14), (0, -0.02, -0.83), lk["shoes"], pivot, 0.05)
+            self.legs.append(pivot)
+        self.torso = empty(f"{name}_torso", (0, 0, 0.0), self.hip)
+        box(f"{name}_body", (1.0, 0.52, 0.95), (0, 0, 0.48), lk["shirt"], self.torso, 0.08)
+        self.arms = []
+        for side, x in (("L", -0.66), ("R", 0.66)):
+            pivot = empty(f"{name}_arm{side}", (x, 0, 0.9), self.torso)
+            box(f"{name}_armmesh{side}", (0.34, 0.38, 0.88), (0, 0, -0.42), lk["shirt"], pivot, 0.06)
+            box(f"{name}_hand{side}", (0.32, 0.34, 0.2), (0, 0, -0.9), lk["skin"], pivot, 0.06)
+            self.arms.append(pivot)
+        self.neck = empty(f"{name}_neck", (0, 0, 0.95), self.torso)
+        self.head = empty(f"{name}_head", (0, 0, 0.0), self.neck)
+        box(f"{name}_headmesh", (0.98, 0.9, 0.9), (0, 0, 0.5), lk["skin"], self.head, 0.18)
+        if lk.get("hair"):
+            box(f"{name}_hair", (1.04, 0.96, 0.26), (0, 0.03, 0.92), lk["hair"], self.head, 0.1)
+            box(f"{name}_hairback", (1.04, 0.3, 0.55), (0, 0.36, 0.7), lk["hair"], self.head, 0.08)
+        if lk.get("hat"):
+            box(f"{name}_hat", (1.1, 1.02, 0.36), (0, 0.02, 1.12), lk["hat"], self.head, 0.08)
+            box(f"{name}_brim", (1.12, 0.4, 0.07), (0, -0.55, 0.96), lk["hat"], self.head, 0.03)
+        face_y = -0.455
+        self.eyes = [box(f"{name}_eye{side}", (0.13, 0.03, 0.2), (x, face_y, 0.56), "#151515", self.head, 0.03, 0.3)
+                     for side, x in (("L", -0.2), ("R", 0.2))]
+        for side, x in (("L", -0.32), ("R", 0.32)):
+            box(f"{name}_cheek{side}", (0.14, 0.02, 0.07), (x, face_y, 0.38), lk["cheek"], self.head, 0.02)
+        self.mouth = box(f"{name}_mouth", (0.24, 0.03, 0.06), (0, face_y, 0.3), "#5a2222", self.head, 0.02, 0.4)
+        # 상태 (줄이 바뀌어도 이어진다)
+        self.x, self.y = float(pos[0]), float(pos[1])
+        self.z = 0.0
+        self.face = 0.0  # 몸 방향 (라디안, 0 = 카메라 쪽)
+
+    def head_world(self) -> Vector:
+        return Vector((self.x, self.y, self.z + 2.4 * self.root.scale[2]))
+
+
+# ---------- 세트 ----------
+
+
+def build_town(seed: int, palette: dict) -> None:
+    rnd = random.Random(seed)
+    bpy.ops.mesh.primitive_plane_add(size=120, location=(0, 0, 0))
+    ground = bpy.context.active_object
+    ground.data.materials.append(mat(palette.get("ground", "#7cc96b"), 0.9))
+    box("road", (120, 4.5, 0.04), (0, 2.5, 0.02), palette.get("road", "#c9c3b6"), bevel=0, rough=0.9)
+    house_colors = ["#f6d6a8", "#bfe3f2", "#f7b7a3", "#d8c7f0", "#fff1a8", "#c8ebc0"]
+    roof_colors = ["#d9574a", "#4f7fd1", "#8c5a3c", "#e08a3a"]
+    for i, x in enumerate(range(-24, 25, 6)):
+        w, d, h = rnd.uniform(3.6, 4.8), rnd.uniform(3.2, 4.2), rnd.uniform(2.6, 4.2)
+        y = 9 + rnd.uniform(-0.6, 1.2)
+        box(f"house{i}", (w, d, h), (x, y, h / 2), rnd.choice(house_colors), bevel=0.12)
+        roof = box(f"roof{i}", (w + 0.5, d + 0.5, 0.5), (x, y, h + 0.25), rnd.choice(roof_colors), bevel=0.15)
+        roof.scale = (1, 1, 1)
+        box(f"door{i}", (0.9, 0.08, 1.6), (x + rnd.uniform(-0.8, 0.8), y - d / 2 - 0.02, 0.8), "#7a4b2a", bevel=0.04)
+        for wx in (-w / 4, w / 4):
+            box(f"win{i}_{wx:.1f}", (0.8, 0.06, 0.8), (x + wx, y - d / 2 - 0.03, h * 0.62), "#9fd6ff", bevel=0.03,
+                rough=0.2)
+    for i in range(16):
+        x = rnd.uniform(-26, 26)
+        y = rnd.choice([rnd.uniform(-9, -5), rnd.uniform(13, 18)])
+        trunk_h = rnd.uniform(0.8, 1.3)
+        box(f"trunk{i}", (0.35, 0.35, trunk_h), (x, y, trunk_h / 2), "#8b5a35", bevel=0.04)
+        size = rnd.uniform(1.4, 2.2)
+        box(f"leaves{i}", (size, size, size), (x, y, trunk_h + size / 2 - 0.1), rnd.choice(["#4caf50", "#5cbf60", "#3e9e48"]),
+            bevel=0.25)
+    for i in range(10):
+        x = rnd.uniform(-20, 20)
+        y = rnd.uniform(25, 40)
+        z = rnd.uniform(9, 14)
+        for j in range(3):
+            box(f"cloud{i}_{j}", (rnd.uniform(2, 3.5), 1.4, rnd.uniform(1, 1.6)), (x + j * 1.6, y, z + rnd.uniform(-0.3, 0.3)),
+                "#ffffff", bevel=0.4, rough=1.0)
+    world = bpy.context.scene.world or bpy.data.worlds.new("World")
+    bpy.context.scene.world = world
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = hex_rgba(palette.get("sky", "#8fd3ff"))
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.9
+    bpy.ops.object.light_add(type="SUN", location=(5, -8, 12))
+    sun = bpy.context.active_object
+    sun.data.energy = 3.2
+    sun.rotation_euler = (math.radians(50), math.radians(10), math.radians(25))
+
+
+# ---------- 애니메이션 ----------
+
+
+def ease(t: float) -> float:
+    t = min(max(t, 0.0), 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def pose(ch: Character, action: dict, t: float, dur: float, frame: int, fps: int) -> None:
+    """한 프레임의 자세. t = 이 줄 안의 시간(초). 상태(x, y, z)는 줄이 끝나면 확정된다."""
+    kind = action.get("do", "idle")
+    sec = frame / fps
+    p = t / max(dur, 0.01)
+    leg_l = leg_r = arm_l = arm_r = 0.0
+    arm_l_side = arm_r_side = 0.0
+    head_tilt = head_turn = 0.0
+    bob = 0.03 * math.sin(sec * 2 * math.pi * 1.2 + hash(ch.name) % 7)
+    squash = 1.0
+    mouth_open = 1.0
+    x, y, z = ch.x, ch.y, ch.z
+    turn = ch.face
+
+    if kind in ("bounce", "jump"):
+        rate = 1.6 if kind == "bounce" else 1.25
+        height = 0.35 if kind == "bounce" else 1.0
+        phase = (t * rate) % 1.0
+        hop = math.sin(phase * math.pi)
+        z = ch.z + height * hop
+        squash = 1.0 + (0.12 if phase < 0.12 or phase > 0.88 else -0.05 * hop)
+        if kind == "jump":
+            arm_l_side, arm_r_side = -2.6 * hop, 2.6 * hop
+            mouth_open = 2.5
+    elif kind == "wave":
+        arm_r_side = 2.7
+        arm_r = 0.4 * math.sin(t * 2 * math.pi * 2.2)
+        mouth_open = 2.0
+    elif kind == "shake":
+        turn = ch.face + 0.35 * math.sin(t * 2 * math.pi * 3)
+        head_tilt = 0.12 * math.sin(t * 2 * math.pi * 3)
+        mouth_open = 0.6
+    elif kind == "yawn":
+        k = math.sin(min(p / 0.7, 1.0) * math.pi)
+        arm_l_side, arm_r_side = -2.8 * k, 2.8 * k
+        head_tilt = -0.35 * k
+        mouth_open = 1.0 + 4.5 * k
+    elif kind == "surprised":
+        k = ease(p / 0.15)
+        arm_l_side, arm_r_side = -1.2 * k, 1.2 * k
+        z = ch.z + 0.25 * math.sin(min(p / 0.25, 1.0) * math.pi)
+        mouth_open = 1.0 + 3.0 * k
+    elif kind == "float":
+        target = float(action.get("height", 3.0))
+        k = ease(p)
+        z = ch.z + (target - ch.z) * k
+        turn = ch.face + 0.15 * math.sin(t * 2.0)
+        leg_l, leg_r = 0.25 * math.sin(t * 5), -0.25 * math.sin(t * 5)
+        arm_l_side, arm_r_side = -1.0 - 0.3 * math.sin(t * 6), 1.0 + 0.3 * math.sin(t * 6)
+        mouth_open = 2.5
+    elif kind == "walk":
+        tx, ty = action.get("to", [ch.x, ch.y])
+        k = ease(p)
+        x, y = ch.x + (tx - ch.x) * k, ch.y + (ty - ch.y) * k
+        swing = 0.6 * math.sin(t * 2 * math.pi * 1.8) * (1 if p < 1 else 0)
+        leg_l, leg_r, arm_l, arm_r = swing, -swing, -swing, swing
+        if abs(tx - ch.x) + abs(ty - ch.y) > 0.01:
+            turn = math.atan2(tx - ch.x, -(ty - ch.y))
+        z = ch.z + 0.06 * abs(math.sin(t * 2 * math.pi * 1.8))
+    elif kind == "talk":
+        mouth_open = 1.0 + 1.6 * abs(math.sin(t * 2 * math.pi * 3.5))
+        arm_r_side = 0.5 + 0.3 * math.sin(t * 4)
+
+    if ch.z > 0.5 and kind not in ("float", "land"):
+        # 떠 있는 동안에는 다리를 흔든다
+        leg_l, leg_r = 0.25 * math.sin(sec * 5), -0.25 * math.sin(sec * 5)
+        arm_l_side, arm_r_side = arm_l_side or -1.0, arm_r_side or 1.0
+        z = z + 0.15 * math.sin(sec * 2)
+    if kind == "land":
+        z = ch.z * (1 - ease(p))
+
+    if action.get("look"):
+        turn = {"left": -0.9, "right": 0.9, "back": math.pi, "front": 0.0}.get(action["look"], turn)
+
+    ch.root.location = (x, y, z + (bob if kind == "idle" else 0))
+    ch.root.rotation_euler = (0, 0, turn)
+    s = ch.root.scale[0]
+    ch.hip.scale = (1 / squash ** 0.5, 1 / squash ** 0.5, squash)
+    ch.legs[0].rotation_euler = (leg_l, 0, 0)
+    ch.legs[1].rotation_euler = (leg_r, 0, 0)
+    ch.arms[0].rotation_euler = (arm_l, arm_l_side, 0)
+    ch.arms[1].rotation_euler = (arm_r, arm_r_side, 0)
+    ch.neck.rotation_euler = (head_tilt, 0, head_turn)
+    ch.mouth.scale = (1.0, 1.0, mouth_open)
+    blink = 0.1 if (sec + hash(ch.name) % 3) % 3.1 < 0.12 else 1.0
+    for eye in ch.eyes:
+        eye.scale = (1, 1, blink)
+    for obj in (ch.root, ch.hip, *ch.legs, *ch.arms, ch.neck, ch.mouth, *ch.eyes):
+        obj.keyframe_insert("location", frame=frame) if obj is ch.root else None
+        obj.keyframe_insert("rotation_euler", frame=frame)
+        obj.keyframe_insert("scale", frame=frame)
+    del s
+
+
+def settle(ch: Character, action: dict) -> None:
+    """줄이 끝날 때 상태를 확정한다."""
+    kind = action.get("do", "idle")
+    if kind == "walk":
+        ch.x, ch.y = (float(v) for v in action.get("to", [ch.x, ch.y]))
+        tx, ty = ch.x, ch.y
+        del tx, ty
+    elif kind == "float":
+        ch.z = float(action.get("height", 3.0))
+    elif kind == "land":
+        ch.z = 0.0
+    if action.get("look"):
+        ch.face = {"left": -0.9, "right": 0.9, "back": math.pi, "front": 0.0}.get(action["look"], ch.face)
+
+
+# ---------- 카메라 ----------
+
+SHOTS = {
+    # (뒤로 거리, 높이, 렌즈 mm, 바라보는 높이)
+    "wide": (10.5, 2.4, 30, 1.9),
+    "medium": (7.0, 2.3, 38, 1.9),
+    "close": (4.6, 2.5, 50, 2.3),
+}
+
+
+def place_camera(cam: bpy.types.Object, shot: str, focus: Vector, t_norm: float, frame: int) -> None:
+    back, height, lens, look_h = SHOTS.get(shot, SHOTS["medium"])
+    push = 1.0 - 0.1 * ease(t_norm)  # 천천히 다가간다
+    target = Vector((focus.x, focus.y, focus.z + look_h))
+    loc = Vector((focus.x * 0.9, focus.y - back * push, focus.z + height))
+    cam.location = loc
+    direction = target - loc
+    cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+    cam.data.lens = lens
+    cam.keyframe_insert("location", frame=frame)
+    cam.keyframe_insert("rotation_euler", frame=frame)
+    cam.data.keyframe_insert("lens", frame=frame)
+
+
+# ---------- 실행 ----------
+
+
+def main(job_path: Path) -> None:
+    job = json.loads(job_path.read_text(encoding="utf-8"))
+    plan, timings = job["plan"], job["lines"]
+    fps = int(job.get("fps", 30))
+    scene = bpy.context.scene
+    for obj in list(scene.objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
+
+    build_town(int(plan.get("seed", 7)), plan.get("palette") or {})
+    chars: dict[str, Character] = {}
+    for name, spec in plan["characters"].items():
+        chars[name] = Character(name, spec.get("look") or {}, tuple(spec.get("pos", [0, 0])))
+
+    bpy.ops.object.camera_add()
+    cam = bpy.context.active_object
+    scene.camera = cam
+
+    total_frames = max(1, round(float(job["total"]) * fps))
+    frame_end = int(job.get("frame_end") or total_frames)
+    for i, line in enumerate(plan["lines"]):
+        start = timings[i]["start"]
+        end = timings[i + 1]["start"] if i + 1 < len(timings) else float(job["total"])
+        dur = timings[i]["end"] - start
+        f0, f1 = round(start * fps), round(end * fps)
+        acts = line.get("actors") or {}
+        for f in range(f0, f1):
+            if f >= frame_end + 1:
+                break
+            t = f / fps - start
+            for name, ch in chars.items():
+                pose(ch, acts.get(name, {"do": "idle"}), min(t, dur), dur, f, fps)
+            focus_name = line.get("focus")
+            if focus_name and focus_name in chars:
+                fc = chars[focus_name]
+                focus = Vector((fc.root.location.x, fc.root.location.y, fc.root.location.z))
+            else:
+                focus = Vector((0, 0, 0))
+            place_camera(cam, line.get("shot", "medium"), focus, (f - f0) / max(1, f1 - f0), f)
+        for name, ch in chars.items():
+            settle(ch, acts.get(name, {"do": "idle"}))
+
+    # 컷은 딱 끊기게 (보간 없이)
+    for obj in [cam, *[o for o in scene.objects if o.animation_data]]:
+        if obj.animation_data and obj.animation_data.action:
+            for fc in obj.animation_data.action.fcurves:
+                for kp in fc.keyframe_points:
+                    kp.interpolation = "CONSTANT"
+
+    scene.frame_start = 0
+    scene.frame_end = frame_end
+    scene.render.fps = fps
+    scene.render.resolution_x = int(job.get("width", 1080))
+    scene.render.resolution_y = int(job.get("height", 1920))
+    scene.render.resolution_percentage = 100
+    engine = job.get("engine", "EEVEE")
+    if engine == "CYCLES":
+        scene.render.engine = "CYCLES"
+        scene.cycles.device = "CPU"
+        scene.cycles.samples = int(job.get("samples", 16))
+        scene.cycles.use_denoising = bool(job.get("denoise", False))  # apt 블렌더에는 OIDN이 없다
+    else:
+        scene.render.engine = "BLENDER_EEVEE"
+        scene.eevee.taa_render_samples = int(job.get("samples", 16))
+        scene.eevee.use_soft_shadows = True
+    scene.view_settings.view_transform = "Standard"
+    scene.render.image_settings.file_format = "FFMPEG"
+    scene.render.ffmpeg.format = "MPEG4"
+    scene.render.ffmpeg.codec = "H264"
+    scene.render.ffmpeg.constant_rate_factor = "HIGH"
+    if job.get("stills"):
+        # 확인용: 정해진 프레임만 PNG로
+        scene.render.image_settings.file_format = "PNG"
+        for f in job["stills"]:
+            scene.frame_set(int(f))
+            scene.render.filepath = str(Path(job["out"]).with_name(f"still_{int(f):04d}.png"))
+            bpy.ops.render.render(write_still=True)
+        return
+    scene.render.filepath = str(job["out"])
+    bpy.ops.render.render(animation=True)
+
+
+if __name__ == "__main__":
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if len(argv) != 2 or argv[0] != "--job":
+        raise SystemExit("사용법: blender -b --factory-startup -P blender_scene.py -- --job job.json")
+    main(Path(argv[1]))
