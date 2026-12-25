@@ -3,9 +3,9 @@
   "voice": "ko-KR-SunHiNeural",
   "seed": 7,
   "characters": {
-    "minsu": {"pos": [0, 0], "look": {"shirt": "#f2b134", "pants": "#3a3f4b", "hair": "#2b1d14"}},
-    "boss": {"pos": [-2.6, 0.6], "look": {"shirt": "#4f7fd1", "pants": "#2c2c34", "hair": null, "hat": "#d9574a", "scale": 1.08}},
-    "nari": {"pos": [2.6, 0.4], "look": {"shirt": "#e86f9a", "pants": "#5a4a7a", "hair": "#6b3b1f"}}
+    "minsu": {"pos": [0, 0], "look": {"shirt": "#26262c", "inner": "#f4f4f4", "pants": "#2f3340", "hair": "#4a2fc0"}},
+    "boss": {"pos": [-2.6, 0.6], "look": {"shirt": "#3d5f9e", "inner": "#f4f4f4", "pants": "#2c2c34", "hair": "#d8d8e0", "scale": 1.08}},
+    "nari": {"pos": [2.6, 0.4], "look": {"shirt": "#e86f9a", "inner": "#ffffff", "pants": "#5a4a7a", "hair": "#ff9ec2", "hair_style": "bob", "cheek": "#ff9a9a"}}
   },
   "lines": [
     {"text": "이 마을에서는 하품을 하면 몸이 둥실 떠오른다.", "shot": "wide", "focus": null,

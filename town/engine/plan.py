@@ -15,13 +15,14 @@ Sfx = Literal["whoosh", "pop", "ding", "boing"]
 
 
 class Look(BaseModel):
-    skin: str = "#ffd7a8"
+    skin: str = "#f6c7a1"
     shirt: str = "#f2b134"
     pants: str = "#3a3f4b"
     shoes: str = "#ffffff"
     hair: str | None = "#3b2a1f"
     hat: str | None = None
-    cheek: str = "#ff9a9a"
+    cheek: str | None = None  # 볼터치 색 (비우면 없음)
+    inner: str | None = None  # 재킷 안에 입은 셔츠 색 (있으면 앞이 열린 재킷 + 지퍼 + 깃)
     eye: str = "#151515"
     hair_style: Literal["short", "bob"] = "short"
     ears: str | None = None  # 곰돌이 귀 헤드폰 색
@@ -63,6 +64,7 @@ class Plan(BaseModel):
     voice: str = "ko-KR-SunHiNeural"
     rate: str = "+8%"
     seed: int = 7
+    style: Literal["avatar", "block"] = "avatar"  # avatar = 둥근 머리·뾰족 머리카락, block = 예전 네모
     energy: float = Field(0.5, ge=0.1, le=1.0)  # 움직임 크기 (1 = 크게, 0.5 = 기본, 0.3 = 차분하게)
     palette: dict[str, str] = {}
     characters: dict[str, CharacterSpec]

@@ -99,3 +99,11 @@ def test_greeting_plan_has_costumed_lead() -> None:
     plan = Plan.model_validate(json.loads(Path("town/examples/greeting/plan.json").read_text(encoding="utf-8")))
     lead = plan.characters["beochi"].look
     assert lead.hair_style == "bob" and lead.tail and lead.ears and lead.apron
+
+
+def test_plan_style_defaults_to_avatar() -> None:
+    from town.engine.plan import Plan
+
+    plan = Plan.model_validate({"title": "t", "characters": {"a": {}}, "lines": [{"text": "x"}]})
+    assert plan.style == "avatar"
+    assert plan.characters["a"].look.cheek is None

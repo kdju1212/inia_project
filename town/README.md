@@ -43,11 +43,12 @@
 - **방향**: `look` (`left`/`right`/`back`/`front`) 또는 `at` (다른 캐릭터 이름 쪽을 봄)
 - **face** (표정, 비우면 동작에 맞게): `neutral` `happy` `sad` `angry` `surprised` `sleepy`
 - **emote** (머리 위 기호): `!` `?` `zzz` `...`
+- 맨 위 `style`: `avatar`(기본, 둥근 머리·그려 넣은 얼굴·뾰족한 머리카락·뒤 배경 흐림) 또는 `block`(예전 네모 캐릭터)
 - 맨 위 `energy` (0.1~1, 기본 0.5): 움직임 크기. 작을수록 차분하다
 - 줄의 `shake: true`는 화면 흔들기 (`pop`, `boing` 효과음이면 자동)
 - **sfx** (효과음): `whoosh` 휙, `pop` 뿅, `ding` 띵, `boing` 띠용
 - **look** (생김새): `skin` `shirt` `pants` `shoes` `hair`(null이면 대머리) `hat` `cheek` `eye` 색과 `scale`(키),
-  `hair_style`(`short`/`bob` 단발), 꾸미기 색: `ears`(곰돌이 귀 헤드폰) `clip`(머리핀) `apron`(앞치마) `tail`(꼬리) `socks`(덧신) `plush`(옆에 매단 인형)
+  `hair_style`(`short`/`bob` 단발), `inner`(재킷 안 셔츠 색, 있으면 깃·지퍼 달린 재킷), 꾸미기 색: `ears`(곰돌이 귀 헤드폰) `clip`(머리핀) `apron`(앞치마) `tail`(꼬리) `socks`(덧신) `plush`(옆에 매단 인형)
 - 목소리: `ko-KR-SunHiNeural`(여), `ko-KR-InJoonNeural`(남), `ko-KR-HyunsuMultilingualNeural`(남)
 
 ## 직접 돌리기 (선택)
