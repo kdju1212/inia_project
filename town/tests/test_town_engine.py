@@ -88,3 +88,14 @@ def test_plan_rejects_run_without_target_and_unknown_look_at() -> None:
         Plan.model_validate({**base, "lines": [{"text": "x", "actors": {"a": {"do": "point", "at": "zz"}}}]})
     with pytest.raises(ValidationError):
         Plan.model_validate({**base, "lines": [{"text": "x", "actors": {"a": {"emote": "@@"}}}]})
+
+
+def test_greeting_plan_has_costumed_lead() -> None:
+    import json
+    from pathlib import Path
+
+    from town.engine.plan import Plan
+
+    plan = Plan.model_validate(json.loads(Path("town/examples/greeting/plan.json").read_text(encoding="utf-8")))
+    lead = plan.characters["jiu"].look
+    assert lead.hair_style == "bob" and lead.tail and lead.ears and lead.apron

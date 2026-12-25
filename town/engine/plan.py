@@ -22,6 +22,14 @@ class Look(BaseModel):
     hair: str | None = "#3b2a1f"
     hat: str | None = None
     cheek: str = "#ff9a9a"
+    eye: str = "#151515"
+    hair_style: Literal["short", "bob"] = "short"
+    ears: str | None = None  # 곰돌이 귀 헤드폰 색
+    clip: str | None = None  # 앞머리 핀 색
+    apron: str | None = None  # 앞치마 색
+    tail: str | None = None  # 다람쥐 꼬리 색
+    socks: str | None = None  # 덧신(레그워머) 색
+    plush: str | None = None  # 옆에 매단 인형 색
     scale: float = Field(1.0, ge=0.5, le=2.0)
 
 
