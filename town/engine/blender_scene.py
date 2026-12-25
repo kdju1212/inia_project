@@ -498,9 +498,10 @@ def pose(ch: "Character", action: dict, t: float, dur: float, frame: int, fps: i
         turn = facing(ch, action, targets) + (turn - facing(ch, action, targets)) * e
 
     # --- 적용 ---
-    ch.root.location = (x, y, z + (0.26 if tilt < -1.4 else 0.0))
+    # 옆으로 눕는다 (얼굴은 카메라 쪽, 머리는 -x 쪽)
+    ch.root.location = (x, y, z + 0.55 * min(1.0, -tilt / (math.pi / 2)))
     ch.root.rotation_euler = (0, 0, turn)
-    ch.tilt.rotation_euler = (tilt, 0, 0)
+    ch.tilt.rotation_euler = (0, tilt, 0)
     ch.hip.scale = (1 / stretch ** 0.5, 1 / stretch ** 0.5, stretch)
     ch.hip.rotation_euler = (0, sway, 0)
     ch.torso.rotation_euler = (lean, 0, 0)
@@ -637,7 +638,10 @@ def main(job_path: Path) -> None:
             focus_name = line.get("focus")
             if focus_name and focus_name in chars:
                 fc = chars[focus_name]
-                focus = Vector((fc.root.location.x, fc.root.location.y, max(0.0, fc.root.location.z - 0.26 * fc.down)))
+                focus = Vector((fc.root.location.x, fc.root.location.y, max(0.0, fc.root.location.z - 0.55 * fc.down)))
+                lying = min(1.0, max(0.0, -fc.tilt.rotation_euler.y / (math.pi / 2)))
+                focus.z -= 1.4 * lying  # 넘어지면 카메라도 같이 낮추고 몸 가운데를 본다
+                focus.x -= 1.1 * lying * fc.root.scale[0]
             else:
                 focus = Vector((0, 0, 0))
             place_camera(cam, line.get("shot", "medium"), focus, t, (f - f0) / max(1, f1 - f0), f, shake, i)

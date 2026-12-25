@@ -97,5 +97,5 @@ def test_greeting_plan_has_costumed_lead() -> None:
     from town.engine.plan import Plan
 
     plan = Plan.model_validate(json.loads(Path("town/examples/greeting/plan.json").read_text(encoding="utf-8")))
-    lead = plan.characters["jiu"].look
+    lead = plan.characters["beochi"].look
     assert lead.hair_style == "bob" and lead.tail and lead.ears and lead.apron
