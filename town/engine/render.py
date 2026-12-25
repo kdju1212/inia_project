@@ -156,7 +156,7 @@ def render(plan_path: Path, out_dir: Path, preview: bool = False, engine: str = 
     final_w, final_h = (540, 960) if preview else (1080, 1920)
     job = {"plan": plan.model_dump(mode="json"), "lines": timings, "total": total, "fps": FPS,
            "width": width, "height": height, "engine": engine,
-           "samples": samples or (8 if preview else 24), "out": str(work / "video.mp4")}
+           "samples": samples or (2 if preview else 4), "out": str(work / "video.mp4")}
     job_path = work / "job.json"
     job_path.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
     log = work / "blender.log"
