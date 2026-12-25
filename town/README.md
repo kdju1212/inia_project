@@ -43,6 +43,7 @@
 - **방향**: `look` (`left`/`right`/`back`/`front`) 또는 `at` (다른 캐릭터 이름 쪽을 봄)
 - **face** (표정, 비우면 동작에 맞게): `neutral` `happy` `sad` `angry` `surprised` `sleepy`
 - **emote** (머리 위 기호): `!` `?` `zzz` `...`
+- 맨 위 `energy` (0.1~1, 기본 0.5): 움직임 크기. 작을수록 차분하다
 - 줄의 `shake: true`는 화면 흔들기 (`pop`, `boing` 효과음이면 자동)
 - **sfx** (효과음): `whoosh` 휙, `pop` 뿅, `ding` 띵, `boing` 띠용
 - **look** (생김새): `skin` `shirt` `pants` `shoes` `hair`(null이면 대머리) `hat` `cheek` 색과 `scale`(키)
