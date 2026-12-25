@@ -161,9 +161,12 @@ def render(plan_path: Path, out_dir: Path, preview: bool = False, engine: str = 
     job_path.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
     log = work / "blender.log"
     with log.open("w", encoding="utf-8") as fh:
-        result = subprocess.run([find_blender(), "-b", "--factory-startup", "-P", str(BLENDER_SCRIPT), "--",
+        result = subprocess.run([find_blender(), "-b", "--factory-startup", "--python-exit-code", "1",
+                                 "-P", str(BLENDER_SCRIPT), "--",
                                  "--job", str(job_path)], stdout=fh, stderr=subprocess.STDOUT)
     if result.returncode != 0 or not (work / "video.mp4").exists():
+        tail = [ln for ln in log.read_text(encoding="utf-8", errors="replace").splitlines() if not ln.startswith("Fra:")]
+        logger.error("블렌더 로그 끝부분:\n%s", "\n".join(tail[-40:]))
         raise SystemExit(f"블렌더 렌더 실패 (exit {result.returncode}). 로그: {log}")
     logger.info("렌더 완료 %.0f초", time.time() - started)
 

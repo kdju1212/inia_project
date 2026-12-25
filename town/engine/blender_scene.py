@@ -341,6 +341,8 @@ def main(job_path: Path) -> None:
     for name, spec in plan["characters"].items():
         chars[name] = Character(name, spec.get("look") or {}, tuple(spec.get("pos", [0, 0])))
 
+    # 컷은 딱 끊기게: 새 키프레임을 보간 없이 (블렌더 4/5 모두 같은 방법)
+    bpy.context.preferences.edit.keyframe_new_interpolation_type = "CONSTANT"
     bpy.ops.object.camera_add()
     cam = bpy.context.active_object
     scene.camera = cam
@@ -369,13 +371,6 @@ def main(job_path: Path) -> None:
         for name, ch in chars.items():
             settle(ch, acts.get(name, {"do": "idle"}))
 
-    # 컷은 딱 끊기게 (보간 없이)
-    for obj in [cam, *[o for o in scene.objects if o.animation_data]]:
-        if obj.animation_data and obj.animation_data.action:
-            for fc in obj.animation_data.action.fcurves:
-                for kp in fc.keyframe_points:
-                    kp.interpolation = "CONSTANT"
-
     scene.frame_start = 0
     scene.frame_end = frame_end
     scene.render.fps = fps
@@ -389,16 +384,23 @@ def main(job_path: Path) -> None:
         scene.cycles.samples = int(job.get("samples", 16))
         scene.cycles.use_denoising = bool(job.get("denoise", False))  # apt 블렌더에는 OIDN이 없다
     else:
-        scene.render.engine = "BLENDER_EEVEE"
+        # 4.2~4.4는 BLENDER_EEVEE_NEXT, 그 밖은 BLENDER_EEVEE
+        engines = {e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
+        scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
         scene.eevee.taa_render_samples = int(job.get("samples", 16))
-        scene.eevee.use_soft_shadows = True
+        if hasattr(scene.eevee, "use_soft_shadows"):
+            scene.eevee.use_soft_shadows = True
     scene.view_settings.view_transform = "Standard"
+    if hasattr(scene.render.image_settings, "media_type"):  # 블렌더 5: 영상 출력은 media_type부터
+        scene.render.image_settings.media_type = "VIDEO"
     scene.render.image_settings.file_format = "FFMPEG"
     scene.render.ffmpeg.format = "MPEG4"
     scene.render.ffmpeg.codec = "H264"
     scene.render.ffmpeg.constant_rate_factor = "HIGH"
     if job.get("stills"):
         # 확인용: 정해진 프레임만 PNG로
+        if hasattr(scene.render.image_settings, "media_type"):
+            scene.render.image_settings.media_type = "IMAGE"
         scene.render.image_settings.file_format = "PNG"
         for f in job["stills"]:
             scene.frame_set(int(f))
