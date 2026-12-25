@@ -95,10 +95,13 @@ class Character:
     def __init__(self, name: str, look: dict, pos: tuple[float, float]):
         lk = {**DEFAULT_LOOK, **(look or {})}
         self.name = name
+        self.seed = sum(ord(c) for c in name)
         self.root = empty(f"{name}_root", (pos[0], pos[1], 0.0))
         s = float(lk["scale"])
         self.root.scale = (s, s, s)
-        self.hip = empty(f"{name}_hip", (0, 0, 0.9), self.root)
+        # 넘어질 때 발끝을 축으로 돌도록 한 단계 더 둔다
+        self.tilt = empty(f"{name}_tilt", (0, 0, 0), self.root)
+        self.hip = empty(f"{name}_hip", (0, 0, 0.9), self.tilt)
         self.legs = []
         for side, x in (("L", -0.24), ("R", 0.24)):
             pivot = empty(f"{name}_leg{side}", (x, 0, 0), self.hip)
@@ -123,15 +126,41 @@ class Character:
             box(f"{name}_hat", (1.1, 1.02, 0.36), (0, 0.02, 1.12), lk["hat"], self.head, 0.08)
             box(f"{name}_brim", (1.12, 0.4, 0.07), (0, -0.55, 0.96), lk["hat"], self.head, 0.03)
         face_y = -0.455
-        self.eyes = [box(f"{name}_eye{side}", (0.13, 0.03, 0.2), (x, face_y, 0.56), "#151515", self.head, 0.03, 0.3)
-                     for side, x in (("L", -0.2), ("R", 0.2))]
+        # 눈은 위아래 크기로 표정을 낸다. 눈썹은 기울기로 화남/슬픔을 낸다
+        self.eye_pivots, self.eyes, self.brows = [], [], []
+        for side, x in (("L", -0.2), ("R", 0.2)):
+            pivot = empty(f"{name}_eyep{side}", (x, face_y, 0.56), self.head)
+            self.eyes.append(box(f"{name}_eye{side}", (0.13, 0.03, 0.2), (0, 0, 0), "#151515", pivot, 0.03, 0.3))
+            self.eye_pivots.append(pivot)
+            brow = empty(f"{name}_browp{side}", (x, face_y - 0.005, 0.76), self.head)
+            box(f"{name}_brow{side}", (0.2, 0.03, 0.045), (0, 0, 0), lk.get("hair") or "#2a2a2a", brow, 0.015, 0.5)
+            self.brows.append(brow)
         for side, x in (("L", -0.32), ("R", 0.32)):
             box(f"{name}_cheek{side}", (0.14, 0.02, 0.07), (x, face_y, 0.38), lk["cheek"], self.head, 0.02)
         self.mouth = box(f"{name}_mouth", (0.24, 0.03, 0.06), (0, face_y, 0.3), "#5a2222", self.head, 0.02, 0.4)
+        # 머리 위 말풍선 (평소엔 크기 0)
+        self.emotes: dict[str, bpy.types.Object] = {}
+        for key, text, color in (("!", "!", "#ff4d4d"), ("?", "?", "#4d8dff"), ("zzz", "zzz", "#8a7dff"),
+                                 ("...", "...", "#555555")):
+            bpy.ops.object.text_add(location=(0, 0, 0))
+            obj = bpy.context.active_object
+            obj.name = f"{name}_emote{key}"
+            obj.data.body = text
+            obj.data.align_x = "CENTER"
+            obj.data.extrude = 0.06
+            obj.data.bevel_depth = 0.015
+            obj.data.materials.append(mat(color, 0.4, 0.6))
+            obj.parent = self.head
+            obj.matrix_parent_inverse.identity()
+            obj.location = (0.5, -0.1, 1.45)
+            obj.rotation_euler = (math.radians(90), 0, 0)
+            obj.scale = (0, 0, 0)
+            self.emotes[key] = obj
         # 상태 (줄이 바뀌어도 이어진다)
         self.x, self.y = float(pos[0]), float(pos[1])
         self.z = 0.0
         self.face = 0.0  # 몸 방향 (라디안, 0 = 카메라 쪽)
+        self.down = False  # 넘어져 있는지
 
     def head_world(self) -> Vector:
         return Vector((self.x, self.y, self.z + 2.4 * self.root.scale[2]))
@@ -192,113 +221,288 @@ def ease(t: float) -> float:
     return t * t * (3 - 2 * t)
 
 
-def pose(ch: Character, action: dict, t: float, dur: float, frame: int, fps: int) -> None:
-    """한 프레임의 자세. t = 이 줄 안의 시간(초). 상태(x, y, z)는 줄이 끝나면 확정된다."""
+def overshoot(t: float) -> float:
+    """0→1로 가다가 살짝 넘쳤다 돌아온다 (톡 튀어나오는 느낌)."""
+    t = min(max(t, 0.0), 1.0)
+    c = 2.2
+    return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2
+
+
+def bounce_out(t: float) -> float:
+    """바닥에 떨어져 통통 튀며 멈춘다."""
+    t = min(max(t, 0.0), 1.0)
+    n, d = 7.5625, 2.75
+    if t < 1 / d:
+        return n * t * t
+    if t < 2 / d:
+        t -= 1.5 / d
+        return n * t * t + 0.75
+    if t < 2.5 / d:
+        t -= 2.25 / d
+        return n * t * t + 0.9375
+    t -= 2.625 / d
+    return n * t * t + 0.984375
+
+
+def hop(phase: float, height: float) -> tuple[float, float]:
+    """웅크림 → 쭉 늘어나며 점프 → 착지하며 찌그러짐. (높이, 세로 늘림 비율)"""
+    if phase < 0.18:
+        return 0.0, 1.0 - 0.22 * ease(phase / 0.18)
+    if phase < 0.82:
+        q = (phase - 0.18) / 0.64
+        arc = math.sin(q * math.pi)
+        return height * arc, 1.0 + 0.16 * (1 - arc)
+    k = (phase - 0.82) / 0.18
+    return 0.0, 1.0 - 0.24 * math.sin(k * math.pi)
+
+
+# 표정: 눈 세로 크기, 눈 높이 이동, 눈썹 안쪽 올림(+면 슬픔, -면 화남), 눈썹 높이 이동, 입 (가로, 세로)
+FACES = {
+    "neutral": (1.0, 0.0, 0.0, 0.0, (1.0, 1.0)),
+    "happy": (0.28, 0.03, 0.1, 0.04, (1.6, 1.8)),
+    "sad": (0.75, -0.02, 0.4, -0.01, (0.7, 0.7)),
+    "angry": (0.8, 0.0, -0.45, -0.05, (1.3, 0.8)),
+    "surprised": (1.45, 0.02, 0.0, 0.09, (0.9, 3.4)),
+    "sleepy": (0.14, -0.03, 0.2, -0.02, (1.0, 1.0)),
+}
+FACE_BY_ACTION = {
+    "jump": "happy", "dance": "happy", "laugh": "happy", "wave": "happy", "bounce": "happy", "spin": "happy",
+    "surprised": "surprised", "float": "surprised", "fall": "surprised", "shake": "sad", "cry": "sad",
+    "yawn": "sleepy", "run": "angry",
+}
+DIRECTIONS = {"left": -0.9, "right": 0.9, "back": math.pi, "front": 0.0}
+
+
+def facing(ch: "Character", action: dict, targets: dict[str, tuple[float, float]]) -> float:
+    if action.get("at") in targets:
+        tx, ty = targets[action["at"]]
+        if abs(tx - ch.x) + abs(ty - ch.y) > 0.01:
+            return math.atan2(tx - ch.x, -(ty - ch.y))
+    if action.get("look"):
+        return DIRECTIONS.get(action["look"], ch.face)
+    return ch.face
+
+
+def pose(ch: "Character", action: dict, t: float, dur: float, frame: int, fps: int,
+         targets: dict[str, tuple[float, float]]) -> None:
+    """한 프레임의 자세. t = 이 줄 안의 시간(초). 상태(x, y, z, 방향, 넘어짐)는 줄이 끝나면 확정된다."""
     kind = action.get("do", "idle")
     sec = frame / fps
     p = t / max(dur, 0.01)
+    w = ch.seed % 7  # 캐릭터마다 박자가 조금씩 다르게
     leg_l = leg_r = arm_l = arm_r = 0.0
     arm_l_side = arm_r_side = 0.0
-    head_tilt = head_turn = 0.0
-    bob = 0.03 * math.sin(sec * 2 * math.pi * 1.2 + hash(ch.name) % 7)
-    squash = 1.0
-    mouth_open = 1.0
+    head_tilt = head_turn = head_roll = 0.0
+    lean = 0.0  # 몸통 앞뒤 기울기
+    sway = 0.0  # 엉덩이 좌우 흔들기
+    stretch = 1.0
+    tilt = 0.0  # 넘어짐 (뒤로 눕기 = -pi/2)
     x, y, z = ch.x, ch.y, ch.z
-    turn = ch.face
+    turn = facing(ch, action, targets)
+    face = action.get("face") or FACE_BY_ACTION.get(kind, "neutral")
+    talk = 0.0
 
-    if kind in ("bounce", "jump"):
-        rate = 1.6 if kind == "bounce" else 1.25
-        height = 0.35 if kind == "bounce" else 1.0
+    if kind == "idle":
+        # 숨쉬기 + 체중 옮기기 + 가끔 두리번
+        z += 0.025 * math.sin(sec * 2 * math.pi * 0.9 + w)
+        sway = 0.05 * math.sin(sec * 2 * math.pi * 0.35 + w)
+        head_turn = 0.25 * math.sin(sec * 0.8 + w) * (1 if math.sin(sec * 0.31 + w) > 0.6 else 0.15)
+        arm_l_side, arm_r_side = -0.06, 0.06
+    elif kind in ("bounce", "jump"):
+        rate, height = (1.7, 0.35) if kind == "bounce" else (1.2, 1.15)
         phase = (t * rate) % 1.0
-        hop = math.sin(phase * math.pi)
-        z = ch.z + height * hop
-        squash = 1.0 + (0.12 if phase < 0.12 or phase > 0.88 else -0.05 * hop)
+        h, stretch = hop(phase, height)
+        z += h
+        up = h / height
         if kind == "jump":
-            arm_l_side, arm_r_side = -2.6 * hop, 2.6 * hop
-            mouth_open = 2.5
+            arm_l_side, arm_r_side = -2.7 * up, 2.7 * up
+            leg_l, leg_r = 0.5 * up, 0.5 * up
+            talk = 0.6
+        else:
+            arm_l_side, arm_r_side = -0.5 * up, 0.5 * up
     elif kind == "wave":
-        arm_r_side = 2.7
-        arm_r = 0.4 * math.sin(t * 2 * math.pi * 2.2)
-        mouth_open = 2.0
+        arm_r_side = 2.6 + 0.1 * math.sin(t * 9)
+        arm_r = 0.45 * math.sin(t * 2 * math.pi * 2.4)
+        head_roll = 0.1 * math.sin(t * 2 * math.pi * 1.2)
+        z += 0.04 * abs(math.sin(t * 2 * math.pi * 1.2))
+        talk = 0.5
     elif kind == "shake":
-        turn = ch.face + 0.35 * math.sin(t * 2 * math.pi * 3)
-        head_tilt = 0.12 * math.sin(t * 2 * math.pi * 3)
-        mouth_open = 0.6
+        head_turn = 0.45 * math.sin(t * 2 * math.pi * 3) * (1 - 0.5 * p)
+        arm_l_side, arm_r_side = -0.15, 0.15
+        lean = 0.1
+    elif kind == "nod":
+        head_tilt = 0.28 * max(0.0, math.sin(t * 2 * math.pi * 2.2))
+        z += 0.03 * max(0.0, math.sin(t * 2 * math.pi * 2.2))
+        talk = 0.4
     elif kind == "yawn":
-        k = math.sin(min(p / 0.7, 1.0) * math.pi)
-        arm_l_side, arm_r_side = -2.8 * k, 2.8 * k
-        head_tilt = -0.35 * k
-        mouth_open = 1.0 + 4.5 * k
+        k = math.sin(min(p / 0.75, 1.0) * math.pi)
+        arm_l_side, arm_r_side = -2.9 * k, 2.9 * k
+        head_tilt = -0.4 * k
+        lean = -0.15 * k
+        stretch = 1 + 0.08 * k
+        face = "sleepy"
+        talk = 0.0
+        ch.mouth.scale = (1.0, 1.0, 1.0 + 5.0 * k)
     elif kind == "surprised":
-        k = ease(p / 0.15)
-        arm_l_side, arm_r_side = -1.2 * k, 1.2 * k
-        z = ch.z + 0.25 * math.sin(min(p / 0.25, 1.0) * math.pi)
-        mouth_open = 1.0 + 3.0 * k
+        k = overshoot(p / 0.18)
+        arm_l_side, arm_r_side = -1.4 * k, 1.4 * k
+        arm_l, arm_r = -0.4 * k, -0.4 * k
+        z += 0.35 * math.sin(min(p / 0.22, 1.0) * math.pi)
+        lean = -0.12 * k
+        stretch = 1 + 0.1 * math.sin(min(p / 0.22, 1.0) * math.pi)
     elif kind == "float":
         target = float(action.get("height", 3.0))
         k = ease(p)
         z = ch.z + (target - ch.z) * k
-        turn = ch.face + 0.15 * math.sin(t * 2.0)
-        leg_l, leg_r = 0.25 * math.sin(t * 5), -0.25 * math.sin(t * 5)
-        arm_l_side, arm_r_side = -1.0 - 0.3 * math.sin(t * 6), 1.0 + 0.3 * math.sin(t * 6)
-        mouth_open = 2.5
-    elif kind == "walk":
+        turn += 0.2 * math.sin(t * 2.0)
+        leg_l, leg_r = 0.35 * math.sin(t * 6), -0.35 * math.sin(t * 6)
+        arm_l_side, arm_r_side = -1.2 - 0.4 * math.sin(t * 7), 1.2 + 0.4 * math.sin(t * 7)
+        head_roll = 0.12 * math.sin(t * 2.5)
+    elif kind == "land":
+        k = bounce_out(p / 0.6)
+        z = ch.z * (1 - k)
+        stretch = 1 - 0.2 * max(0.0, 1 - abs(p - 0.35) / 0.15) if p < 0.6 else 1.0
+        arm_l_side, arm_r_side = -0.8 * (1 - k), 0.8 * (1 - k)
+    elif kind in ("walk", "run"):
         tx, ty = action.get("to", [ch.x, ch.y])
-        k = ease(p)
+        fast = kind == "run"
+        k = ease(p) if not fast else min(1.0, p * 1.1)
         x, y = ch.x + (tx - ch.x) * k, ch.y + (ty - ch.y) * k
-        swing = 0.6 * math.sin(t * 2 * math.pi * 1.8) * (1 if p < 1 else 0)
+        moving = 1.0 if k < 1 else 0.0
+        cycle = t * 2 * math.pi * (3.0 if fast else 1.9)
+        amp = 0.9 if fast else 0.6
+        swing = amp * math.sin(cycle) * moving
         leg_l, leg_r, arm_l, arm_r = swing, -swing, -swing, swing
         if abs(tx - ch.x) + abs(ty - ch.y) > 0.01:
             turn = math.atan2(tx - ch.x, -(ty - ch.y))
-        z = ch.z + 0.06 * abs(math.sin(t * 2 * math.pi * 1.8))
+        z += (0.12 if fast else 0.06) * abs(math.sin(cycle)) * moving
+        lean = (0.3 if fast else 0.06) * moving
+        sway = 0.06 * math.sin(cycle) * moving
     elif kind == "talk":
-        mouth_open = 1.0 + 1.6 * abs(math.sin(t * 2 * math.pi * 3.5))
-        arm_r_side = 0.5 + 0.3 * math.sin(t * 4)
+        talk = 1.0
+        arm_r_side = 0.5 + 0.35 * math.sin(t * 4)
+        arm_r = -0.4 - 0.2 * math.sin(t * 3)
+        head_roll = 0.06 * math.sin(t * 3)
+        z += 0.02 * abs(math.sin(t * 2 * math.pi * 2))
+    elif kind == "spin":
+        turn += 2 * math.pi * ease(p / 0.8) * float(action.get("turns", 1) or 1)
+        h, stretch = hop(min(p / 0.8, 1.0), 0.4)
+        z += h
+        arm_l_side, arm_r_side = -1.5, 1.5
+    elif kind == "dance":
+        beat = t * 2 * math.pi * 2.0
+        sway = 0.18 * math.sin(beat / 2)
+        z += 0.12 * abs(math.sin(beat))
+        arm_l_side = -1.2 - 1.0 * max(0.0, math.sin(beat / 2))
+        arm_r_side = 1.2 + 1.0 * max(0.0, -math.sin(beat / 2))
+        leg_l, leg_r = 0.3 * max(0.0, math.sin(beat / 2)), 0.3 * max(0.0, -math.sin(beat / 2))
+        head_roll = 0.15 * math.sin(beat / 2)
+        turn += 0.3 * math.sin(beat / 4)
+    elif kind == "point":
+        k = overshoot(p / 0.2)
+        arm_r = -1.55 * k
+        arm_r_side = 0.15
+        lean = 0.08 * k
+        talk = 0.8
+    elif kind == "laugh":
+        shake = math.sin(t * 2 * math.pi * 5)
+        lean = -0.2 - 0.06 * shake
+        head_tilt = -0.25 - 0.05 * shake
+        z += 0.04 * abs(shake)
+        arm_l, arm_r = -0.5, -0.5
+        arm_l_side, arm_r_side = 0.35, -0.35
+        ch.mouth.scale = (1.6, 1.0, 2.4 + 0.8 * abs(shake))
+    elif kind == "cry":
+        sob = math.sin(t * 2 * math.pi * 4)
+        head_tilt = 0.25
+        lean = 0.15
+        z += 0.03 * abs(sob)
+        arm_l, arm_r = -1.9, -1.9  # 손으로 눈가리기
+        arm_l_side, arm_r_side = 0.35, -0.35
+    elif kind == "fall":
+        k = bounce_out(p / 0.55)
+        tilt = -math.pi / 2 * k
+        arm_l_side, arm_r_side = -1.6, 1.6
+        leg_l, leg_r = 0.3 * k, -0.2 * k
+    elif kind == "getup":
+        k = overshoot(p / 0.5)
+        tilt = -math.pi / 2 * (1 - k)
+        if p > 0.5:
+            h, stretch = hop(min((p - 0.5) / 0.4, 1.0), 0.3)
+            z += h
+        face = action.get("face") or "neutral"
 
+    if ch.down and kind not in ("fall", "getup"):
+        tilt = -math.pi / 2
+        leg_l = 0.15 * math.sin(sec * 3)
+        face = action.get("face") or "sleepy"
     if ch.z > 0.5 and kind not in ("float", "land"):
-        # 떠 있는 동안에는 다리를 흔든다
-        leg_l, leg_r = 0.25 * math.sin(sec * 5), -0.25 * math.sin(sec * 5)
-        arm_l_side, arm_r_side = arm_l_side or -1.0, arm_r_side or 1.0
-        z = z + 0.15 * math.sin(sec * 2)
-    if kind == "land":
-        z = ch.z * (1 - ease(p))
+        # 떠 있는 동안에는 둥둥
+        leg_l, leg_r = 0.35 * math.sin(sec * 6), -0.35 * math.sin(sec * 6)
+        if not (arm_l_side or arm_r_side):
+            arm_l_side, arm_r_side = -1.2, 1.2
+        z = z + 0.18 * math.sin(sec * 2)
 
-    if action.get("look"):
-        turn = {"left": -0.9, "right": 0.9, "back": math.pi, "front": 0.0}.get(action["look"], turn)
-
-    ch.root.location = (x, y, z + (bob if kind == "idle" else 0))
+    # --- 적용 ---
+    ch.root.location = (x, y, z + (0.26 if tilt < -1.4 else 0.0))
     ch.root.rotation_euler = (0, 0, turn)
-    s = ch.root.scale[0]
-    ch.hip.scale = (1 / squash ** 0.5, 1 / squash ** 0.5, squash)
+    ch.tilt.rotation_euler = (tilt, 0, 0)
+    ch.hip.scale = (1 / stretch ** 0.5, 1 / stretch ** 0.5, stretch)
+    ch.hip.rotation_euler = (0, sway, 0)
+    ch.torso.rotation_euler = (lean, 0, 0)
     ch.legs[0].rotation_euler = (leg_l, 0, 0)
     ch.legs[1].rotation_euler = (leg_r, 0, 0)
     ch.arms[0].rotation_euler = (arm_l, arm_l_side, 0)
     ch.arms[1].rotation_euler = (arm_r, arm_r_side, 0)
-    ch.neck.rotation_euler = (head_tilt, 0, head_turn)
-    ch.mouth.scale = (1.0, 1.0, mouth_open)
-    blink = 0.1 if (sec + hash(ch.name) % 3) % 3.1 < 0.12 else 1.0
-    for eye in ch.eyes:
-        eye.scale = (1, 1, blink)
-    for obj in (ch.root, ch.hip, *ch.legs, *ch.arms, ch.neck, ch.mouth, *ch.eyes):
-        obj.keyframe_insert("location", frame=frame) if obj is ch.root else None
+    ch.neck.rotation_euler = (head_tilt, head_roll, head_turn)
+
+    eye_z, eye_up, brow_in, brow_up, (mouth_x, mouth_z) = FACES.get(face, FACES["neutral"])
+    blink = 0.1 if (sec + w * 0.37) % 3.3 < 0.11 and eye_z > 0.5 else 1.0
+    for i, pivot in enumerate(ch.eye_pivots):
+        pivot.scale = (1.0 + 0.15 * (eye_z > 1.2), 1.0, eye_z * blink)
+        pivot.location.z = 0.56 + eye_up
+    for i, brow in enumerate(ch.brows):
+        brow.rotation_euler = (0, -brow_in if i == 0 else brow_in, 0)
+        brow.location.z = 0.76 + brow_up + (0.04 if eye_z > 1.2 else 0.0)
+    if kind not in ("yawn", "laugh"):
+        open_ = 1.0 + 1.8 * talk * abs(math.sin(t * 2 * math.pi * 3.3))
+        ch.mouth.scale = (mouth_x, 1.0, mouth_z * open_)
+
+    emote = action.get("emote")
+    for key, obj in ch.emotes.items():
+        if key == emote:
+            k = overshoot(t / 0.3) * (1 - ease((t - (dur - 0.15)) / 0.15))
+            obj.scale = (1.0 * k, 1.0 * k, 1.0 * k)
+            obj.location.z = 1.45 + 0.06 * math.sin(t * 5)
+        else:
+            obj.scale = (0, 0, 0)
+
+    for obj in (ch.root, ch.tilt, ch.hip, ch.torso, *ch.legs, *ch.arms, ch.neck, ch.mouth, *ch.eye_pivots,
+                *ch.brows, *ch.emotes.values()):
+        obj.keyframe_insert("location", frame=frame)
         obj.keyframe_insert("rotation_euler", frame=frame)
         obj.keyframe_insert("scale", frame=frame)
-    del s
 
 
-def settle(ch: Character, action: dict) -> None:
+def settle(ch: "Character", action: dict, targets: dict[str, tuple[float, float]]) -> None:
     """줄이 끝날 때 상태를 확정한다."""
     kind = action.get("do", "idle")
-    if kind == "walk":
-        ch.x, ch.y = (float(v) for v in action.get("to", [ch.x, ch.y]))
-        tx, ty = ch.x, ch.y
-        del tx, ty
+    ch.face = facing(ch, action, targets)
+    if kind in ("walk", "run"):
+        tx, ty = action.get("to", [ch.x, ch.y])
+        if abs(tx - ch.x) + abs(ty - ch.y) > 0.01:
+            ch.face = math.atan2(tx - ch.x, -(ty - ch.y))
+        ch.x, ch.y = float(tx), float(ty)
     elif kind == "float":
         ch.z = float(action.get("height", 3.0))
     elif kind == "land":
         ch.z = 0.0
-    if action.get("look"):
-        ch.face = {"left": -0.9, "right": 0.9, "back": math.pi, "front": 0.0}.get(action["look"], ch.face)
+    elif kind == "fall":
+        ch.down = True
+    elif kind == "getup":
+        ch.down = False
+    if action.get("face_camera"):
+        ch.face = 0.0
 
 
 # ---------- 카메라 ----------
@@ -311,15 +515,20 @@ SHOTS = {
 }
 
 
-def place_camera(cam: bpy.types.Object, shot: str, focus: Vector, t_norm: float, frame: int) -> None:
+def place_camera(cam: bpy.types.Object, shot: str, focus: Vector, t: float, t_norm: float, frame: int,
+                 shake: bool, seed: int) -> None:
     back, height, lens, look_h = SHOTS.get(shot, SHOTS["medium"])
-    push = 1.0 - 0.1 * ease(t_norm)  # 천천히 다가간다
+    push = 1.0 - 0.08 * ease(t_norm)  # 천천히 다가간다
     target = Vector((focus.x, focus.y, focus.z + look_h))
     loc = Vector((focus.x * 0.9, focus.y - back * push, focus.z + height))
+    if shake and t < 0.45:
+        amp = 0.18 * (1 - t / 0.45)
+        loc.x += amp * math.sin(t * 95 + seed)
+        loc.z += amp * math.sin(t * 77 + seed * 2)
     cam.location = loc
-    direction = target - loc
-    cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
-    cam.data.lens = lens
+    cam.rotation_euler = (target - loc).to_track_quat("-Z", "Y").to_euler()
+    # 컷이 바뀌면 살짝 넓게 시작해서 확 다가간다
+    cam.data.lens = lens * (0.86 + 0.14 * overshoot(t / 0.28))
     cam.keyframe_insert("location", frame=frame)
     cam.keyframe_insert("rotation_euler", frame=frame)
     cam.data.keyframe_insert("lens", frame=frame)
@@ -355,21 +564,23 @@ def main(job_path: Path) -> None:
         dur = timings[i]["end"] - start
         f0, f1 = round(start * fps), round(end * fps)
         acts = line.get("actors") or {}
+        shake = bool(line.get("shake")) or line.get("sfx") in ("pop", "boing")
+        targets = {n: (c.x, c.y) for n, c in chars.items()}
         for f in range(f0, f1):
             if f >= frame_end + 1:
                 break
             t = f / fps - start
             for name, ch in chars.items():
-                pose(ch, acts.get(name, {"do": "idle"}), min(t, dur), dur, f, fps)
+                pose(ch, acts.get(name, {"do": "idle"}), min(t, dur), dur, f, fps, targets)
             focus_name = line.get("focus")
             if focus_name and focus_name in chars:
                 fc = chars[focus_name]
-                focus = Vector((fc.root.location.x, fc.root.location.y, fc.root.location.z))
+                focus = Vector((fc.root.location.x, fc.root.location.y, max(0.0, fc.root.location.z - 0.26 * fc.down)))
             else:
                 focus = Vector((0, 0, 0))
-            place_camera(cam, line.get("shot", "medium"), focus, (f - f0) / max(1, f1 - f0), f)
+            place_camera(cam, line.get("shot", "medium"), focus, t, (f - f0) / max(1, f1 - f0), f, shake, i)
         for name, ch in chars.items():
-            settle(ch, acts.get(name, {"do": "idle"}))
+            settle(ch, acts.get(name, {"do": "idle"}), targets)
 
     scene.frame_start = 0
     scene.frame_end = frame_end
