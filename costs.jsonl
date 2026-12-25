@@ -237,3 +237,10 @@
 {"ts": "2026-12-25T09:44:44.588347+00:00", "episode_id": "ai-clip-test", "stage": "ai_clip_test", "provider": "replicate", "model": "black-forest-labs/flux-kontext-pro", "unit": "images", "quantity": 1.0, "usd": 0.04}
 {"ts": "2026-12-25T09:44:52.297567+00:00", "episode_id": "ai-clip-test", "stage": "ai_clip_test", "provider": "replicate", "model": "black-forest-labs/flux-kontext-pro", "unit": "images", "quantity": 1.0, "usd": 0.04}
 {"ts": "2026-12-25T09:45:04.326309+00:00", "episode_id": "ai-clip-test", "stage": "ai_clip_test", "provider": "replicate", "model": "black-forest-labs/flux-kontext-pro", "unit": "images", "quantity": 1.0, "usd": 0.04}
+{"ts": "2026-12-25T10:06:29.941427+00:00", "episode_id": "ai-clip-test", "stage": "ai_clip_test", "provider": "replicate", "model": "black-forest-labs/flux-schnell", "unit": "images", "quantity": 1.0, "usd": 0.003}
+{"ts": "2026-12-25T10:06:37.507818+00:00", "episode_id": "ai-clip-test", "stage": "ai_clip_test", "provider": "replicate", "model": "black-forest-labs/flux-kontext-pro", "unit": "images", "quantity": 1.0, "usd": 0.04}
+{"ts": "2026-12-25T10:06:50.484418+00:00", "episode_id": "ai-clip-test", "stage": "ai_clip_test", "provider": "replicate", "model": "black-forest-labs/flux-kontext-pro", "unit": "images", "quantity": 1.0, "usd": 0.04}
+{"ts": "2026-12-25T10:07:02.806526+00:00", "episode_id": "ai-clip-test", "stage": "ai_clip_test", "provider": "replicate", "model": "black-forest-labs/flux-kontext-pro", "unit": "images", "quantity": 1.0, "usd": 0.04}
+{"ts": "2026-12-25T10:07:45.419104+00:00", "episode_id": "ai-clip-test", "stage": "ai_clip_test", "provider": "replicate", "model": "minimax/h3-lite", "unit": "video_seconds_768p", "quantity": 6.0, "usd": 0.24}
+{"ts": "2026-12-25T10:07:57.486676+00:00", "episode_id": "ai-clip-test", "stage": "ai_clip_test", "provider": "replicate", "model": "minimax/h3-lite", "unit": "video_seconds_768p", "quantity": 6.0, "usd": 0.24}
+{"ts": "2026-12-25T10:09:00.828084+00:00", "episode_id": "ai-clip-test", "stage": "ai_clip_test", "provider": "replicate", "model": "minimax/h3-lite", "unit": "video_seconds_768p", "quantity": 6.0, "usd": 0.24}
