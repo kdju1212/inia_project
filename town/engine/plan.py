@@ -1,0 +1,63 @@
+"""plan.json 스키마 (town 영상의 유일한 입력). pydantic v2."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field, model_validator
+
+Action = Literal["idle", "bounce", "jump", "wave", "shake", "yawn", "surprised", "float", "land", "walk", "talk"]
+Shot = Literal["wide", "medium", "close"]
+Sfx = Literal["whoosh", "pop", "ding", "boing"]
+
+
+class Look(BaseModel):
+    skin: str = "#ffd7a8"
+    shirt: str = "#f2b134"
+    pants: str = "#3a3f4b"
+    shoes: str = "#ffffff"
+    hair: str | None = "#3b2a1f"
+    hat: str | None = None
+    cheek: str = "#ff9a9a"
+    scale: float = Field(1.0, ge=0.5, le=2.0)
+
+
+class CharacterSpec(BaseModel):
+    pos: tuple[float, float] = (0.0, 0.0)
+    look: Look = Look()
+
+
+class ActorAction(BaseModel):
+    do: Action = "idle"
+    height: float | None = Field(None, ge=0, le=10)  # float
+    to: tuple[float, float] | None = None  # walk
+    look: Literal["left", "right", "back", "front"] | None = None
+
+
+class Line(BaseModel):
+    text: str = Field(min_length=1, max_length=120)
+    shot: Shot = "medium"
+    focus: str | None = None
+    actors: dict[str, ActorAction] = {}
+    sfx: Sfx | None = None
+
+
+class Plan(BaseModel):
+    title: str
+    voice: str = "ko-KR-SunHiNeural"
+    rate: str = "+8%"
+    seed: int = 7
+    palette: dict[str, str] = {}
+    characters: dict[str, CharacterSpec]
+    lines: list[Line] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _names_exist(self) -> "Plan":
+        for i, line in enumerate(self.lines, start=1):
+            unknown = [n for n in [*line.actors, *([line.focus] if line.focus else [])] if n not in self.characters]
+            if unknown:
+                raise ValueError(f"{i}번째 줄에 없는 캐릭터: {unknown}")
+            for name, act in line.actors.items():
+                if act.do == "walk" and act.to is None:
+                    raise ValueError(f"{i}번째 줄 {name}: walk에는 to가 필요합니다")
+        return self

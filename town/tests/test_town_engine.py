@@ -1,0 +1,63 @@
+"""town 엔진 중 블렌더 없이 확인할 수 있는 부분 (plan 검사, 시간 계산, 자막, 목 음성)."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from town.engine import tts
+from town.engine.plan import Plan
+from town.engine.render import caption_chunks, line_timings, write_ass
+
+TOWN = Path(__file__).resolve().parent.parent
+
+
+def test_demo_plan_is_valid() -> None:
+    plan = Plan.model_validate_json((TOWN / "examples" / "demo" / "plan.json").read_text(encoding="utf-8"))
+    assert plan.lines and set(plan.characters) == {"minsu", "boss", "nari"}
+
+
+def test_unknown_actor_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="없는 캐릭터"):
+        Plan.model_validate({"title": "t", "characters": {"a": {}}, "lines": [{"text": "x", "actors": {"b": {}}}]})
+
+
+def test_walk_needs_target() -> None:
+    with pytest.raises(ValidationError, match="to가 필요"):
+        Plan.model_validate({"title": "t", "characters": {"a": {}}, "lines": [{"text": "x", "actors": {"a": {"do": "walk"}}}]})
+
+
+def test_line_timings_add_gaps() -> None:
+    timings, total = line_timings([2.0, 1.0])
+    assert timings[0] == {"start": 0.3, "end": 2.3}
+    assert timings[1]["start"] == pytest.approx(2.55)
+    assert total == pytest.approx(2.55 + 1.0 + 0.8)
+
+
+def test_caption_chunks_cover_the_line() -> None:
+    chunks = caption_chunks("이 마을에서는 하품을 하면 몸이 떠오른다", 1.0, 3.0)
+    assert [c[2] for c in chunks] == ["이 마을에서는", "하품을 하면", "몸이 떠오른다"]
+    assert chunks[0][0] == 1.0 and chunks[-1][1] == pytest.approx(3.0)
+
+
+def test_write_ass_has_one_event_per_chunk(tmp_path: Path) -> None:
+    path = tmp_path / "c.ass"
+    write_ass([(0.0, 1.0, "안녕 {하세요}"), (1.0, 2.0, "반가워")], path, 1080, 1920)
+    text = path.read_text(encoding="utf-8")
+    assert text.count("Dialogue:") == 2 and "{하세요}" not in text and "PlayResY: 1920" in text
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg 필요")
+def test_mock_tts_makes_silent_audio_of_estimated_length(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TOWN_MOCK", "1")
+    seconds = tts.synthesize("민수야 빨리 내려와", tmp_path / "a.mp3", "ko-KR-SunHiNeural")
+    assert seconds == pytest.approx(tts.estimate_seconds("민수야 빨리 내려와"), abs=0.1)
+
+
+def test_examples_are_valid_json() -> None:
+    for path in (TOWN / "examples").glob("*/plan.json"):
+        json.loads(path.read_text(encoding="utf-8"))

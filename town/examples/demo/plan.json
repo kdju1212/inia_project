@@ -1,0 +1,22 @@
+{
+  "title": "하품하면 떠오르는 마을",
+  "voice": "ko-KR-SunHiNeural",
+  "seed": 7,
+  "characters": {
+    "minsu": {"pos": [0, 0], "look": {"shirt": "#f2b134", "pants": "#3a3f4b", "hair": "#2b1d14"}},
+    "boss": {"pos": [-2.6, 0.6], "look": {"shirt": "#4f7fd1", "pants": "#2c2c34", "hair": null, "hat": "#d9574a", "scale": 1.08}},
+    "nari": {"pos": [2.6, 0.4], "look": {"shirt": "#e86f9a", "pants": "#5a4a7a", "hair": "#6b3b1f"}}
+  },
+  "lines": [
+    {"text": "이 마을에서는 하품을 하면 몸이 둥실 떠오른다.", "shot": "wide", "focus": null,
+     "actors": {"minsu": {"do": "bounce"}, "boss": {"do": "idle"}, "nari": {"do": "bounce"}}},
+    {"text": "그래서 다들 아침마다 졸음을 꾹 참는다.", "shot": "medium", "focus": "boss",
+     "actors": {"boss": {"do": "shake"}, "nari": {"do": "shake"}}},
+    {"text": "그런데 첫 출근한 민수가 크게 하품을 해 버렸다!", "shot": "close", "focus": "minsu",
+     "actors": {"minsu": {"do": "yawn"}}, "sfx": "whoosh"},
+    {"text": "민수가 하늘로 둥실둥실 떠올랐다.", "shot": "medium", "focus": "minsu",
+     "actors": {"minsu": {"do": "float", "height": 3.2}, "boss": {"do": "surprised"}, "nari": {"do": "surprised"}}, "sfx": "pop"},
+    {"text": "민수야, 빨리 내려와!", "shot": "wide", "focus": null,
+     "actors": {"boss": {"do": "jump"}, "nari": {"do": "wave"}}, "sfx": "ding"}
+  ]
+}
