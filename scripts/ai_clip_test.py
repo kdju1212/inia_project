@@ -16,6 +16,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -36,6 +37,7 @@ from pipeline.stages.render_helpers import BROWSER_EXECUTABLE_ENV  # noqa: E402
 logger = logging.getLogger("ai_clip_test")
 EPISODE_ID = "ai-clip-test"
 FPS = 30
+SUBMIT_GAP_SECONDS = 12.0  # Replicate: 크레딧 $5 미만이면 1분에 6번, 한 번에 1개
 
 # 효과음: 외부 파일 없이 ffmpeg로 합성한다 (저작권 걱정 없음)
 SFX_FILTERS = {
@@ -172,13 +174,16 @@ def main(argv: list[str] | None = None) -> int:
         logger.info("컷 %d 이미지: %s", i, path)
         scene_paths.append(path)
 
-    # 3) 영상 클립 (동시에 만든다. 비용은 끝난 것만 기록)
+    # 3) 영상 클립 (동시에 만든다. 크레딧이 적으면 요청을 1분에 몇 번만 받아 주므로 시작은 띄엄띄엄)
     if daily:
         check_budget(conn, daily)
     with ThreadPoolExecutor(max_workers=len(scenes)) as pool:
-        futures = [pool.submit(video.generate, scene["motion"], scene_paths[i], out_dir / f"clip{i + 1}.mp4",
-                               duration=args.duration, resolution=args.resolution)
-                   for i, scene in enumerate(scenes)]
+        futures = []
+        for i, scene in enumerate(scenes):
+            if i and not video_mock:
+                time.sleep(SUBMIT_GAP_SECONDS)
+            futures.append(pool.submit(video.generate, scene["motion"], scene_paths[i], out_dir / f"clip{i + 1}.mp4",
+                                       duration=args.duration, resolution=args.resolution))
         results = []
         for i, future in enumerate(futures, start=1):
             result = future.result()

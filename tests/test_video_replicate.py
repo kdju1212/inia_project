@@ -124,3 +124,28 @@ def test_kontext_image_model_sends_reference_as_input_image(tmp_path: Path) -> N
                                                           reference_images=[ref])
     sent = schnell.posted[0]["input"]
     assert "input_image" not in sent and sent["num_outputs"] == 1
+
+
+def test_rate_limit_waits_for_retry_after() -> None:
+    from pipeline.clients._retry import HTTPStatusError, call_with_rate_limit
+
+    calls, sleeps = [], []
+
+    def flaky() -> str:
+        calls.append(1)
+        if len(calls) < 3:
+            raise HTTPStatusError(429, '{"detail":"throttled","status":429,"retry_after":10}')
+        return "ok"
+
+    assert call_with_rate_limit(flaky, sleeps.append) == "ok"
+    assert sleeps == [11, 11]
+
+
+def test_rate_limit_does_not_retry_other_errors() -> None:
+    from pipeline.clients._retry import HTTPStatusError, call_with_rate_limit
+
+    def bad() -> str:
+        raise HTTPStatusError(401, "unauthorized")
+
+    with pytest.raises(HTTPStatusError):
+        call_with_rate_limit(bad, lambda _s: None)

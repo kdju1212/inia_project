@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from pipeline.clients._retry import TransientAPIError, api_retry, check_response
+from pipeline.clients._retry import TransientAPIError, api_retry, call_with_rate_limit, check_response
 from pipeline.clients.images import ImageGenerationError, ImageRequest, save_image_bytes
 
 logger = logging.getLogger(__name__)
@@ -104,7 +104,8 @@ class ReplicateImageClient:
             logger.warning("Replicate %s 모델은 캐릭터 기준 이미지를 지원하지 않아 무시합니다.", self.model)
         fmt = "png" if out_path.suffix.lower() == ".png" else "jpg"
         for attempt in range(FAILED_PREDICTION_RETRIES + 1):
-            prediction = self._wait(self._create(prompt, aspect, fmt, reference))
+            prediction = self._wait(call_with_rate_limit(
+                lambda: self._create(prompt, aspect, fmt, reference), self._sleep))
             if prediction.get("status") == "succeeded":
                 break
             detail = (f"{prediction.get('status')}: {str(prediction.get('error'))[:300]}"
