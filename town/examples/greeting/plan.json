@@ -1,0 +1,32 @@
+{
+  "title": "인사 안 하면 넘어지는 마을",
+  "voice": "ko-KR-SunHiNeural",
+  "seed": 11,
+  "energy": 0.5,
+  "characters": {
+    "jiu": {"pos": [0, 0], "look": {"skin": "#f7c9a6", "shirt": "#9fcf94", "pants": "#9fcf94", "shoes": "#8a5a3c",
+            "hair": "#dcae7a", "hair_style": "bob", "eye": "#6b6a1e", "cheek": "#ffaaaa", "ears": "#9fcf94",
+            "clip": "#e0404a", "apron": "#ffffff", "tail": "#9a6a48", "socks": "#ffffff", "plush": "#9a6a48",
+            "scale": 0.95}},
+    "boss": {"pos": [-2.6, 0.6], "look": {"shirt": "#8a5cd1", "pants": "#2c2c34", "hair": "#888888", "scale": 1.08}},
+    "nari": {"pos": [2.6, 0.4], "look": {"shirt": "#f28b3c", "pants": "#3a3f6b", "hair": null, "hat": "#3c9df2"}}
+  },
+  "lines": [
+    {"text": "이 마을에서는 인사를 안 하면 그 자리에서 꽈당 넘어진다.", "shot": "wide", "focus": null,
+     "actors": {"jiu": {"do": "idle"}, "boss": {"do": "wave"}, "nari": {"do": "wave"}}},
+    {"text": "그래서 다들 만나기만 하면 큰 소리로 인사한다.", "shot": "medium", "focus": "boss",
+     "actors": {"boss": {"do": "nod", "face": "happy"}, "nari": {"do": "talk"}}},
+    {"text": "오늘 첫 출근한 지우는 너무 긴장해서 인사를 깜빡했다.", "shot": "close", "focus": "jiu",
+     "actors": {"jiu": {"do": "shake", "face": "sad", "emote": "..."}}},
+    {"text": "그 순간, 지우가 꽈당 넘어졌다!", "shot": "medium", "focus": "jiu",
+     "actors": {"jiu": {"do": "fall"}, "boss": {"do": "surprised", "emote": "!"}, "nari": {"do": "surprised", "emote": "!"}},
+     "sfx": "boing"},
+    {"text": "사장님이 달려와 말했다. 괜찮아, 다시 인사해 봐!", "shot": "wide", "focus": null,
+     "actors": {"boss": {"do": "run", "to": [-2.0, 0.4], "at": "jiu"}, "nari": {"do": "point", "at": "jiu"}}},
+    {"text": "지우는 벌떡 일어나 외쳤다. 안녕하세요!", "shot": "close", "focus": "jiu",
+     "actors": {"jiu": {"do": "getup", "face": "happy", "emote": "!"}}, "sfx": "ding"},
+    {"text": "그날부터 지우는 마을에서 인사를 제일 잘하는 사람이 되었다.", "shot": "wide", "focus": null,
+     "actors": {"jiu": {"do": "wave", "face": "happy"}, "boss": {"do": "laugh", "at": "jiu"}, "nari": {"do": "dance"}},
+     "sfx": "ding"}
+  ]
+}

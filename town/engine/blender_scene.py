@@ -86,7 +86,9 @@ def empty(name: str, loc: tuple[float, float, float], parent: bpy.types.Object |
 # ---------- 캐릭터 ----------
 
 DEFAULT_LOOK = {"skin": "#ffd7a8", "shirt": "#f2b134", "pants": "#3a3f4b", "shoes": "#ffffff",
-                "hair": "#3b2a1f", "hat": None, "cheek": "#ff9a9a", "scale": 1.0}
+                "hair": "#3b2a1f", "hat": None, "cheek": "#ff9a9a", "scale": 1.0,
+                "hair_style": "short", "ears": None, "clip": None, "apron": None, "tail": None, "socks": None,
+                "plush": None, "eye": "#151515"}
 
 
 class Character:
@@ -107,9 +109,25 @@ class Character:
             pivot = empty(f"{name}_leg{side}", (x, 0, 0), self.hip)
             box(f"{name}_legmesh{side}", (0.44, 0.46, 0.82), (0, 0, -0.43), lk["pants"], pivot, 0.05)
             box(f"{name}_shoe{side}", (0.46, 0.52, 0.14), (0, -0.02, -0.83), lk["shoes"], pivot, 0.05)
+            if lk.get("socks"):
+                box(f"{name}_sock{side}", (0.5, 0.5, 0.36), (0, 0, -0.6), lk["socks"], pivot, 0.08)
             self.legs.append(pivot)
         self.torso = empty(f"{name}_torso", (0, 0, 0.0), self.hip)
         box(f"{name}_body", (1.0, 0.52, 0.95), (0, 0, 0.48), lk["shirt"], self.torso, 0.08)
+        if lk.get("apron"):
+            box(f"{name}_apron", (0.66, 0.04, 0.95), (0, -0.28, 0.2), lk["apron"], self.torso, 0.03)
+            box(f"{name}_apronstrap", (0.66, 0.04, 0.08), (0, -0.28, 0.72), lk["apron"], self.torso, 0.02)
+        if lk.get("plush"):
+            box(f"{name}_plush", (0.3, 0.24, 0.34), (0.42, -0.34, 0.12), lk["plush"], self.torso, 0.1)
+            for side, x in (("L", 0.34), ("R", 0.5)):
+                box(f"{name}_plushear{side}", (0.08, 0.06, 0.08), (x, -0.34, 0.31), lk["plush"], self.torso, 0.03)
+        self.tail = None
+        if lk.get("tail"):
+            # 다람쥐 꼬리: 엉덩이 뒤에서 위로 말려 올라간다
+            self.tail = empty(f"{name}_tail", (0, 0.32, 0.05), self.hip)
+            box(f"{name}_tail1", (0.42, 0.36, 0.7), (0, 0.22, 0.25), lk["tail"], self.tail, 0.15)
+            box(f"{name}_tail2", (0.56, 0.48, 0.85), (0, 0.42, 0.95), lk["tail"], self.tail, 0.2)
+            box(f"{name}_tail3", (0.5, 0.42, 0.4), (0, 0.3, 1.45), lk["tail"], self.tail, 0.17)
         self.arms = []
         for side, x in (("L", -0.66), ("R", 0.66)):
             pivot = empty(f"{name}_arm{side}", (x, 0, 0.9), self.torso)
@@ -121,7 +139,23 @@ class Character:
         box(f"{name}_headmesh", (0.98, 0.9, 0.9), (0, 0, 0.5), lk["skin"], self.head, 0.18)
         if lk.get("hair"):
             box(f"{name}_hair", (1.04, 0.96, 0.26), (0, 0.03, 0.92), lk["hair"], self.head, 0.1)
-            box(f"{name}_hairback", (1.04, 0.3, 0.55), (0, 0.36, 0.7), lk["hair"], self.head, 0.08)
+            if lk.get("hair_style") == "bob":
+                # 턱까지 오는 단발: 뒷머리, 옆머리, 앞머리
+                box(f"{name}_hairback", (1.08, 0.36, 0.92), (0, 0.33, 0.5), lk["hair"], self.head, 0.12)
+                for side, x in (("L", -0.53), ("R", 0.53)):
+                    box(f"{name}_hairside{side}", (0.16, 0.86, 0.78), (x, 0.0, 0.48), lk["hair"], self.head, 0.07)
+                box(f"{name}_bangs", (1.0, 0.1, 0.13), (0, -0.46, 0.9), lk["hair"], self.head, 0.05)
+            else:
+                box(f"{name}_hairback", (1.04, 0.3, 0.55), (0, 0.36, 0.7), lk["hair"], self.head, 0.08)
+        if lk.get("ears"):
+            # 곰돌이 귀 헤드폰: 머리 위 귀 + 양옆 이어컵
+            for side, x in (("L", -0.36), ("R", 0.36)):
+                box(f"{name}_ear{side}", (0.3, 0.18, 0.28), (x, 0.0, 1.1), lk["ears"], self.head, 0.1)
+                box(f"{name}_earin{side}", (0.16, 0.04, 0.14), (x, -0.09, 1.08), "#fff4ea", self.head, 0.04)
+                box(f"{name}_cup{side}", (0.16, 0.44, 0.44), (x * 1.6, 0.02, 0.5), lk["ears"], self.head, 0.08)
+        if lk.get("clip"):
+            box(f"{name}_clip", (0.14, 0.05, 0.14), (-0.3, -0.52, 0.88), lk["clip"], self.head, 0.04, 0.3)
+            box(f"{name}_clipleaf", (0.1, 0.05, 0.05), (-0.3, -0.52, 0.97), "#4caf50", self.head, 0.02)
         if lk.get("hat"):
             box(f"{name}_hat", (1.1, 1.02, 0.36), (0, 0.02, 1.12), lk["hat"], self.head, 0.08)
             box(f"{name}_brim", (1.12, 0.4, 0.07), (0, -0.55, 0.96), lk["hat"], self.head, 0.03)
@@ -130,7 +164,7 @@ class Character:
         self.eye_pivots, self.eyes, self.brows = [], [], []
         for side, x in (("L", -0.2), ("R", 0.2)):
             pivot = empty(f"{name}_eyep{side}", (x, face_y, 0.56), self.head)
-            self.eyes.append(box(f"{name}_eye{side}", (0.13, 0.03, 0.2), (0, 0, 0), "#151515", pivot, 0.03, 0.3))
+            self.eyes.append(box(f"{name}_eye{side}", (0.13, 0.03, 0.2), (0, 0, 0), lk["eye"], pivot, 0.03, 0.3))
             self.eye_pivots.append(pivot)
             brow = empty(f"{name}_browp{side}", (x, face_y - 0.005, 0.76), self.head)
             box(f"{name}_brow{side}", (0.2, 0.03, 0.045), (0, 0, 0), lk.get("hair") or "#2a2a2a", brow, 0.015, 0.5)
@@ -190,6 +224,8 @@ def build_town(seed: int, palette: dict) -> None:
     for i in range(16):
         x = rnd.uniform(-26, 26)
         y = rnd.choice([rnd.uniform(-9, -5), rnd.uniform(13, 18)])
+        if y < 0 and abs(x) < 11:  # 카메라 앞을 가리지 않게 앞쪽 나무는 화면 밖 옆으로
+            x = math.copysign(rnd.uniform(11, 26), x or 1.0)
         trunk_h = rnd.uniform(0.8, 1.3)
         box(f"trunk{i}", (0.35, 0.35, trunk_h), (x, y, trunk_h / 2), "#8b5a35", bevel=0.04)
         size = rnd.uniform(1.4, 2.2)
@@ -473,6 +509,11 @@ def pose(ch: "Character", action: dict, t: float, dur: float, frame: int, fps: i
     ch.arms[0].rotation_euler = (arm_l, arm_l_side, 0)
     ch.arms[1].rotation_euler = (arm_r, arm_r_side, 0)
     ch.neck.rotation_euler = (head_tilt, head_roll, head_turn)
+
+    if ch.tail is not None:
+        wag = 0.18 + 0.35 * (kind in ("jump", "dance", "laugh", "wave", "bounce", "run", "spin"))
+        ch.tail.rotation_euler = (-0.15 + 0.08 * math.sin(sec * 2.2 + w), 0, wag * e * math.sin(sec * 3.0 + w))
+        ch.tail.keyframe_insert("rotation_euler", frame=frame)
 
     eye_z, eye_up, brow_in, brow_up, (mouth_x, mouth_z) = FACES.get(face, FACES["neutral"])
     blink = 0.1 if (sec + w * 0.37) % 3.3 < 0.11 and eye_z > 0.5 else 1.0
