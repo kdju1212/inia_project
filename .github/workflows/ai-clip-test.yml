@@ -1,6 +1,7 @@
 name: AI 영상 클립 시험
 
-# 손으로만 실행한다. 컷 3개 x (장면 이미지 + AI 영상 클립)을 만들고 이어 붙인 10초 영상을 산출물로 올린다.
+# 손으로만 실행한다. 컷 3개 x (장면 이미지 + AI 영상 클립)을 만들고 이어 붙인 10초 영상을 만든다.
+# 실제 실행이면 결과를 Releases(clip-test-<번호>)에 보관하고, 비용을 usage-log에 더하고, 웹 페이지(AI 영상 시험 탭)를 다시 올린다.
 on:
   workflow_dispatch:
     inputs:
@@ -16,6 +17,10 @@ on:
         description: "목 모드 (비용 없음, 동작 확인용)"
         type: boolean
         default: false
+      publish_web:
+        description: "결과를 웹 페이지에 올리기 (실제 실행일 때만)"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -28,6 +33,10 @@ jobs:
   clip-test:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: write   # usage-log 브랜치에 사용량 기록, Releases에 시험 영상 보관 (main 코드는 건드리지 않음)
+    outputs:
+      publish_web: ${{ steps.release.outputs.publish_web }}
     env:
       REPLICATE_API_TOKEN: ${{ secrets.REPLICATE_API_TOKEN }}
       MOCK: ${{ inputs.mock && '1' || '0' }}
@@ -79,3 +88,78 @@ jobs:
             ${{ runner.temp }}/clip_test/*.png
             ${{ runner.temp }}/clip_test/summary.json
           retention-days: 14
+
+      - name: 사용량 누적 (usage-log 브랜치)
+        if: ${{ always() && !inputs.mock }}
+        continue-on-error: true
+        run: |
+          set -e
+          if git fetch -q origin usage-log 2>/dev/null; then
+            git worktree add -q -B usage-log _usage FETCH_HEAD
+          else
+            git worktree add -q --detach _usage
+            (cd _usage && git checkout -q --orphan usage-log && git rm -rfq .)
+          fi
+          python scripts/usage_log.py append _usage/costs.jsonl --db data/app.db
+          cd _usage
+          git add -A
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "사용량 기록 (AI 영상 시험 ${{ github.run_number }})"
+            git push -q origin HEAD:usage-log
+          fi
+
+      - name: 시험 영상 보관 (GitHub Releases)
+        id: release
+        if: ${{ success() && !inputs.mock }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH_WEB: ${{ inputs.publish_web }}
+        run: |
+          set -e
+          D="$RUNNER_TEMP/clip_test"
+          TAG="clip-test-${{ github.run_number }}"
+          python - "$D/summary.json" > "$D/notes.txt" <<'EOF'
+          import json, sys
+          s = json.load(open(sys.argv[1]))
+          print(f"실제 비용 ${s['spent_usd']:.3f} · 장면 {s['scene_model']} · 영상 {s['video_model']} {s['resolution']}")
+          EOF
+          gh release create "$TAG" "$D/ai_clip_test.mp4" "$D"/character.png "$D"/scene*.png "$D/summary.json" \
+            --title "AI 영상 시험 ${{ github.run_number }}" --notes-file "$D/notes.txt" --target "$GITHUB_SHA"
+          echo "publish_web=$PUBLISH_WEB" >> "$GITHUB_OUTPUT"
+
+      - name: 웹 페이지 만들기
+        if: ${{ success() && steps.release.outputs.publish_web == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          mkdir -p _release
+          gh api "repos/${{ github.repository }}/releases?per_page=100" --paginate --jq '.[] | tojson' > _release/archive.jsonl
+          python scripts/build_site.py _site --usage-history _usage/costs.jsonl \
+            --archive _release/archive.jsonl --repo "${{ github.repository }}"
+
+      - name: 웹 페이지 올릴 준비
+        if: ${{ success() && steps.release.outputs.publish_web == 'true' }}
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  publish-web:
+    needs: clip-test
+    if: ${{ needs.clip-test.outputs.publish_web == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

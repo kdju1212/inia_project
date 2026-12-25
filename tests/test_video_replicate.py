@@ -94,3 +94,33 @@ def test_mock_video_client_makes_vertical_clip(tmp_path: Path) -> None:
 
     result = MockVideoClient().generate("x", _image(tmp_path), tmp_path / "m.mp4", duration=1)
     assert result.path.stat().st_size > 0
+
+
+def test_kontext_image_model_sends_reference_as_input_image(tmp_path: Path) -> None:
+    from pipeline.clients.images_replicate import ReplicateImageClient
+
+    class _ImgSession:
+        def __init__(self) -> None:
+            self.posted: list[dict] = []
+
+        def post(self, url: str, headers: dict, json: dict, timeout: int) -> _Resp:
+            self.posted.append(json)
+            return _Resp(data={"status": "succeeded", "output": "https://files/img.png"})
+
+        def get(self, url: str, timeout: int = 0, headers: dict | None = None) -> _Resp:
+            buf = tmp_path / "png.png"
+            Image.new("RGB", (4, 4), "red").save(buf)
+            return _Resp(content=buf.read_bytes())
+
+    ref = _image(tmp_path)
+    kontext = _ImgSession()
+    ReplicateImageClient("tok", model="black-forest-labs/flux-kontext-pro", session=kontext).generate(
+        "scene", tmp_path / "a.png", aspect="9:16", reference_images=[ref])
+    sent = kontext.posted[0]["input"]
+    assert sent["input_image"].startswith("data:image/png;base64,") and "num_outputs" not in sent
+
+    schnell = _ImgSession()
+    ReplicateImageClient("tok", session=schnell).generate("scene", tmp_path / "b.png", aspect="9:16",
+                                                          reference_images=[ref])
+    sent = schnell.posted[0]["input"]
+    assert "input_image" not in sent and sent["num_outputs"] == 1

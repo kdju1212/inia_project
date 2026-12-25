@@ -3,12 +3,15 @@
 `POST https://api.replicate.com/v1/models/{owner}/{name}/predictions` 에 `Prefer: wait` 헤더로
 보내면 최대 60초 동안 결과를 기다려 준다. 그 안에 안 끝나면 `urls.get`을 폴링한다.
 완료되면 `output`(이미지 URL 목록)의 첫 번째를 내려받아 저장한다.
-캐릭터 기준 이미지(reference_images)는 이 모델에서 지원하지 않아 무시한다.
+캐릭터 기준 이미지(reference_images)는 기준 이미지를 받는 모델(이름에 "kontext"가 들어간 FLUX Kontext)에서만
+첫 번째 것을 `input_image`로 보낸다. 다른 모델(flux-schnell 등)은 무시한다.
 """
 
 from __future__ import annotations
 
+import base64
 import logging
+import mimetypes
 import time
 from pathlib import Path
 from typing import Any
@@ -27,6 +30,16 @@ FAILED_PREDICTION_RETRIES = 1
 _SUPPORTED_ASPECTS = {"16:9", "9:16", "1:1"}
 
 
+def supports_reference(model: str) -> bool:
+    """기준 이미지(input_image)를 받는 모델인지. FLUX Kontext 계열만."""
+    return "kontext" in model.lower()
+
+
+def _data_uri(path: Path) -> str:
+    mime = mimetypes.guess_type(path.name)[0] or "image/png"
+    return f"data:{mime};base64,{base64.b64encode(path.read_bytes()).decode('ascii')}"
+
+
 class ReplicateImageClient:
     def __init__(self, api_token: str, model: str = DEFAULT_MODEL, session: Any = None):
         if session is None:
@@ -43,16 +56,21 @@ class ReplicateImageClient:
         return {"Authorization": f"Bearer {self._token}"}
 
     @api_retry
-    def _create(self, prompt: str, aspect: str, output_format: str) -> dict:
+    def _create(self, prompt: str, aspect: str, output_format: str, reference: Path | None = None) -> dict:
+        payload: dict[str, Any] = {
+            "prompt": prompt,
+            "aspect_ratio": aspect if aspect in _SUPPORTED_ASPECTS else "16:9",
+            "output_format": output_format,
+        }
+        if supports_reference(self.model):
+            if reference is not None:
+                payload["input_image"] = _data_uri(reference)
+        else:
+            payload["num_outputs"] = 1
         response = self._session.post(
             f"{REPLICATE_API}/models/{self.model}/predictions",
             headers={**self._headers(), "Prefer": "wait=60"},
-            json={"input": {
-                "prompt": prompt,
-                "aspect_ratio": aspect if aspect in _SUPPORTED_ASPECTS else "16:9",
-                "num_outputs": 1,
-                "output_format": output_format,
-            }},
+            json={"input": payload},
             timeout=90,
         )
         return check_response(response, redact=(self._token,)).json()
@@ -80,12 +98,13 @@ class ReplicateImageClient:
 
     def generate(self, prompt: str, out_path: Path, model: str = "", aspect: str = "16:9",
                  reference_images: list[Path] | None = None) -> Path:
-        if reference_images and not self._warned_refs:
+        reference = reference_images[0] if reference_images and supports_reference(self.model) else None
+        if reference_images and reference is None and not self._warned_refs:
             self._warned_refs = True
             logger.warning("Replicate %s 모델은 캐릭터 기준 이미지를 지원하지 않아 무시합니다.", self.model)
         fmt = "png" if out_path.suffix.lower() == ".png" else "jpg"
         for attempt in range(FAILED_PREDICTION_RETRIES + 1):
-            prediction = self._wait(self._create(prompt, aspect, fmt))
+            prediction = self._wait(self._create(prompt, aspect, fmt, reference))
             if prediction.get("status") == "succeeded":
                 break
             detail = (f"{prediction.get('status')}: {str(prediction.get('error'))[:300]}"

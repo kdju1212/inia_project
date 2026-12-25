@@ -10,12 +10,15 @@ export type ClipTestClip = {
   subtitle: string;
   sfxPath: string | null;
   sfxAt: number; // 컷 시작부터 효과음까지 초
+  startAt?: number; // 클립의 몇 초부터 쓸지 (기본 0)
 };
 
 export type ClipTestProps = {
   clips: ClipTestClip[];
   voicePath?: string | null;
   subtitleMaxChars?: number;
+  subtitleFontSize?: number;
+  clipVolume?: number; // AI 클립에 들어 있는 소리 크기 (0이면 끔)
   fps: number;
 };
 
@@ -25,7 +28,7 @@ export const calculateClipTestMetadata: CalculateMetadataFunction<ClipTestProps>
   return { durationInFrames: Math.max(1, total), fps };
 };
 
-export const ClipTest: React.FC<ClipTestProps> = ({ clips, voicePath, subtitleMaxChars }) => {
+export const ClipTest: React.FC<ClipTestProps> = ({ clips, voicePath, subtitleMaxChars, subtitleFontSize, clipVolume = 0 }) => {
   const { fps } = useVideoConfig();
   let from = 0;
   return (
@@ -39,15 +42,17 @@ export const ClipTest: React.FC<ClipTestProps> = ({ clips, voicePath, subtitleMa
             <AbsoluteFill>
               <OffthreadVideo
                 src={staticFile(clip.videoPath)}
-                muted
+                startFrom={Math.round((clip.startAt || 0) * fps)}
+                muted={clipVolume <= 0}
+                volume={clipVolume}
                 style={{ width: "100%", height: "100%", objectFit: "cover" }}
               />
             </AbsoluteFill>
             <Subtitle text={clip.subtitle} position="lowerCenter" durationInFrames={frames}
-                      maxChars={subtitleMaxChars || 16} />
+                      maxChars={subtitleMaxChars || 16} fontSize={subtitleFontSize || 40} />
             {clip.sfxPath ? (
               <Sequence from={Math.round(clip.sfxAt * fps)} layout="none">
-                <Audio src={staticFile(clip.sfxPath)} volume={0.8} />
+                <Audio src={staticFile(clip.sfxPath)} volume={1} />
               </Sequence>
             ) : null}
           </Sequence>

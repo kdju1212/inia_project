@@ -64,3 +64,26 @@ def test_translation_failure_falls_back_to_english(tmp_path: Path):
     _episode(tmp_path)
     text = build(tmp_path / "_site", tmp_path / "episodes", llm=_Broken()).read_text(encoding="utf-8")
     assert "<h1>First Day</h1>" in text and "Welcome." in text
+
+
+def test_clip_test_page_lists_clip_test_releases(tmp_path: Path):
+    import json
+
+    from scripts.build_site import load_clip_tests
+
+    archive = tmp_path / "archive.jsonl"
+    rows = [
+        {"tag_name": "clip-test-2", "name": "AI 영상 시험 2", "body": "비용 $0.85", "published_at": "2026-12-25T10:00:00Z",
+         "html_url": "https://x/r2", "assets": [
+             {"name": "ai_clip_test.mp4", "browser_download_url": "https://x/v2.mp4"},
+             {"name": "scene1.png", "browser_download_url": "https://x/s1.png"}]},
+        {"tag_name": "ep-20261225_ko-short-ab-r1", "name": "숏츠", "assets": []},
+    ]
+    archive.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    tests = load_clip_tests(archive)
+    assert [t["tag"] for t in tests] == ["clip-test-2"]
+    out = tmp_path / "_site"
+    build(out, tmp_path / "missing", clip_tests=tests)
+    page = (out / "ai.html").read_text(encoding="utf-8")
+    assert "https://x/v2.mp4" in page and "https://x/s1.png" in page and "비용 $0.85" in page
+    assert 'href="ai.html"' in (out / "index.html").read_text(encoding="utf-8")

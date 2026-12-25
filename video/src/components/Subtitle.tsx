@@ -9,9 +9,11 @@ type Props = {
   // 이 문장이 화면에 머무는 프레임 수. 긴 문장은 한 줄 조각으로 나눠 이 시간 안에서 차례로 보여준다.
   durationInFrames: number;
   maxChars: number;
+  // 글자 크기(px). 기본 40
+  fontSize?: number;
 };
 
-export const Subtitle: React.FC<Props> = ({ text, position = "bottom", durationInFrames, maxChars }) => {
+export const Subtitle: React.FC<Props> = ({ text, position = "bottom", durationInFrames, maxChars, fontSize = 40 }) => {
   const frame = useCurrentFrame();
   const chunks = timeChunks(splitSubtitle(text, maxChars), durationInFrames);
   const current = chunks.find((c) => frame >= c.from && frame < c.to) ?? chunks[chunks.length - 1];
@@ -39,7 +41,7 @@ export const Subtitle: React.FC<Props> = ({ text, position = "bottom", durationI
           color: "white",
           padding: "18px 30px",
           borderRadius: 14,
-          fontSize: 40,
+          fontSize,
           fontWeight: 600,
           textAlign: "center",
           lineHeight: 1.35,
