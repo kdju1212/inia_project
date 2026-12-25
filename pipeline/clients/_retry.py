@@ -97,3 +97,33 @@ def check_response(response: Any, redact: tuple[str, ...] = ()) -> Any:
         if secret:
             detail = detail.replace(secret, "***")
     raise HTTPStatusError(response.status_code, detail)
+
+
+RATE_LIMIT_MAX_WAITS = 8
+RATE_LIMIT_DEFAULT_SECONDS = 10.0
+
+
+def retry_after_seconds(exc: BaseException) -> float | None:
+    """429 오류 메시지의 "retry_after": N 값(초). 429가 아니면 None."""
+    if status_of(exc) != 429:
+        return None
+    import re
+
+    match = re.search(r'"retry_after"\s*:\s*([0-9.]+)', str(exc))
+    return float(match.group(1)) if match else RATE_LIMIT_DEFAULT_SECONDS
+
+
+def call_with_rate_limit(func: Callable[[], Any], sleep: Callable[[float], None],
+                         max_waits: int = RATE_LIMIT_MAX_WAITS) -> Any:
+    """요청 한도(429)에 걸리면 서버가 알려 준 시간만큼 기다렸다가 다시 보낸다 (최대 max_waits번).
+    크레딧이 적은 계정은 1분에 몇 번만 보낼 수 있어서, 짧은 지수 백오프(api_retry)만으로는 부족하다."""
+    for attempt in range(max_waits + 1):
+        try:
+            return func()
+        except Exception as exc:  # noqa: BLE001 - 429만 기다리고 나머지는 그대로 올린다
+            wait = retry_after_seconds(exc)
+            if wait is None or attempt >= max_waits:
+                raise
+            logger.warning("요청 한도에 걸려 %.0f초 기다렸다가 다시 보냅니다 (%d/%d)", wait + 1, attempt + 1, max_waits)
+            sleep(wait + 1)
+    raise AssertionError("unreachable")  # pragma: no cover

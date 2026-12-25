@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from pipeline.clients._retry import TransientAPIError, api_retry, check_response
+from pipeline.clients._retry import TransientAPIError, api_retry, call_with_rate_limit, check_response
 
 logger = logging.getLogger(__name__)
 
@@ -121,7 +121,7 @@ class ReplicateVideoClient:
     def generate(self, prompt: str, image: Path, out_path: Path, duration: int = 6,
                  resolution: str = "768P") -> VideoResult:
         payload = self.build_input(prompt, image, duration, resolution)
-        prediction = self._wait(self._create(payload))
+        prediction = self._wait(call_with_rate_limit(lambda: self._create(payload), self._sleep))
         if prediction.get("status") != "succeeded":
             raise VideoGenerationError(
                 f"Replicate 영상 생성 실패 ({out_path.name}) {prediction.get('status')}: "
