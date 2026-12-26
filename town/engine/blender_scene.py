@@ -245,7 +245,8 @@ def hair_mat(color: str) -> bpy.types.Material:
 
 def blade(name: str, base: Vector, d: Vector, n: Vector, length: float, width: float, color: str,
           parent: bpy.types.Object | None = None, curl: float = 0.0, thick: float = 0.12,
-          hug=None, lift: float = 0.15, segs: int = 8, twist: float = 0.0, wave: float = 0.0) -> bpy.types.Object:
+          hug=None, lift: float = 0.15, segs: int = 8, twist: float = 0.0, wave: float = 0.0,
+          kink: bool = True) -> bpy.types.Object:
     """머리카락 덩어리 하나. 뿌리는 넓고 두껍고 끝으로 갈수록 가늘어지며 뾰족해진다.
     hug(점) -> (두상 표면 점, 바깥 방향)을 주면 덩어리가 두상을 따라 휘고, 끝만 lift만큼 뜬다.
     curl은 옆으로 휘는 정도. 단면은 렌즈 모양(가운데가 볼록)."""
@@ -256,7 +257,7 @@ def blade(name: str, base: Vector, d: Vector, n: Vector, length: float, width: f
     spine_off: list[float] = []
     stack = random.uniform(0.0, 0.05)  # 덩어리마다 살짝 다른 높이 → 겹이 생긴다
     # ㄱ자 꺾임: 뿌리에서 머리 밖으로 뻗어 나가다가(ㅡ) 꺾여서 아래로 떨어진다(ㅣ)
-    kink_at = random.uniform(0.28, 0.45)
+    kink_at = random.uniform(0.28, 0.45) if kink else 2.0  # 뒤로 넘긴 가닥은 꺾지 않는다
     rise = min(0.5, 0.15 + lift * 1.3)  # 앞부분이 머리에서 멀어지는 기울기
     kink_side = random.uniform(-0.25, 0.25)
     down = Vector((0, 0, -1))
@@ -376,9 +377,10 @@ def shade(color: str, k: float) -> str:
 STYLE = "avatar"  # main()에서 plan의 style로 바꾼다
 
 # 머리카락 높이 제한 (머리 좌표). 머리통 꼭대기는 0.96, 머리통 높이는 0.92.
-# HAIR_TOP 위로 올라간 부분은 HAIR_SQUEEZE배로 눌러서, 머리통 위 머리카락 두께를 약 5%(머리통 100mm 기준 5mm)로 맞춘다.
-HAIR_TOP = 0.982
-HAIR_SQUEEZE = 0.1
+# HAIR_TOP 위로 올라간 부분은 HAIR_SQUEEZE배로 눌러서 머리가 덜 솟게 한다.
+# 너무 누르면(5mm) 정수리가 평평해져 숱이 없어 보여서, 둥근 정수리가 남는 12mm 안팎으로 맞춘다.
+HAIR_TOP = 0.9
+HAIR_SQUEEZE = 0.55
 
 
 def _squeeze_top(z: float) -> float:
@@ -632,7 +634,7 @@ class Character:
             blade(f"{name}_blade{self._strand_n}", p, d, n, length, width * 1.25, color, self.head,
                   curl=curl, thick=min(0.045, width * 0.06), hug=self._hug, lift=out,
                   twist=random.uniform(-0.15, 0.15) if twist is None else twist,
-                  wave=random.uniform(-0.05, 0.05))
+                  wave=random.uniform(-0.05, 0.05), kink=back < 0.8)
         else:
             st = strand(f"{name}_strand{self._strand_n}", p, d, n, length, width, color, self.head, curl=curl)
             st.data.materials[0] = hair_mat(color)
@@ -668,7 +670,7 @@ class Character:
         self._shell(name, hair)
         self._ring(name, rnd, pick, 10, 54, 306, (0.05, 0.35), (0.85, 0.98), (0.78, 0.9), (0.03, 0.08), 0.15)
         self._ring(name, rnd, pick, 8, 46, 314, (0.45, 0.8), (0.82, 0.95), (0.78, 0.9), (0.07, 0.13), 0.2)
-        self._ring(name, rnd, pick, 6, -180, 180, (1.0, 1.35), (0.7, 0.85), (0.75, 0.88), (0.1, 0.18), 0.25)
+        self._ring(name, rnd, pick, 8, -180, 180, (1.0, 1.4), (0.7, 0.85), (0.75, 0.88), (0.1, 0.18), 0.25)
         for side in (-1, 1):  # 얼굴 옆을 감싸는 머리
             for k in range(2):
                 self._lay(name, side * rnd.uniform(0.82, 1.02), rnd.uniform(0.5, 0.65), rnd.uniform(0.85, 0.95),
@@ -697,7 +699,7 @@ class Character:
         # 가운데층: 아래층 사이를 덮는다
         ring(6, 50, 310, (0.5, 0.8), (0.9, 1.05), (0.8, 0.92), (0.2, 0.32), 0.3)
         # 위층: 정수리에서 바깥으로 크게 뻗친다
-        ring(5, -180, 180, (1.05, 1.35), (0.7, 0.85), (0.75, 0.9), (0.14, 0.24), 0.3)
+        ring(7, -180, 180, (1.0, 1.4), (0.7, 0.85), (0.75, 0.9), (0.14, 0.24), 0.3)
         # 앞머리: 큰 덩어리 4개가 이마를 덮는다
         flow = rnd.choice((-1, 1)) * 0.28  # 한쪽으로 흐른다
         for i in range(4):
@@ -726,6 +728,8 @@ class Character:
         self._ring(name, rnd, pick, 9, 60, 300, (0.15, 0.5), (0.48, 0.58), (0.8, 0.9), (0.02, 0.05), 0.15, curl=0.3)
         self._ring(name, rnd, pick, 7, 55, 305, (0.55, 0.85), (0.5, 0.6), (0.8, 0.9), (0.02, 0.05), 0.15, curl=0.3)
         # 앞이마에서 뒤로 넘긴 덩어리 (두 겹)
+        self._ring(name, rnd, pick, 5, -66, 66, (0.55, 0.68), (0.9, 1.05), (0.8, 0.9), (0.03, 0.06), 0.12,
+                   back=(0.95, 1.0), curl=0.25)  # 이마 위 머리선을 낮게
         self._ring(name, rnd, pick, 4, -60, 60, (0.75, 0.9), (0.85, 1.0), (0.8, 0.9), (0.05, 0.1), 0.15,
                    back=(0.9, 1.0), curl=0.3)
         self._ring(name, rnd, pick, 4, -80, 80, (1.0, 1.2), (0.8, 0.95), (0.8, 0.9), (0.04, 0.08), 0.2,
@@ -743,7 +747,7 @@ class Character:
         self._ring(name, rnd, pick, 7, 55, 305, (0.6, 0.9), (0.55, 0.65), (0.8, 0.9), (0.02, 0.05), 0.15)
         self._ring(name, rnd, pick, 9, 60, 300, (0.15, 0.55), (0.52, 0.64), (0.8, 0.9), (0.02, 0.05), 0.15,
                    back=(0.4, 0.6) if pony else (0.0, 0.0), curl=0.3)
-        self._ring(name, rnd, pick, 6, -180, 180, (0.95, 1.3), (0.7, 0.85), (0.78, 0.88), (0.04, 0.09), 0.25,
+        self._ring(name, rnd, pick, 8, -180, 180, (0.95, 1.4), (0.7, 0.85), (0.78, 0.88), (0.04, 0.09), 0.25,
                    back=(0.5, 0.8) if pony else (0.0, 0.0), curl=0.3)
         for i in range(5):  # 앞머리
             az = -0.74 + (i + rnd.uniform(0.3, 0.7)) * (1.48 / 5)
