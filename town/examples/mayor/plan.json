@@ -42,18 +42,23 @@
     "hair_style": "slick"
    }
   },
-  "nari": {
+  "zzebi": {
    "pos": [
-    2.6,
-    0.4
+    2.4,
+    0.3
    ],
    "look": {
-    "shirt": "#f28b3c",
-    "inner": "#ffffff",
-    "pants": "#3a3f6b",
-    "hair": "#3c7ff2",
-    "hair_style": "ponytail",
-    "clip": "#ffd23c"
+    "body": "plush",
+    "skin": "#9a6a48",
+    "shirt": "#9a6a48",
+    "pants": "#9a6a48",
+    "shoes": "#8a5a3c",
+    "hair": null,
+    "cheek": "#e88a8a",
+    "eye": "#1a1a1a",
+    "clip": "#d8303c",
+    "tail": "#9a6a48",
+    "scale": 0.75
    }
   }
  },
@@ -70,119 +75,162 @@
     "boss": {
      "do": "nod"
     },
-    "nari": {
-     "do": "dance"
+    "zzebi": {
+     "do": "bounce",
+     "face": "happy"
     }
    },
    "sfx": "ding"
   },
   {
-   "text": "버찌 이장님이 만든 첫 번째 법. 오후 두 시에는 모두 낮잠을 잔다.",
-   "shot": "medium",
+   "text": "버찌 이장님은 마을 사람들을 너무너무 좋아함.",
+   "shot": "close",
    "focus": "beochi",
    "actors": {
     "beochi": {
-     "do": "talk",
+     "do": "bounce",
      "face": "happy"
     }
    }
   },
   {
-   "text": "두 시가 되자 마을 사람들이 그 자리에서 쿨쿨 잠들었다.",
-   "shot": "wide",
-   "focus": null,
+   "text": "아침부터 사장님한테 간식 챙겨 줌.",
+   "shot": "medium",
+   "focus": "boss",
    "actors": {
     "beochi": {
-     "do": "yawn",
-     "face": "sleepy",
-     "emote": "zzz"
+     "do": "run",
+     "to": [
+      -1.5,
+      0.3
+     ],
+     "at": "boss",
+     "face": "happy"
     },
-    "nari": {
-     "do": "yawn",
-     "face": "sleepy",
-     "emote": "zzz"
+    "boss": {
+     "do": "nod",
+     "at": "beochi"
     }
    }
   },
   {
-   "text": "그런데 일 욕심 많은 사장님만 몰래 일을 하고 있었다.",
-   "shot": "close",
-   "focus": "boss",
+   "text": "쩨비한테는 꽃 꺾어 주고, 지나가는 사람마다 꼭 안아 줌.",
+   "shot": "medium",
+   "focus": "zzebi",
+   "actors": {
+    "beochi": {
+     "do": "run",
+     "to": [
+      1.4,
+      0.2
+     ],
+     "at": "zzebi",
+     "face": "happy"
+    },
+    "zzebi": {
+     "do": "laugh",
+     "at": "beochi"
+    }
+   }
+  },
+  {
+   "text": "하루에 백 번씩 챙김 받은 사람들, 결국 이장님 피해서 숨어 버림.",
+   "shot": "wide",
+   "focus": null,
    "actors": {
     "boss": {
+     "do": "run",
+     "to": [
+      -5.5,
+      2.5
+     ]
+    },
+    "zzebi": {
+     "do": "run",
+     "to": [
+      5.5,
+      2.5
+     ]
+    },
+    "beochi": {
+     "do": "surprised",
+     "emote": "?"
+    }
+   },
+   "sfx": "whoosh"
+  },
+  {
+   "text": "텅 빈 마을에 혼자 남은 버찌, 시무룩해짐. 다들 내가 싫어진 걸까?",
+   "shot": "close",
+   "focus": "beochi",
+   "actors": {
+    "beochi": {
      "do": "walk",
      "to": [
-      -1.6,
-      0.4
+      0.0,
+      0.0
      ],
-     "look": "right",
+     "face": "sad",
      "emote": "..."
     }
    }
   },
   {
-   "text": "버찌 이장님이 눈을 번쩍 떴다. 사장님, 법을 어기셨네요!",
-   "shot": "medium",
-   "focus": "beochi",
+   "text": "그때 어디선가 사람들이 우르르 뛰어나옴.",
+   "shot": "wide",
+   "focus": null,
    "actors": {
-    "beochi": {
-     "do": "point",
-     "at": "boss",
-     "face": "angry",
-     "emote": "!"
-    },
     "boss": {
+     "do": "run",
+     "to": [
+      -1.4,
+      0.4
+     ],
+     "at": "beochi"
+    },
+    "zzebi": {
+     "do": "run",
+     "to": [
+      1.4,
+      0.3
+     ],
+     "at": "beochi"
+    },
+    "beochi": {
      "do": "surprised",
      "emote": "!"
+    }
+   },
+   "sfx": "whoosh"
+  },
+  {
+   "text": "이장님, 고마워요! 알고 보니 숨어서 몰래 깜짝 파티 준비하고 있었음.",
+   "shot": "medium",
+   "focus": null,
+   "actors": {
+    "boss": {
+     "do": "laugh",
+     "at": "beochi"
+    },
+    "zzebi": {
+     "do": "dance"
+    },
+    "beochi": {
+     "do": "cry",
+     "face": "happy"
     }
    },
    "sfx": "pop"
   },
   {
-   "text": "벌칙은 바로 이장님 옆에서 같이 낮잠 자기.",
-   "shot": "wide",
-   "focus": null,
-   "actors": {
-    "beochi": {
-     "do": "nod",
-     "face": "happy"
-    },
-    "boss": {
-     "do": "shake",
-     "face": "sad",
-     "emote": "?"
-    }
-   }
-  },
-  {
-   "text": "사장님은 투덜대다가 제일 먼저 코를 골았다.",
+   "text": "버찌, 눈물 닦고 활짝 웃음. 역시 나는 우리 마을 사람들이 너무 좋아!",
    "shot": "close",
-   "focus": "boss",
-   "actors": {
-    "boss": {
-     "do": "yawn",
-     "face": "sleepy",
-     "emote": "zzz"
-    }
-   }
-  },
-  {
-   "text": "그날부터 이 마을에서 낮잠을 제일 잘 자는 사람은 사장님이 되었다.",
-   "shot": "wide",
-   "focus": null,
+   "focus": "beochi",
    "actors": {
     "beochi": {
-     "do": "laugh",
-     "at": "boss"
-    },
-    "boss": {
-     "do": "float",
-     "height": 0.6,
-     "face": "sleepy",
-     "emote": "zzz"
-    },
-    "nari": {
-     "do": "dance"
+     "do": "jump",
+     "face": "happy",
+     "emote": "!"
     }
    },
    "sfx": "ding"

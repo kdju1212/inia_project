@@ -32,6 +32,7 @@ class Look(BaseModel):
     socks: str | None = None  # 덧신(레그워머) 색
     plush: str | None = None  # 옆에 매단 인형 색 (가방끈 포함)
     turtle: str | None = None  # 목폴라 깃 색
+    body: Literal["person", "plush"] = "person"  # plush = 인형 몸 (통통한 몸통, 동물 귀, 큰 꼬리, 리본)
     scale: float = Field(1.0, ge=0.5, le=2.0)
 
 
