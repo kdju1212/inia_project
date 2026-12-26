@@ -60,6 +60,44 @@
     "tail": "#9a6a48",
     "scale": 0.75
    }
+  },
+  "zzebi2": {
+   "pos": [
+    8.0,
+    5.0
+   ],
+   "look": {
+    "body": "plush",
+    "skin": "#9a6a48",
+    "shirt": "#9a6a48",
+    "pants": "#9a6a48",
+    "shoes": "#8a5a3c",
+    "hair": null,
+    "cheek": "#e88a8a",
+    "eye": "#1a1a1a",
+    "clip": "#d8303c",
+    "tail": "#9a6a48",
+    "scale": 0.6
+   }
+  },
+  "zzebi3": {
+   "pos": [
+    -8.0,
+    5.0
+   ],
+   "look": {
+    "body": "plush",
+    "skin": "#9a6a48",
+    "shirt": "#9a6a48",
+    "pants": "#9a6a48",
+    "shoes": "#8a5a3c",
+    "hair": null,
+    "cheek": "#e88a8a",
+    "eye": "#1a1a1a",
+    "clip": "#d8303c",
+    "tail": "#9a6a48",
+    "scale": 0.6
+   }
   }
  },
  "lines": [
@@ -94,7 +132,7 @@
    }
   },
   {
-   "text": "아침부터 사장님한테 간식 챙겨 줌.",
+   "text": "아침부터 사장님한테 치즈 챙겨 줌.",
    "shot": "medium",
    "focus": "boss",
    "actors": {
@@ -173,7 +211,7 @@
    }
   },
   {
-   "text": "그때 어디선가 사람들이 우르르 뛰어나옴.",
+   "text": "그때 어디선가 쩨비들이 우르르 뛰어나옴.",
    "shot": "wide",
    "focus": null,
    "actors": {
@@ -196,6 +234,22 @@
     "beochi": {
      "do": "surprised",
      "emote": "!"
+    },
+    "zzebi2": {
+     "do": "run",
+     "to": [
+      2.4,
+      -0.3
+     ],
+     "at": "beochi"
+    },
+    "zzebi3": {
+     "do": "run",
+     "to": [
+      -0.4,
+      -0.9
+     ],
+     "at": "beochi"
     }
    },
    "sfx": "whoosh"
@@ -216,6 +270,13 @@
      "do": "cry",
      "face": "happy",
      "look": "front"
+    },
+    "zzebi2": {
+     "do": "dance"
+    },
+    "zzebi3": {
+     "do": "jump",
+     "face": "happy"
     }
    },
    "sfx": "pop"
@@ -230,6 +291,14 @@
      "face": "happy",
      "emote": "!",
      "look": "front"
+    },
+    "zzebi2": {
+     "do": "bounce",
+     "face": "happy"
+    },
+    "zzebi3": {
+     "do": "bounce",
+     "face": "happy"
     }
    },
    "sfx": "ding"
