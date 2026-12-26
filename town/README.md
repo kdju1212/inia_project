@@ -48,7 +48,7 @@
 - 줄의 `shake: true`는 화면 흔들기 (`pop`, `boing` 효과음이면 자동)
 - **sfx** (효과음): `whoosh` 휙, `pop` 뿅, `ding` 띵, `boing` 띠용
 - **look** (생김새): `skin` `shirt` `pants` `shoes` `hair`(null이면 대머리) `hat` `cheek` `eye` 색과 `scale`(키),
-  `hair_style`(`short`/`bob` 단발), `inner`(재킷 안 셔츠 색, 있으면 깃·지퍼 달린 재킷), 꾸미기 색: `ears`(곰돌이 귀 헤드폰) `clip`(머리핀) `apron`(앞치마) `tail`(꼬리) `socks`(덧신) `plush`(옆에 매단 인형)
+  `hair_style`(`spiky` 뾰족, `bob` 둥근 단발, `slick` 빗어 넘김, `ponytail` 포니테일, `pigtails` 양갈래), `turtle`(목폴라 깃 색), `inner`(재킷 안 셔츠 색, 있으면 깃·지퍼 달린 재킷), 꾸미기 색: `ears`(곰돌이 귀 헤드폰) `clip`(머리핀) `apron`(앞치마) `tail`(꼬리) `socks`(덧신) `plush`(옆에 매단 인형)
 - 목소리: `ko-KR-SunHiNeural`(여), `ko-KR-InJoonNeural`(남), `ko-KR-HyunsuMultilingualNeural`(남)
 
 ## 직접 돌리기 (선택)

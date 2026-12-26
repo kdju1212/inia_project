@@ -1,28 +1,174 @@
 {
-  "title": "하품하면 떠오르는 마을",
-  "voice": "ko-KR-SunHiNeural",
-  "seed": 7,
-  "characters": {
-    "minsu": {"pos": [0, 0], "look": {"shirt": "#26262c", "inner": "#f4f4f4", "pants": "#2f3340", "hair": "#4a2fc0"}},
-    "boss": {"pos": [-2.6, 0.6], "look": {"shirt": "#3d5f9e", "inner": "#f4f4f4", "pants": "#2c2c34", "hair": "#d8d8e0", "scale": 1.08}},
-    "nari": {"pos": [2.6, 0.4], "look": {"shirt": "#e86f9a", "inner": "#ffffff", "pants": "#5a4a7a", "hair": "#ff9ec2", "hair_style": "bob", "cheek": "#ff9a9a"}}
+ "title": "하품하면 떠오르는 마을",
+ "voice": "ko-KR-SunHiNeural",
+ "seed": 7,
+ "characters": {
+  "minsu": {
+   "pos": [
+    0,
+    0
+   ],
+   "look": {
+    "shirt": "#26262c",
+    "inner": "#f4f4f4",
+    "pants": "#2f3340",
+    "hair": "#4a2fc0"
+   }
   },
-  "lines": [
-    {"text": "이 마을에서는 하품을 하면 몸이 둥실 떠오른다.", "shot": "wide", "focus": null,
-     "actors": {"minsu": {"do": "bounce"}, "boss": {"do": "nod"}, "nari": {"do": "dance"}}},
-    {"text": "그래서 다들 아침마다 졸음을 꾹 참는다.", "shot": "medium", "focus": "boss",
-     "actors": {"boss": {"do": "shake", "face": "angry", "emote": "zzz"}, "nari": {"do": "shake", "face": "sleepy"}}},
-    {"text": "그런데 첫 출근한 민수가 크게 하품을 해 버렸다!", "shot": "close", "focus": "minsu",
-     "actors": {"minsu": {"do": "yawn", "emote": "zzz"}}, "sfx": "whoosh"},
-    {"text": "민수가 하늘로 둥실둥실 떠올랐다.", "shot": "medium", "focus": "minsu",
-     "actors": {"minsu": {"do": "float", "height": 3.2, "emote": "!"}, "boss": {"do": "surprised", "emote": "!"},
-                "nari": {"do": "surprised", "emote": "?"}}, "sfx": "pop"},
-    {"text": "사장님이 소리쳤다. 민수야, 빨리 내려와!", "shot": "wide", "focus": null,
-     "actors": {"boss": {"do": "point", "face": "angry", "at": "minsu"}, "nari": {"do": "jump"}}, "sfx": "ding"},
-    {"text": "민수는 쿵 하고 바닥에 떨어졌다.", "shot": "medium", "focus": "minsu",
-     "actors": {"minsu": {"do": "land"}, "boss": {"do": "run", "to": [-2.0, 0.5], "at": "minsu"},
-                "nari": {"do": "run", "to": [2.1, 0.4]}}, "sfx": "boing"},
-    {"text": "그래도 민수는 웃으며 말했다. 오늘 출근 완료!", "shot": "close", "focus": "minsu",
-     "actors": {"minsu": {"do": "laugh"}, "boss": {"do": "cry", "at": "minsu"}, "nari": {"do": "spin"}}, "sfx": "ding"}
-  ]
+  "boss": {
+   "pos": [
+    -2.6,
+    0.6
+   ],
+   "look": {
+    "shirt": "#3d5f9e",
+    "inner": "#f4f4f4",
+    "pants": "#2c2c34",
+    "hair": "#d8d8e0",
+    "scale": 1.08,
+    "hair_style": "slick"
+   }
+  },
+  "nari": {
+   "pos": [
+    2.6,
+    0.4
+   ],
+   "look": {
+    "shirt": "#e86f9a",
+    "inner": "#ffffff",
+    "pants": "#5a4a7a",
+    "hair": "#ff9ec2",
+    "hair_style": "pigtails",
+    "cheek": "#ff9a9a"
+   }
+  }
+ },
+ "lines": [
+  {
+   "text": "이 마을에서는 하품을 하면 몸이 둥실 떠오른다.",
+   "shot": "wide",
+   "focus": null,
+   "actors": {
+    "minsu": {
+     "do": "bounce"
+    },
+    "boss": {
+     "do": "nod"
+    },
+    "nari": {
+     "do": "dance"
+    }
+   }
+  },
+  {
+   "text": "그래서 다들 아침마다 졸음을 꾹 참는다.",
+   "shot": "medium",
+   "focus": "boss",
+   "actors": {
+    "boss": {
+     "do": "shake",
+     "face": "angry",
+     "emote": "zzz"
+    },
+    "nari": {
+     "do": "shake",
+     "face": "sleepy"
+    }
+   }
+  },
+  {
+   "text": "그런데 첫 출근한 민수가 크게 하품을 해 버렸다!",
+   "shot": "close",
+   "focus": "minsu",
+   "actors": {
+    "minsu": {
+     "do": "yawn",
+     "emote": "zzz"
+    }
+   },
+   "sfx": "whoosh"
+  },
+  {
+   "text": "민수가 하늘로 둥실둥실 떠올랐다.",
+   "shot": "medium",
+   "focus": "minsu",
+   "actors": {
+    "minsu": {
+     "do": "float",
+     "height": 3.2,
+     "emote": "!"
+    },
+    "boss": {
+     "do": "surprised",
+     "emote": "!"
+    },
+    "nari": {
+     "do": "surprised",
+     "emote": "?"
+    }
+   },
+   "sfx": "pop"
+  },
+  {
+   "text": "사장님이 소리쳤다. 민수야, 빨리 내려와!",
+   "shot": "wide",
+   "focus": null,
+   "actors": {
+    "boss": {
+     "do": "point",
+     "face": "angry",
+     "at": "minsu"
+    },
+    "nari": {
+     "do": "jump"
+    }
+   },
+   "sfx": "ding"
+  },
+  {
+   "text": "민수는 쿵 하고 바닥에 떨어졌다.",
+   "shot": "medium",
+   "focus": "minsu",
+   "actors": {
+    "minsu": {
+     "do": "land"
+    },
+    "boss": {
+     "do": "run",
+     "to": [
+      -2.0,
+      0.5
+     ],
+     "at": "minsu"
+    },
+    "nari": {
+     "do": "run",
+     "to": [
+      2.1,
+      0.4
+     ]
+    }
+   },
+   "sfx": "boing"
+  },
+  {
+   "text": "그래도 민수는 웃으며 말했다. 오늘 출근 완료!",
+   "shot": "close",
+   "focus": "minsu",
+   "actors": {
+    "minsu": {
+     "do": "laugh"
+    },
+    "boss": {
+     "do": "cry",
+     "at": "minsu"
+    },
+    "nari": {
+     "do": "spin"
+    }
+   },
+   "sfx": "ding"
+  }
+ ]
 }

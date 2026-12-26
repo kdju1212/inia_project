@@ -24,13 +24,14 @@ class Look(BaseModel):
     cheek: str | None = None  # 볼터치 색 (비우면 없음)
     inner: str | None = None  # 재킷 안에 입은 셔츠 색 (있으면 앞이 열린 재킷 + 지퍼 + 깃)
     eye: str = "#151515"
-    hair_style: Literal["short", "bob"] = "short"
+    hair_style: Literal["short", "spiky", "bob", "slick", "ponytail", "pigtails"] = "spiky"
     ears: str | None = None  # 곰돌이 귀 헤드폰 색
     clip: str | None = None  # 앞머리 핀 색
     apron: str | None = None  # 앞치마 색
     tail: str | None = None  # 다람쥐 꼬리 색
     socks: str | None = None  # 덧신(레그워머) 색
-    plush: str | None = None  # 옆에 매단 인형 색
+    plush: str | None = None  # 옆에 매단 인형 색 (가방끈 포함)
+    turtle: str | None = None  # 목폴라 깃 색
     scale: float = Field(1.0, ge=0.5, le=2.0)
 
 

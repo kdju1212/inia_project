@@ -105,16 +105,21 @@ def cyl(name: str, radius: float, depth: float, loc: tuple[float, float, float],
 
 
 def spike(name: str, base: Vector, direction: Vector, length: float, radius: float, color: str,
-          parent: bpy.types.Object | None = None) -> bpy.types.Object:
+          parent: bpy.types.Object | None = None, soft: bool = False) -> bpy.types.Object:
     """뾰족한 머리카락 한 가닥: 밑면이 base에 있고 direction 쪽으로 뻗는다."""
     d = direction.normalized()
     center = base + d * (length / 2)
-    bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=radius, radius2=0.0, depth=length, location=tuple(center))
+    bpy.ops.mesh.primitive_cone_add(vertices=10 if soft else 4, radius1=radius, radius2=0.0 if not soft else radius * 0.15,
+                                    depth=length, location=tuple(center))
     obj = bpy.context.active_object
     obj.name = name
     obj.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
-    obj.scale = (1.0, 0.55, 1.0)
-    return _finish(obj, tuple(center), color, parent, 0.0, 0.55)
+    obj.scale = (1.0, 0.55 if not soft else 0.7, 1.0)
+    o = _finish(obj, tuple(center), color, parent, 0.0, 0.55)
+    if not soft:
+        for poly in o.data.polygons:
+            poly.use_smooth = False
+    return o
 
 
 def blob(name: str, radius: float, loc: tuple[float, float, float], color: str,
@@ -152,7 +157,7 @@ def empty(name: str, loc: tuple[float, float, float], parent: bpy.types.Object |
 DEFAULT_LOOK = {"skin": "#f6c7a1", "shirt": "#f2b134", "pants": "#3a3f4b", "shoes": "#ffffff",
                 "hair": "#3b2a1f", "hat": None, "cheek": None, "scale": 1.0, "inner": None,
                 "hair_style": "short", "ears": None, "clip": None, "apron": None, "tail": None, "socks": None,
-                "plush": None, "eye": "#151515"}
+                "plush": None, "eye": "#151515", "turtle": None}
 
 
 class Character:
@@ -190,7 +195,11 @@ class Character:
         if lk.get("apron"):
             box(f"{name}_apron", (0.66, 0.04, 0.95), (0, -0.28, 0.2), lk["apron"], self.torso, 0.03)
             box(f"{name}_apronstrap", (0.66, 0.04, 0.08), (0, -0.28, 0.72), lk["apron"], self.torso, 0.02)
+        if lk.get("turtle"):
+            cyl(f"{name}_turtle", 0.36, 0.22, (0, 0, 1.0), lk["turtle"], self.torso, bevel=0.06)
         if lk.get("plush"):
+            strap = box(f"{name}_strap", (0.07, 0.03, 1.15), (0.08, -0.275, 0.5), shade(lk["plush"], 0.85), self.torso, 0.01)
+            strap.rotation_euler = (0, -0.62, 0)
             box(f"{name}_plush", (0.3, 0.24, 0.34), (0.42, -0.34, 0.12), lk["plush"], self.torso, 0.1)
             for side, x in (("L", 0.34), ("R", 0.5)):
                 box(f"{name}_plushear{side}", (0.08, 0.06, 0.08), (x, -0.34, 0.31), lk["plush"], self.torso, 0.03)
@@ -213,7 +222,9 @@ class Character:
             # 둥근 원통 머리
             cyl(f"{name}_headmesh", 0.52, 0.92, (0, 0, 0.5), lk["skin"], self.head, bevel=0.2)
             if lk.get("hair"):
-                self._spiky_hair(name, lk)
+                style = lk.get("hair_style") or "spiky"
+                {"bob": self._bob_hair, "slick": self._slick_hair, "ponytail": self._tail_hair,
+                 "pigtails": self._tail_hair}.get(style, self._spiky_hair)(name, lk)
         else:
             box(f"{name}_headmesh", (0.98, 0.9, 0.9), (0, 0, 0.5), lk["skin"], self.head, 0.18)
             if lk.get("hair"):
@@ -293,6 +304,71 @@ class Character:
         self.z = 0.0
         self.face = 0.0  # 몸 방향 (라디안, 0 = 카메라 쪽)
         self.down = False  # 넘어져 있는지
+
+    def _smooth_blob(self, name: str, r: float, loc: tuple[float, float, float], color: str,
+                     squash: float = 1.0, scale_x: float = 1.0, scale_y: float = 1.0) -> bpy.types.Object:
+        obj = blob(name, r, loc, color, self.head, squash=squash)
+        obj.scale = (scale_x, scale_y, 1.0)
+        for poly in obj.data.polygons:
+            poly.use_smooth = True
+        return obj
+
+    def _bob_hair(self, name: str, lk: dict) -> None:
+        """둥글고 부드러운 단발: 볼륨 있는 덮개, 턱까지 오는 옆머리, 옆으로 흐르는 앞머리, 바보털."""
+        rnd = random.Random(self.seed)
+        hair = lk["hair"]
+        dark = shade(hair, 0.85)
+        self._smooth_blob(f"{name}_bobtop", 0.64, (0, 0.06, 0.86), hair, squash=0.62)
+        self._smooth_blob(f"{name}_bobback", 0.6, (0, 0.2, 0.5), hair, squash=0.95, scale_y=0.85)
+        n = 0
+
+        def lock(base: tuple[float, float, float], d: tuple[float, float, float], length: float, radius: float,
+                 color: str) -> None:
+            nonlocal n
+            spike(f"{name}_lock{n}", Vector(base), Vector(d), length, radius, color, self.head, soft=True)
+            n += 1
+
+        # 옆머리: 턱까지 내려오다 끝이 살짝 안으로
+        for side in (-1, 1):
+            lock((0.5 * side, -0.12, 0.85), (0.12 * side, -0.15, -1.0), 0.72, 0.17, hair)
+            lock((0.54 * side, 0.12, 0.85), (0.1 * side, 0.05, -1.0), 0.75, 0.2, dark)
+            lock((0.42 * side, 0.4, 0.85), (0.08 * side, 0.15, -1.0), 0.7, 0.2, hair)
+        # 앞머리: 한쪽으로 흐르게
+        for i, x in enumerate((-0.38, -0.2, -0.02, 0.16, 0.34)):
+            lock((x, -0.44, 1.02), (0.28 + rnd.uniform(-0.05, 0.05), -0.32, -0.9), rnd.uniform(0.34, 0.42), 0.14,
+                 hair if i % 2 else dark)
+        # 바보털
+        lock((0.05, 0.0, 1.22), (0.3, -0.4, 0.6), 0.32, 0.05, hair)
+
+    def _slick_hair(self, name: str, lk: dict) -> None:
+        """단정하게 빗어 넘긴 가르마 머리."""
+        hair = lk["hair"]
+        dark = shade(hair, 0.85)
+        self._smooth_blob(f"{name}_slicktop", 0.6, (0, 0.06, 0.84), hair, squash=0.55)
+        self._smooth_blob(f"{name}_slickback", 0.55, (0, 0.18, 0.62), hair, squash=0.7, scale_y=0.9)
+        # 가르마 쪽으로 올라간 앞머리 물결
+        self._smooth_blob(f"{name}_wave", 0.36, (-0.14, -0.26, 1.06), dark, squash=0.55, scale_x=1.25)
+        for side in (-1, 1):
+            spike(f"{name}_side{side}", Vector((0.5 * side, 0.0, 0.8)), Vector((0.05 * side, 0.1, -1.0)), 0.3, 0.14,
+                  hair, self.head, soft=True)
+
+    def _tail_hair(self, name: str, lk: dict) -> None:
+        """포니테일(뒤로 하나) 또는 양갈래(옆으로 둘)."""
+        hair = lk["hair"]
+        dark = shade(hair, 0.85)
+        tie = lk.get("clip") or "#ff5d8f"
+        self._smooth_blob(f"{name}_tailtop", 0.61, (0, 0.06, 0.86), hair, squash=0.58)
+        self._smooth_blob(f"{name}_tailback", 0.55, (0, 0.2, 0.6), hair, squash=0.75, scale_y=0.85)
+        for i, x in enumerate((-0.3, -0.1, 0.1, 0.3)):
+            spike(f"{name}_fringe{i}", Vector((x, -0.44, 1.02)), Vector((x * 0.3, -0.3, -0.95)), 0.3, 0.15,
+                  hair if i % 2 else dark, self.head, soft=True)
+        roots = [(0.0, 0.58, 0.95)] if lk.get("hair_style") == "ponytail" else [(-0.55, 0.1, 0.92), (0.55, 0.1, 0.92)]
+        for k, (x, y, z) in enumerate(roots):
+            out = 0.0 if x == 0 else math.copysign(0.25, x)
+            box(f"{name}_tie{k}", (0.2, 0.2, 0.14), (x, y, z), tie, self.head, 0.05)
+            for j, (dz, r) in enumerate(((-0.25, 0.2), (-0.55, 0.18), (-0.82, 0.13))):
+                self._smooth_blob(f"{name}_tail{k}_{j}", r, (x + out * (j + 1) * 0.5, y + 0.08 * (j + 1), z + dz),
+                                  hair if j % 2 == 0 else dark, squash=1.4)
 
     def _spiky_hair(self, name: str, lk: dict) -> None:
         """여러 가닥의 뾰족한 머리카락. bob이면 옆·뒤가 턱까지 내려온다."""
