@@ -255,26 +255,49 @@ def blade(name: str, base: Vector, d: Vector, n: Vector, length: float, width: f
     normals: list[Vector] = []
     spine_off: list[float] = []
     stack = random.uniform(0.0, 0.05)  # 덩어리마다 살짝 다른 높이 → 겹이 생긴다
-    # 꺾임: 중간쯤에서 가닥이 꺾여 바깥·옆으로 튄다 (곧게 뻗지 않게)
-    kink_at = random.uniform(0.42, 0.62)
-    kink_out = min(0.5, 0.1 + lift * 1.6)
-    ks = min(0.45, 0.18 + lift * 1.2)
-    kink_side = random.choice((-1, 1)) * random.uniform(ks * 0.5, ks)
+    # ㄱ자 꺾임: 뿌리에서 머리 밖으로 뻗어 나가다가(ㅡ) 꺾여서 아래로 떨어진다(ㅣ)
+    kink_at = random.uniform(0.28, 0.45)
+    rise = min(0.7, 0.22 + lift * 1.8)  # 앞부분이 머리에서 멀어지는 기울기
+    kink_side = random.uniform(-0.25, 0.25)
+    down = Vector((0, 0, -1))
+    pk = nk = None
     for i in range(segs + 1):
         t = i / segs
         raw = (base + d * (length * t) + side0 * (curl * 0.2 * length * t * t)
                + side0 * (wave * length * math.sin(math.pi * 1.5 * t) * t))
-        if hug is not None:
-            sp, sn = hug(raw)
-            after = max(0.0, t - kink_at) * length
-            off = thick * 0.5 + 0.012 + stack + lift * 0.3 * length * t * t + after * kink_out
-            spine_off.append(off)
-            spine.append(sp + sn * off + side0 * (after * kink_side))
+        base_off = thick * 0.5 + 0.012 + stack
+        if t <= kink_at + 1e-6 or pk is None:
+            if hug is not None:
+                sp, sn = hug(raw)
+                off = base_off + rise * length * t
+                pt = sp + sn * off
+            else:
+                sn = n.normalized()
+                off = 0.0
+                pt = raw + sn * (rise * length * t)
+            if t <= kink_at + 1e-6:
+                pk, nk, dk = pt, sn, d
+            spine.append(pt)
             normals.append(sn)
-        else:
-            after = max(0.0, t - kink_at) * length
-            spine.append(raw + n.normalized() * (after * kink_out * 0.6) + side0 * (after * kink_side))
-            normals.append(n.normalized())
+            spine_off.append(off)
+            continue
+        after = (t - kink_at) * length
+        horiz = Vector((nk.x, nk.y, 0))
+        horiz = horiz.normalized() if horiz.length > 1e-4 else Vector((0, 0, 0))
+        fall = (down * 0.75 + dk * 0.25 + horiz * 0.2).normalized()
+        pt = pk + fall * after + side0 * (after * kink_side) + nk * (after * 0.08)
+        sn = nk
+        off = 0.0
+        if hug is not None:  # 떨어지는 부분이 머리 속으로 들어가지 않게
+            sp, sn2 = hug(pt)
+            off = (pt - sp).dot(sn2)
+            if off < base_off:
+                pt = sp + sn2 * base_off
+                off = base_off
+            sn = sn2
+        spine.append(pt)
+        normals.append(sn)
+        spine_off.append(off)
     verts: list[tuple[float, float, float]] = []
     faces: list[tuple[int, ...]] = []
     ring = 4  # 양 끝 + 가운데 등선 → 각진 납작한 판
