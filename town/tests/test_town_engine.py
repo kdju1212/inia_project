@@ -107,3 +107,13 @@ def test_plan_style_defaults_to_avatar() -> None:
     plan = Plan.model_validate({"title": "t", "characters": {"a": {}}, "lines": [{"text": "x"}]})
     assert plan.style == "avatar"
     assert plan.characters["a"].look.cheek is None
+
+
+def test_part_ranges_cover_every_frame_once() -> None:
+    from town.engine.render import part_ranges
+
+    ranges = part_ranges(1386, 4)
+    assert ranges[0][0] == 0 and ranges[-1][1] == 1386
+    assert all(ranges[k][1] + 1 == ranges[k + 1][0] for k in range(3))
+    assert max(b - a for a, b in ranges) - min(b - a for a, b in ranges) <= 1
+    assert part_ranges(2, 8) == [(0, 0), (1, 1), (2, 2)]

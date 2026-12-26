@@ -2,6 +2,7 @@
 
     python -m town.engine.render town/examples/demo/plan.json --out /tmp/town_demo
     python -m town.engine.render town/examples/demo/plan.json --out /tmp/town_demo --preview   # 절반 크기, 빠르게
+    # 여러 컴퓨터가 나눠 그리기: --stage prepare → (조각마다) --stage part --part K --parts N → --stage finish --parts N
 
 순서: 줄마다 음성(edge-tts) → 줄 시작/끝 시간 → 블렌더로 무음 영상 → 내레이션·효과음 섞기 → 자막 입히기 → 음량 맞춤.
 TOWN_MOCK=1 이면 음성은 무음(길이만 어림)으로 만든다. 비용은 0원 (유료 API를 쓰지 않는다).
@@ -130,18 +131,29 @@ def find_blender() -> str:
     return path
 
 
-def render(plan_path: Path, out_dir: Path, preview: bool = False, engine: str = "EEVEE",
-           samples: int | None = None) -> Path:
-    plan = Plan.model_validate_json(plan_path.read_text(encoding="utf-8"))
+def _work_dirs(out_dir: Path) -> tuple[Path, Path]:
     out_dir = out_dir.resolve()
     if REPO_ROOT in out_dir.parents or out_dir == REPO_ROOT:
         if TOWN_DIR / "output" not in [out_dir, *out_dir.parents]:
             raise SystemExit("--out 은 저장소 밖이나 town/output/ 아래여야 합니다")
     work = out_dir / "work"
     work.mkdir(parents=True, exist_ok=True)
-    started = time.time()
+    return out_dir, work
 
-    # 1) 음성
+
+def part_ranges(total_frames: int, parts: int) -> list[tuple[int, int]]:
+    """프레임 0..total_frames(끝 포함)를 parts 조각으로 고르게 나눈다. 조각마다 (시작, 끝), 끝 포함."""
+    count = total_frames + 1
+    parts = max(1, min(parts, count))
+    cuts = [round(k * count / parts) for k in range(parts + 1)]
+    return [(cuts[k], cuts[k + 1] - 1) for k in range(parts)]
+
+
+def prepare(plan_path: Path, out_dir: Path, preview: bool = False, engine: str = "EEVEE",
+            samples: int | None = None) -> Path:
+    """1단계: 줄마다 음성, 줄 시간, 블렌더 작업 파일(job.json), 소리 섞기, 자막. 결과는 out/work 에."""
+    plan = Plan.model_validate_json(plan_path.read_text(encoding="utf-8"))
+    out_dir, work = _work_dirs(out_dir)
     voice_files, durations = [], []
     for i, line in enumerate(plan.lines, start=1):
         path = work / f"line{i:02d}.mp3"
@@ -149,61 +161,110 @@ def render(plan_path: Path, out_dir: Path, preview: bool = False, engine: str = 
         voice_files.append(path)
     timings, total = line_timings(durations)
     logger.info("음성 %d줄, 전체 %.1f초 (%s)", len(timings), total, "목" if tts.is_mock() else "edge-tts")
-
-    # 2) 블렌더
     # 그래픽카드 없는 서버에서 빠르게: 720x1280으로 그리고 마지막에 1080x1920으로 키운다
     width, height = (540, 960) if preview else (720, 1280)
     final_w, final_h = (540, 960) if preview else (1080, 1920)
     job = {"plan": plan.model_dump(mode="json"), "lines": timings, "total": total, "fps": FPS,
-           "width": width, "height": height, "engine": engine,
-           "samples": samples or (2 if preview else 4), "out": str(work / "video.mp4")}
+           "width": width, "height": height, "final_width": final_w, "final_height": final_h, "engine": engine,
+           "samples": samples or (2 if preview else 4), "out": str(work / "video.mp4"),
+           "voice": "mock" if tts.is_mock() else plan.voice}
     job_path = work / "job.json"
     job_path.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
-    log = work / "blender.log"
+    sfx = [(tm["start"], line.sfx) for line, tm in zip(plan.lines, timings) if line.sfx]
+    mix_audio(voice_files, timings, sfx, total, work)
+    chunks = [c for line, tm in zip(plan.lines, timings) for c in caption_chunks(line.text, tm["start"], tm["end"])]
+    write_ass(chunks, work / "captions.ass", final_w, final_h)
+    (out_dir / "captions.srt").write_text(
+        "".join(f"{i}\n{_ass_time(s).replace('.', ',')}0 --> {_ass_time(e).replace('.', ',')}0\n{t}\n\n"
+                for i, (s, e, t) in enumerate(chunks, start=1)), encoding="utf-8")
+    return job_path
+
+
+def render_frames(out_dir: Path, part: int | None = None, parts: int = 1) -> Path:
+    """2단계: 블렌더로 무음 영상. part를 주면 그 조각의 프레임만 그려 work/part_<번호>.mp4 로 쓴다."""
+    out_dir, work = _work_dirs(out_dir)
+    job = json.loads((work / "job.json").read_text(encoding="utf-8"))
+    name = "video" if part is None else f"part_{part}"
+    if part is not None:
+        total_frames = max(1, round(float(job["total"]) * int(job["fps"])))
+        job["frame_start"], job["frame_end"] = part_ranges(total_frames, parts)[part]
+    target = work / f"{name}.mp4"
+    job["out"] = str(target)
+    job_path = work / f"job_{name}.json"
+    job_path.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
+    log = work / f"blender_{name}.log"
+    started = time.time()
     with log.open("w", encoding="utf-8") as fh:
         result = subprocess.run([find_blender(), "-b", "--factory-startup", "--python-exit-code", "1",
                                  "-P", str(BLENDER_SCRIPT), "--",
                                  "--job", str(job_path)], stdout=fh, stderr=subprocess.STDOUT)
-    if result.returncode != 0 or not (work / "video.mp4").exists():
+    if result.returncode != 0 or not target.exists():
         tail = [ln for ln in log.read_text(encoding="utf-8", errors="replace").splitlines() if not ln.startswith("Fra:")]
         logger.error("블렌더 로그 끝부분:\n%s", "\n".join(tail[-40:]))
         raise SystemExit(f"블렌더 렌더 실패 (exit {result.returncode}). 로그: {log}")
-    logger.info("렌더 완료 %.0f초", time.time() - started)
+    logger.info("렌더 완료 %s %.0f초", name, time.time() - started)
+    return target
 
-    # 3) 소리 + 자막
-    sfx = [(tm["start"], line.sfx) for line, tm in zip(plan.lines, timings) if line.sfx]
-    audio = mix_audio(voice_files, timings, sfx, total, work)
-    chunks = [c for line, tm in zip(plan.lines, timings) for c in caption_chunks(line.text, tm["start"], tm["end"])]
-    ass = work / "captions.ass"
-    write_ass(chunks, ass, final_w, final_h)
-    srt = out_dir / "captions.srt"
-    srt.write_text("".join(f"{i}\n{_ass_time(s).replace('.', ',')}0 --> {_ass_time(e).replace('.', ',')}0\n{t}\n\n"
-                           for i, (s, e, t) in enumerate(chunks, start=1)), encoding="utf-8")
+
+def finish(out_dir: Path, parts: int | None = None, started: float | None = None) -> Path:
+    """3단계: (조각이 있으면 이어 붙이고) 소리와 자막을 입혀 out.mp4, summary.json."""
+    out_dir, work = _work_dirs(out_dir)
+    job = json.loads((work / "job.json").read_text(encoding="utf-8"))
+    video = work / "video.mp4"
+    if parts:
+        listing = work / "parts.txt"
+        listing.write_text("".join(f"file '{(work / f'part_{k}.mp4').as_posix()}'\n" for k in range(parts)),
+                           encoding="utf-8")
+        run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(listing),
+             "-c", "copy", str(video)])
+    final_w, final_h = int(job["final_width"]), int(job["final_height"])
+    ass_arg = str(work / "captions.ass").replace("\\", "/").replace(":", "\\:")
     final = out_dir / "out.mp4"
-    ass_arg = str(ass).replace("\\", "/").replace(":", "\\:")
-    run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(work / "video.mp4"), "-i", str(audio),
+    run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-i", str(work / "audio.wav"),
          "-vf", f"scale={final_w}:{final_h}:flags=lanczos,subtitles='{ass_arg}'", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
          "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
          "-c:a", "aac", "-b:a", "192k", "-shortest", str(final)])
-    summary = {"title": plan.title, "seconds": total, "lines": len(plan.lines), "width": final_w, "height": final_h,
-               "render_size": f"{width}x{height}",
-               "engine": engine, "voice": "mock" if tts.is_mock() else plan.voice,
-               "elapsed_seconds": round(time.time() - started), "cost_usd": 0}
+    summary = {"title": job["plan"]["title"], "seconds": job["total"], "lines": len(job["lines"]),
+               "width": final_w, "height": final_h, "render_size": f"{job['width']}x{job['height']}",
+               "engine": job["engine"], "voice": job.get("voice"), "parts": parts or 1,
+               "elapsed_seconds": round(time.time() - started) if started else None, "cost_usd": 0}
     (out_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
-    logger.info("완성: %s (%.1f초 영상, %d초 걸림)", final, total, summary["elapsed_seconds"])
+    logger.info("완성: %s (%.1f초 영상)", final, job["total"])
     return final
+
+
+def render(plan_path: Path, out_dir: Path, preview: bool = False, engine: str = "EEVEE",
+           samples: int | None = None) -> Path:
+    """한 번에 끝까지 (한 컴퓨터에서)."""
+    started = time.time()
+    prepare(plan_path, out_dir, preview, engine, samples)
+    render_frames(out_dir)
+    return finish(out_dir, started=started)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("plan", type=Path)
+    parser.add_argument("plan", type=Path, nargs="?")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--preview", action="store_true", help="절반 크기, 적은 샘플로 빠르게")
     parser.add_argument("--engine", choices=["EEVEE", "CYCLES"], default="EEVEE")
     parser.add_argument("--samples", type=int, default=None)
+    parser.add_argument("--stage", choices=["all", "prepare", "part", "finish"], default="all",
+                        help="나눠 그리기: prepare(음성·자막) → part(조각마다 따로) → finish(이어 붙이기)")
+    parser.add_argument("--part", type=int, default=0, help="--stage part: 몇 번째 조각 (0부터)")
+    parser.add_argument("--parts", type=int, default=4, help="조각 수")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    render(args.plan, args.out, args.preview, args.engine, args.samples)
+    if args.stage in ("all", "prepare") and args.plan is None:
+        parser.error("plan.json 경로가 필요합니다")
+    if args.stage == "all":
+        render(args.plan, args.out, args.preview, args.engine, args.samples)
+    elif args.stage == "prepare":
+        prepare(args.plan, args.out, args.preview, args.engine, args.samples)
+    elif args.stage == "part":
+        render_frames(args.out, args.part, args.parts)
+    else:
+        finish(args.out, args.parts)
     return 0
 
 
