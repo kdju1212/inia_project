@@ -257,7 +257,7 @@ def blade(name: str, base: Vector, d: Vector, n: Vector, length: float, width: f
     stack = random.uniform(0.0, 0.05)  # 덩어리마다 살짝 다른 높이 → 겹이 생긴다
     # ㄱ자 꺾임: 뿌리에서 머리 밖으로 뻗어 나가다가(ㅡ) 꺾여서 아래로 떨어진다(ㅣ)
     kink_at = random.uniform(0.28, 0.45)
-    rise = min(0.7, 0.22 + lift * 1.8)  # 앞부분이 머리에서 멀어지는 기울기
+    rise = min(0.5, 0.15 + lift * 1.3)  # 앞부분이 머리에서 멀어지는 기울기
     kink_side = random.uniform(-0.25, 0.25)
     down = Vector((0, 0, -1))
     pk = nk = None
@@ -612,7 +612,7 @@ class Character:
         self._strand_n = getattr(self, "_strand_n", 0) + 1
         if sharp:
             blade(f"{name}_blade{self._strand_n}", p, d, n, length, width * 1.25, color, self.head,
-                  curl=curl, thick=min(0.1, width * 0.14), hug=self._hug, lift=out,
+                  curl=curl, thick=min(0.045, width * 0.06), hug=self._hug, lift=out,
                   twist=random.uniform(-0.15, 0.15) if twist is None else twist,
                   wave=random.uniform(-0.05, 0.05))
         else:
@@ -745,7 +745,7 @@ class Character:
                 rad = Vector((math.cos(ang), math.sin(ang), 0))
                 dj = (d.normalized() + rad * rnd.uniform(0.06, 0.16)).normalized()
                 blade(f"{name}_bunch{k}_{j}", root + rad * 0.07 - Vector((0, 0, 0.04)), dj, rad,
-                      rnd.uniform(0.85, 1.05), rnd.uniform(0.6, 0.7), pick(), self.head, thick=0.1,
+                      rnd.uniform(0.85, 1.05), rnd.uniform(0.6, 0.7), pick(), self.head, thick=0.045,
                       curl=rnd.uniform(-0.5, 0.5), twist=rnd.uniform(-0.2, 0.2), wave=rnd.uniform(-0.05, 0.05))
 
     def head_world(self) -> Vector:
