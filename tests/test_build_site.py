@@ -87,3 +87,27 @@ def test_clip_test_page_lists_clip_test_releases(tmp_path: Path):
     page = (out / "ai.html").read_text(encoding="utf-8")
     assert "https://x/v2.mp4" in page and "https://x/s1.png" in page and "비용 $0.85" in page
     assert 'href="ai.html"' in (out / "index.html").read_text(encoding="utf-8")
+
+
+def test_town_page_lists_town_releases(tmp_path: Path):
+    import json
+
+    from scripts.build_site import load_town_videos
+
+    archive = tmp_path / "archive.jsonl"
+    rows = [
+        {"tag_name": "town-29", "name": "마을 이야기 29: 인사", "published_at": "2026-12-26T07:40:00Z",
+         "html_url": "https://x/t29", "assets": [
+             {"name": "out.mp4", "browser_download_url": "https://x/t29.mp4"},
+             {"name": "captions.srt", "browser_download_url": "https://x/t29.srt"}]},
+        {"tag_name": "town-28", "name": "마을 이야기 28", "published_at": "2026-12-26T07:10:00Z", "assets": []},
+        {"tag_name": "clip-test-2", "name": "AI 영상 시험 2", "assets": []},
+    ]
+    archive.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    videos = load_town_videos(archive)
+    assert [v["tag"] for v in videos] == ["town-29", "town-28"]
+    out = tmp_path / "_site"
+    build(out, tmp_path / "missing", town_videos=videos)
+    page = (out / "town.html").read_text(encoding="utf-8")
+    assert "https://x/t29.mp4" in page and "https://x/t29.srt" in page and "마을 이야기 28" in page
+    assert 'href="town.html"' in (out / "index.html").read_text(encoding="utf-8")
