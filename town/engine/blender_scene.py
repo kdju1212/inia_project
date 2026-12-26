@@ -245,7 +245,7 @@ def hair_mat(color: str) -> bpy.types.Material:
 
 def blade(name: str, base: Vector, d: Vector, n: Vector, length: float, width: float, color: str,
           parent: bpy.types.Object | None = None, curl: float = 0.0, thick: float = 0.12,
-          hug=None, lift: float = 0.15, segs: int = 8) -> bpy.types.Object:
+          hug=None, lift: float = 0.15, segs: int = 8, twist: float = 0.0) -> bpy.types.Object:
     """머리카락 덩어리 하나. 뿌리는 넓고 두껍고 끝으로 갈수록 가늘어지며 뾰족해진다.
     hug(점) -> (두상 표면 점, 바깥 방향)을 주면 덩어리가 두상을 따라 휘고, 끝만 lift만큼 뜬다.
     curl은 옆으로 휘는 정도. 단면은 렌즈 모양(가운데가 볼록)."""
@@ -272,13 +272,17 @@ def blade(name: str, base: Vector, d: Vector, n: Vector, length: float, width: f
         tan = (spine[i + 1] - spine[i]).normalized()
         nn = (normals[i] - tan * normals[i].dot(tan)).normalized()
         bb = tan.cross(nn).normalized()
-        w = width * 0.5 * (1.0 - 0.9 * t ** 1.4)
-        th = thick * 0.5 * (1.0 - 0.65 * t)
+        # 뿌리에서 살짝 넓어졌다가 끝으로 뾰족하게 (잎 모양)
+        w = width * 0.5 * (0.85 + 0.6 * t * (1 - t)) * (1.0 - t ** 1.3)
+        th = thick * 0.5 * (1.0 - 0.7 * t)
+        if twist:
+            tw = twist * t
+            bb, nn = (bb * math.cos(tw) + nn * math.sin(tw)), (nn * math.cos(tw) - bb * math.sin(tw))
         for k in range(ring):
             ang = 2 * math.pi * k / ring
             v = spine[i] + bb * (math.cos(ang) * w) + nn * (math.sin(ang) * th * (1.0 if math.sin(ang) > 0 else 0.6))
             verts.append(tuple(v))
-    tip = spine[-1] + (spine[-1] - spine[-2]) * 0.9
+    tip = spine[-1] + (spine[-1] - spine[-2]) * 1.4
     verts.append(tuple(tip))
     tip_i = len(verts) - 1
     for i in range(segs - 1):
@@ -547,7 +551,7 @@ class Character:
 
     def _lay(self, name: str, az: float, el: float, length: float, width: float, color: str,
              sweep: float = 0.0, out: float = 0.12, curl: float = 0.35, back: float = 0.0,
-             sharp: bool = True) -> None:
+             sharp: bool = True, twist: float | None = None) -> None:
         """두상 표면을 따라 내려오는 머리 덩어리. sweep은 옆으로 흐르는 정도, back은 뒤로 넘기는 정도,
         out은 끝이 뜨는 정도(lift)."""
         p, n = self._on_shell(az, el)
@@ -565,7 +569,8 @@ class Character:
         self._strand_n = getattr(self, "_strand_n", 0) + 1
         if sharp:
             blade(f"{name}_blade{self._strand_n}", p, d, n, length, width * 1.25, color, self.head,
-                  curl=curl, thick=min(0.16, width * 0.42), hug=self._hug, lift=out)
+                  curl=curl, thick=min(0.09, width * 0.24), hug=self._hug, lift=out,
+                  twist=random.uniform(-0.35, 0.35) if twist is None else twist)
         else:
             st = strand(f"{name}_strand{self._strand_n}", p, d, n, length, width, color, self.head, curl=curl)
             st.data.materials[0] = hair_mat(color)
@@ -644,9 +649,17 @@ class Character:
         long_one = rnd.randrange(zones)
         for i in range(zones):
             az = -0.66 + (i + rnd.random()) * (1.32 / zones)
-            ln = rnd.uniform(0.46, 0.56) + (0.12 if i == long_one else 0.0)
+            ln = rnd.uniform(0.46, 0.56)
             self._lay(name, az, rnd.uniform(1.0, 1.12), ln, rnd.uniform(0.32, 0.42), pick(),
                       sweep=flow + rnd.uniform(-0.2, 0.2), out=rnd.uniform(0.06, 0.14), curl=rnd.uniform(-0.5, 0.5))
+        # 한쪽 눈에 걸치는 긴 앞머리 한 가닥 (흐르는 방향 쪽 눈)
+        eye = 0.36 if flow > 0 else -0.36
+        self._lay(name, eye - flow * 0.5, 0.88, 0.98, 0.38, pick(), sweep=flow * 0.7, out=0.0, curl=flow, twist=0.0)
+        # 옆·뒤로 삐친 가는 잔머리 몇 가닥
+        for _ in range(6):
+            az = rnd.choice((-1, 1)) * rnd.uniform(1.2, 2.6)
+            self._lay(name, az, rnd.uniform(0.3, 0.8), rnd.uniform(0.35, 0.5), rnd.uniform(0.14, 0.2), pick(),
+                      sweep=rnd.uniform(-0.6, 0.6), out=rnd.uniform(0.45, 0.7), curl=rnd.uniform(-1, 1))
 
     def _slick_hair(self, name: str, lk: dict) -> None:
         """단정하게 뒤로 빗어 넘긴 머리."""
