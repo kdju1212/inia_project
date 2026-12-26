@@ -165,13 +165,10 @@
    "focus": "beochi",
    "actors": {
     "beochi": {
-     "do": "walk",
-     "to": [
-      0.0,
-      0.0
-     ],
+     "do": "shake",
      "face": "sad",
-     "emote": "..."
+     "emote": "...",
+     "look": "front"
     }
    }
   },
@@ -191,8 +188,8 @@
     "zzebi": {
      "do": "run",
      "to": [
-      1.4,
-      0.3
+      0.4,
+      -0.5
      ],
      "at": "beochi"
     },
@@ -217,7 +214,8 @@
     },
     "beochi": {
      "do": "cry",
-     "face": "happy"
+     "face": "happy",
+     "look": "front"
     }
    },
    "sfx": "pop"
@@ -230,7 +228,8 @@
     "beochi": {
      "do": "jump",
      "face": "happy",
-     "emote": "!"
+     "emote": "!",
+     "look": "front"
     }
    },
    "sfx": "ding"
