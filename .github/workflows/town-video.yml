@@ -1,7 +1,7 @@
 name: 마을 이야기 영상 만들기
 
 # town/ 폴더의 3D 블록 캐릭터 숏츠. 손으로만 실행한다. 비용 0원 (블렌더 + 무료 edge-tts).
-# 결과는 Releases(town-<번호>)에 보관한다. 다른 워크플로(영상 파이프라인)와 서로 기다리지 않는다.
+# 결과는 Releases(town-<번호>)에 보관하고 웹 페이지(3D 마을 영상 탭)를 다시 올린다. 다른 워크플로(영상 파이프라인)와 서로 기다리지 않는다.
 on:
   workflow_dispatch:
     inputs:
@@ -14,6 +14,10 @@ on:
         default: false
       mock_voice:
         description: "목소리 없이 (인터넷 음성 안 씀)"
+        type: boolean
+        default: false
+      web_only:
+        description: "영상은 만들지 않고 웹 페이지만 다시 올리기"
         type: boolean
         default: false
 
@@ -43,6 +47,7 @@ jobs:
           cache-dependency-path: town/requirements.txt
 
       - name: 블렌더, ffmpeg, 한글 폰트, 소프트웨어 OpenGL
+        if: ${{ !inputs.web_only }}
         run: |
           sudo apt-get update
           sudo apt-get install -y blender ffmpeg fonts-noto-cjk libegl1 libegl-mesa0 libgl1-mesa-dri libgles2
@@ -52,9 +57,11 @@ jobs:
         run: pip install -r town/requirements.txt pytest
 
       - name: 테스트
+        if: ${{ !inputs.web_only }}
         run: python -m pytest -q town/tests
 
       - name: 영상 만들기
+        if: ${{ !inputs.web_only }}
         env:
           PLAN: ${{ inputs.plan }}
           PREVIEW: ${{ inputs.preview }}
@@ -66,6 +73,7 @@ jobs:
           cat "$RUNNER_TEMP/town/summary.json" >> "$GITHUB_STEP_SUMMARY"
 
       - name: 영상 보관 (GitHub Releases)
+        if: ${{ !inputs.web_only }}
         env:
           GH_TOKEN: ${{ github.token }}
           PLAN: ${{ inputs.plan }}
@@ -75,6 +83,28 @@ jobs:
           gh release create "town-${{ github.run_number }}" "$D/out.mp4" "$D/captions.srt" "$D/summary.json" \
             --title "마을 이야기 ${{ github.run_number }}: $TITLE" --notes "plan: $PLAN" --target "$GITHUB_SHA"
 
+      - name: 웹 페이지 만들기
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          pip install -q -e .
+          if git fetch -q origin usage-log 2>/dev/null; then git worktree add -q --detach _usage FETCH_HEAD; fi
+          mkdir -p _release
+          gh api "repos/${{ github.repository }}/releases?per_page=100" --paginate --jq '.[] | tojson' > _release/archive.jsonl
+          python scripts/build_site.py _site --usage-history _usage/costs.jsonl \
+            --archive _release/archive.jsonl --repo "${{ github.repository }}"
+
+      - name: 웹 페이지 올릴 준비
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
       - name: 렌더 로그 (실패했을 때)
         if: failure()
         uses: actions/upload-artifact@v4
@@ -82,3 +112,16 @@ jobs:
           name: town-logs
           path: ${{ runner.temp }}/town/work/blender.log
           retention-days: 7
+
+  publish-web:
+    needs: render
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
