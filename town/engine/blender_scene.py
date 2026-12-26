@@ -408,7 +408,112 @@ class Character:
         self.root.scale = (s, s, s)
         # 넘어질 때 발끝을 축으로 돌도록 한 단계 더 둔다
         self.tilt = empty(f"{name}_tilt", (0, 0, 0), self.root)
-        self.hip = empty(f"{name}_hip", (0, 0, 0.9), self.tilt)
+        self.plush = lk.get("body") == "plush"  # 인형 몸 (통통한 몸통, 짧은 팔다리, 동물 귀, 큰 꼬리, 리본)
+        self.hip = empty(f"{name}_hip", (0, 0, 0.42 if self.plush else 0.9), self.tilt)
+        if self.plush:
+            self._plush_body(name, lk)
+        else:
+            self._person_body(name, lk)
+        self.neck = empty(f"{name}_neck", (0, 0, 0.62 if self.plush else 0.95), self.torso)
+        self.head = empty(f"{name}_head", (0, 0, 0.0), self.neck)
+        if STYLE == "avatar":
+            # 둥근 원통 머리
+            cyl(f"{name}_headmesh", 0.52, 0.92, (0, 0, 0.5), lk["skin"], self.head, bevel=0.2)
+            if lk.get("hair"):
+                style = lk.get("hair_style") or "spiky"
+                asset = HAIR_ASSETS / f"{style}.obj"
+                if asset.exists():  # 손으로 만든 머리 모델이 있으면 그걸 쓴다 (town/assets/hair/README.md)
+                    self._asset_hair(name, lk["hair"], asset)
+                else:
+                    {"bob": self._bob_hair, "slick": self._slick_hair, "ponytail": self._tail_hair,
+                     "pigtails": self._tail_hair}.get(style, self._spiky_hair)(name, lk)
+        else:
+            box(f"{name}_headmesh", (0.98, 0.9, 0.9), (0, 0, 0.5), lk["skin"], self.head, 0.18)
+            if lk.get("hair"):
+                box(f"{name}_hair", (1.04, 0.96, 0.26), (0, 0.03, 0.92), lk["hair"], self.head, 0.1)
+                if lk.get("hair_style") == "bob":
+                    # 턱까지 오는 단발: 뒷머리, 옆머리, 앞머리
+                    box(f"{name}_hairback", (1.08, 0.36, 0.92), (0, 0.33, 0.5), lk["hair"], self.head, 0.12)
+                    for side, x in (("L", -0.53), ("R", 0.53)):
+                        box(f"{name}_hairside{side}", (0.16, 0.86, 0.78), (x, 0.0, 0.48), lk["hair"], self.head, 0.07)
+                    box(f"{name}_bangs", (1.0, 0.1, 0.13), (0, -0.46, 0.9), lk["hair"], self.head, 0.05)
+                else:
+                    box(f"{name}_hairback", (1.04, 0.3, 0.55), (0, 0.36, 0.7), lk["hair"], self.head, 0.08)
+        if lk.get("ears") and not self.plush:
+            # 곰돌이 귀 헤드폰: 머리 위 귀 + 양옆 이어컵
+            ez = 1.12 if STYLE == "avatar" else 1.24  # 아바타는 머리카락이 낮아서 귀도 내려 앉힌다
+            for side, x in (("L", -0.36), ("R", 0.36)):
+                box(f"{name}_ear{side}", (0.3, 0.18, 0.28), (x, 0.0, ez), lk["ears"], self.head, 0.1)
+                box(f"{name}_earin{side}", (0.16, 0.04, 0.14), (x, -0.09, ez - 0.02), "#fff4ea", self.head, 0.04)
+                box(f"{name}_cup{side}", (0.16, 0.44, 0.44), (x * 1.75, 0.02, 0.5), lk["ears"], self.head, 0.08)
+        if lk.get("clip") and not self.plush:  # 인형 몸은 clip 색을 목 리본에 쓴다
+            box(f"{name}_clip", (0.14, 0.05, 0.14), (-0.3, -0.6, 0.86), lk["clip"], self.head, 0.04, 0.3)
+            box(f"{name}_clipleaf", (0.1, 0.05, 0.05), (-0.3, -0.6, 0.95), "#4caf50", self.head, 0.02)
+        if lk.get("hat"):
+            box(f"{name}_hat", (1.1, 1.02, 0.36), (0, 0.02, 1.12), lk["hat"], self.head, 0.08)
+            box(f"{name}_brim", (1.12, 0.4, 0.07), (0, -0.55, 0.96), lk["hat"], self.head, 0.03)
+        if self.plush:
+            self._plush_head(name, lk)
+        if STYLE == "avatar":
+            # 그려 넣은 듯한 얼굴: 세로로 긴 까만 눈, 굵은 눈썹, 가는 입
+            self.eye_pivots, self.eyes, self.brows = [], [], []
+            r = 0.52
+            for side, x in (("L", -0.19), ("R", 0.19)):
+                fy = -math.sqrt(r * r - x * x) - 0.004
+                pivot = empty(f"{name}_eyep{side}", (x, fy, 0.56), self.head)
+                self.eyes.append(cyl(f"{name}_eye{side}", 0.07, 0.03, (0, 0, 0), lk["eye"], pivot, rough=0.3,
+                                     rot=(math.pi / 2, 0, 0), scale=(1.0, 1.75, 1.0), verts=20))
+                self.eye_pivots.append(pivot)
+                brow = empty(f"{name}_browp{side}", (x, fy - 0.004, 0.76), self.head)
+                box(f"{name}_brow{side}", (0.21, 0.03, 0.055), (0, 0, 0), "#141414", brow, 0.012, 0.5)
+                self.brows.append(brow)
+            if lk.get("cheek"):
+                for side, x in (("L", -0.32), ("R", 0.32)):
+                    box(f"{name}_cheek{side}", (0.13, 0.02, 0.06), (x, -math.sqrt(r * r - x * x) - 0.003, 0.4),
+                        lk["cheek"], self.head, 0.02)
+            self.mouth = box(f"{name}_mouth", (0.17, 0.03, 0.028), (0, -r - 0.004, 0.3), "#2a1c1c", self.head, 0.01, 0.4)
+            if self.plush:  # 볼록한 입 주변 앞으로
+                self.mouth.location = (0, -0.585, 0.26)
+        else:
+            face_y = -0.455
+            # 눈은 위아래 크기로 표정을 낸다. 눈썹은 기울기로 화남/슬픔을 낸다
+            self.eye_pivots, self.eyes, self.brows = [], [], []
+            for side, x in (("L", -0.2), ("R", 0.2)):
+                pivot = empty(f"{name}_eyep{side}", (x, face_y, 0.56), self.head)
+                self.eyes.append(box(f"{name}_eye{side}", (0.13, 0.03, 0.2), (0, 0, 0), lk["eye"], pivot, 0.03, 0.3))
+                self.eye_pivots.append(pivot)
+                brow = empty(f"{name}_browp{side}", (x, face_y - 0.005, 0.76), self.head)
+                box(f"{name}_brow{side}", (0.2, 0.03, 0.045), (0, 0, 0), lk.get("hair") or "#2a2a2a", brow, 0.015, 0.5)
+                self.brows.append(brow)
+            for side, x in (("L", -0.32), ("R", 0.32)):
+                box(f"{name}_cheek{side}", (0.14, 0.02, 0.07), (x, face_y, 0.38), lk["cheek"], self.head, 0.02)
+            self.mouth = box(f"{name}_mouth", (0.24, 0.03, 0.06), (0, face_y, 0.3), "#5a2222", self.head, 0.02, 0.4)
+        # 머리 위 말풍선 (평소엔 크기 0)
+        self.emotes: dict[str, bpy.types.Object] = {}
+        for key, text, color in (("!", "!", "#ff4d4d"), ("?", "?", "#4d8dff"), ("zzz", "zzz", "#8a7dff"),
+                                 ("...", "...", "#555555")):
+            bpy.ops.object.text_add(location=(0, 0, 0))
+            obj = bpy.context.active_object
+            obj.name = f"{name}_emote{key}"
+            obj.data.body = text
+            obj.data.align_x = "CENTER"
+            obj.data.extrude = 0.06
+            obj.data.bevel_depth = 0.015
+            obj.data.materials.append(mat(color, 0.4, 0.6))
+            obj.parent = self.head
+            obj.matrix_parent_inverse.identity()
+            obj.location = (0.5, -0.1, 1.45)
+            obj.rotation_euler = (math.radians(90), 0, 0)
+            obj.scale = (0, 0, 0)
+            self.emotes[key] = obj
+        # 상태 (줄이 바뀌어도 이어진다)
+        self.x, self.y = float(pos[0]), float(pos[1])
+        self.z = 0.0
+        self.face = 0.0  # 몸 방향 (라디안, 0 = 카메라 쪽)
+        self.down = False  # 넘어져 있는지
+
+    def _person_body(self, name: str, lk: dict) -> None:
+        """사람 몸: 네모난 다리·몸통·팔과 옷 장식."""
         self.legs = []
         for side, x in (("L", -0.24), ("R", 0.24)):
             pivot = empty(f"{name}_leg{side}", (x, 0, 0), self.hip)
@@ -452,99 +557,67 @@ class Character:
             box(f"{name}_armmesh{side}", (0.34, 0.38, 0.88), (0, 0, -0.42), lk["shirt"], pivot, 0.06)
             box(f"{name}_hand{side}", (0.32, 0.34, 0.2), (0, 0, -0.9), lk["skin"], pivot, 0.06)
             self.arms.append(pivot)
-        self.neck = empty(f"{name}_neck", (0, 0, 0.95), self.torso)
-        self.head = empty(f"{name}_head", (0, 0, 0.0), self.neck)
-        if STYLE == "avatar":
-            # 둥근 원통 머리
-            cyl(f"{name}_headmesh", 0.52, 0.92, (0, 0, 0.5), lk["skin"], self.head, bevel=0.2)
-            if lk.get("hair"):
-                style = lk.get("hair_style") or "spiky"
-                asset = HAIR_ASSETS / f"{style}.obj"
-                if asset.exists():  # 손으로 만든 머리 모델이 있으면 그걸 쓴다 (town/assets/hair/README.md)
-                    self._asset_hair(name, lk["hair"], asset)
-                else:
-                    {"bob": self._bob_hair, "slick": self._slick_hair, "ponytail": self._tail_hair,
-                     "pigtails": self._tail_hair}.get(style, self._spiky_hair)(name, lk)
-        else:
-            box(f"{name}_headmesh", (0.98, 0.9, 0.9), (0, 0, 0.5), lk["skin"], self.head, 0.18)
-            if lk.get("hair"):
-                box(f"{name}_hair", (1.04, 0.96, 0.26), (0, 0.03, 0.92), lk["hair"], self.head, 0.1)
-                if lk.get("hair_style") == "bob":
-                    # 턱까지 오는 단발: 뒷머리, 옆머리, 앞머리
-                    box(f"{name}_hairback", (1.08, 0.36, 0.92), (0, 0.33, 0.5), lk["hair"], self.head, 0.12)
-                    for side, x in (("L", -0.53), ("R", 0.53)):
-                        box(f"{name}_hairside{side}", (0.16, 0.86, 0.78), (x, 0.0, 0.48), lk["hair"], self.head, 0.07)
-                    box(f"{name}_bangs", (1.0, 0.1, 0.13), (0, -0.46, 0.9), lk["hair"], self.head, 0.05)
-                else:
-                    box(f"{name}_hairback", (1.04, 0.3, 0.55), (0, 0.36, 0.7), lk["hair"], self.head, 0.08)
-        if lk.get("ears"):
-            # 곰돌이 귀 헤드폰: 머리 위 귀 + 양옆 이어컵
-            ez = 1.12 if STYLE == "avatar" else 1.24  # 아바타는 머리카락이 낮아서 귀도 내려 앉힌다
-            for side, x in (("L", -0.36), ("R", 0.36)):
-                box(f"{name}_ear{side}", (0.3, 0.18, 0.28), (x, 0.0, ez), lk["ears"], self.head, 0.1)
-                box(f"{name}_earin{side}", (0.16, 0.04, 0.14), (x, -0.09, ez - 0.02), "#fff4ea", self.head, 0.04)
-                box(f"{name}_cup{side}", (0.16, 0.44, 0.44), (x * 1.75, 0.02, 0.5), lk["ears"], self.head, 0.08)
-        if lk.get("clip"):
-            box(f"{name}_clip", (0.14, 0.05, 0.14), (-0.3, -0.6, 0.86), lk["clip"], self.head, 0.04, 0.3)
-            box(f"{name}_clipleaf", (0.1, 0.05, 0.05), (-0.3, -0.6, 0.95), "#4caf50", self.head, 0.02)
-        if lk.get("hat"):
-            box(f"{name}_hat", (1.1, 1.02, 0.36), (0, 0.02, 1.12), lk["hat"], self.head, 0.08)
-            box(f"{name}_brim", (1.12, 0.4, 0.07), (0, -0.55, 0.96), lk["hat"], self.head, 0.03)
-        if STYLE == "avatar":
-            # 그려 넣은 듯한 얼굴: 세로로 긴 까만 눈, 굵은 눈썹, 가는 입
-            self.eye_pivots, self.eyes, self.brows = [], [], []
-            r = 0.52
-            for side, x in (("L", -0.19), ("R", 0.19)):
-                fy = -math.sqrt(r * r - x * x) - 0.004
-                pivot = empty(f"{name}_eyep{side}", (x, fy, 0.56), self.head)
-                self.eyes.append(cyl(f"{name}_eye{side}", 0.07, 0.03, (0, 0, 0), lk["eye"], pivot, rough=0.3,
-                                     rot=(math.pi / 2, 0, 0), scale=(1.0, 1.75, 1.0), verts=20))
-                self.eye_pivots.append(pivot)
-                brow = empty(f"{name}_browp{side}", (x, fy - 0.004, 0.76), self.head)
-                box(f"{name}_brow{side}", (0.21, 0.03, 0.055), (0, 0, 0), "#141414", brow, 0.012, 0.5)
-                self.brows.append(brow)
-            if lk.get("cheek"):
-                for side, x in (("L", -0.32), ("R", 0.32)):
-                    box(f"{name}_cheek{side}", (0.13, 0.02, 0.06), (x, -math.sqrt(r * r - x * x) - 0.003, 0.4),
-                        lk["cheek"], self.head, 0.02)
-            self.mouth = box(f"{name}_mouth", (0.17, 0.03, 0.028), (0, -r - 0.004, 0.3), "#2a1c1c", self.head, 0.01, 0.4)
-        else:
-            face_y = -0.455
-            # 눈은 위아래 크기로 표정을 낸다. 눈썹은 기울기로 화남/슬픔을 낸다
-            self.eye_pivots, self.eyes, self.brows = [], [], []
-            for side, x in (("L", -0.2), ("R", 0.2)):
-                pivot = empty(f"{name}_eyep{side}", (x, face_y, 0.56), self.head)
-                self.eyes.append(box(f"{name}_eye{side}", (0.13, 0.03, 0.2), (0, 0, 0), lk["eye"], pivot, 0.03, 0.3))
-                self.eye_pivots.append(pivot)
-                brow = empty(f"{name}_browp{side}", (x, face_y - 0.005, 0.76), self.head)
-                box(f"{name}_brow{side}", (0.2, 0.03, 0.045), (0, 0, 0), lk.get("hair") or "#2a2a2a", brow, 0.015, 0.5)
-                self.brows.append(brow)
-            for side, x in (("L", -0.32), ("R", 0.32)):
-                box(f"{name}_cheek{side}", (0.14, 0.02, 0.07), (x, face_y, 0.38), lk["cheek"], self.head, 0.02)
-            self.mouth = box(f"{name}_mouth", (0.24, 0.03, 0.06), (0, face_y, 0.3), "#5a2222", self.head, 0.02, 0.4)
-        # 머리 위 말풍선 (평소엔 크기 0)
-        self.emotes: dict[str, bpy.types.Object] = {}
-        for key, text, color in (("!", "!", "#ff4d4d"), ("?", "?", "#4d8dff"), ("zzz", "zzz", "#8a7dff"),
-                                 ("...", "...", "#555555")):
-            bpy.ops.object.text_add(location=(0, 0, 0))
-            obj = bpy.context.active_object
-            obj.name = f"{name}_emote{key}"
-            obj.data.body = text
-            obj.data.align_x = "CENTER"
-            obj.data.extrude = 0.06
-            obj.data.bevel_depth = 0.015
-            obj.data.materials.append(mat(color, 0.4, 0.6))
-            obj.parent = self.head
-            obj.matrix_parent_inverse.identity()
-            obj.location = (0.5, -0.1, 1.45)
-            obj.rotation_euler = (math.radians(90), 0, 0)
-            obj.scale = (0, 0, 0)
-            self.emotes[key] = obj
-        # 상태 (줄이 바뀌어도 이어진다)
-        self.x, self.y = float(pos[0]), float(pos[1])
-        self.z = 0.0
-        self.face = 0.0  # 몸 방향 (라디안, 0 = 카메라 쪽)
-        self.down = False  # 넘어져 있는지
+
+    def _plush_body(self, name: str, lk: dict) -> None:
+        """인형 몸: 통통한 둥근 몸통, 짧고 둥근 다리와 팔, 엉덩이 뒤로 크게 말려 올라간 꼬리, 목에 빨간 리본."""
+        fur = lk["shirt"]
+        self.legs = []
+        for side, x in (("L", -0.22), ("R", 0.22)):
+            pivot = empty(f"{name}_leg{side}", (x, 0, 0), self.hip)
+            box(f"{name}_legmesh{side}", (0.34, 0.38, 0.4), (0, 0, -0.22), fur, pivot, 0.15)
+            box(f"{name}_shoe{side}", (0.36, 0.44, 0.12), (0, -0.03, -0.38), shade(fur, 1.12), pivot, 0.06)
+            self.legs.append(pivot)
+        self.torso = empty(f"{name}_torso", (0, 0, 0.0), self.hip)
+        body = blob(f"{name}_body", 0.44, (0, 0, 0.22), fur, self.torso, squash=0.95)
+        body.scale = (1.08, 0.9, 0.95)
+        for poly in body.data.polygons:
+            poly.use_smooth = True
+        sub = body.modifiers.new("smooth", "SUBSURF")
+        sub.levels = sub.render_levels = 1
+        belly = blob(f"{name}_belly", 0.26, (0, -0.3, 0.16), shade(fur, 1.25), self.torso, squash=1.1)
+        belly.scale = (1.0, 0.35, 1.1)
+        for poly in belly.data.polygons:
+            poly.use_smooth = True
+        bow = lk.get("clip") or "#d8303c"  # 목 리본
+        for side, x, ang in (("L", -0.12, 0.35), ("R", 0.12, -0.35)):
+            wing = box(f"{name}_bow{side}", (0.2, 0.06, 0.15), (x, -0.36, 0.6), bow, self.torso, 0.04)
+            wing.rotation_euler = (0, ang, 0)
+        box(f"{name}_bowknot", (0.08, 0.08, 0.09), (0, -0.39, 0.6), shade(bow, 0.85), self.torso, 0.03)
+        self.tail = None
+        if lk.get("tail"):
+            # 몸보다 큰 꼬리: 엉덩이 뒤에서 위로 크게 말려 올라간다
+            self.tail = empty(f"{name}_tail", (0, 0.32, 0.02), self.hip)
+            for i, (y, z, r) in enumerate(((0.12, 0.08, 0.22), (0.34, 0.4, 0.3), (0.44, 0.82, 0.34),
+                                           (0.32, 1.15, 0.28), (0.1, 1.24, 0.18))):
+                seg = blob(f"{name}_tail{i}", r, (0, y, z), lk["tail"], self.tail)
+                for poly in seg.data.polygons:
+                    poly.use_smooth = True
+            tip = blob(f"{name}_tailtip", 0.14, (0, 0.0, 1.18), shade(lk["tail"], 0.7), self.tail)
+            for poly in tip.data.polygons:
+                poly.use_smooth = True
+        self.arms = []
+        for side, x in (("L", -0.5), ("R", 0.5)):
+            pivot = empty(f"{name}_arm{side}", (x, 0, 0.42), self.torso)
+            box(f"{name}_armmesh{side}", (0.22, 0.26, 0.4), (0, 0, -0.16), fur, pivot, 0.1)
+            box(f"{name}_hand{side}", (0.22, 0.26, 0.1), (0, 0, -0.36), shade(fur, 1.12), pivot, 0.05)
+            self.arms.append(pivot)
+
+    def _plush_head(self, name: str, lk: dict) -> None:
+        """인형 머리 장식: 머리 위 둥근 동물 귀 두 개(안쪽은 밝은 색)와 볼록한 입 주변."""
+        fur = lk["skin"]
+        for side, x in (("L", -0.34), ("R", 0.34)):
+            ear = blob(f"{name}_ear{side}", 0.17, (x, 0.02, 0.98), fur, self.head)
+            ear.scale = (1.0, 0.55, 1.0)
+            inner = blob(f"{name}_earin{side}", 0.1, (x, -0.06, 0.97), shade(fur, 1.35), self.head)
+            inner.scale = (1.0, 0.3, 1.0)
+            for o in (ear, inner):
+                for poly in o.data.polygons:
+                    poly.use_smooth = True
+        snout = blob(f"{name}_snout", 0.15, (0, -0.5, 0.33), shade(fur, 1.3), self.head)
+        snout.scale = (1.3, 0.45, 0.8)
+        for poly in snout.data.polygons:
+            poly.use_smooth = True
+        box(f"{name}_nose", (0.07, 0.04, 0.05), (0, -0.57, 0.38), "#3a2418", self.head, 0.02)
 
     def _smooth_blob(self, name: str, r: float, loc: tuple[float, float, float], color: str,
                      squash: float = 1.0, scale_x: float = 1.0, scale_y: float = 1.0) -> bpy.types.Object:
