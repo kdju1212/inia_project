@@ -333,8 +333,6 @@ def blade(name: str, base: Vector, d: Vector, n: Vector, length: float, width: f
     for k in range(ring):
         faces.append((last + k, last + (k + 1) % ring, tip_i))
     faces.append(tuple(range(ring - 1, -1, -1)))  # 뿌리 막기
-    if hug is not None:  # 머리 위로 높이 솟지 않게 눌러 준다
-        verts = [(vx, vy, _squeeze_top(vz)) for vx, vy, vz in verts]
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(verts, [], faces)
     mesh.update()
@@ -375,17 +373,6 @@ def shade(color: str, k: float) -> str:
 
 
 STYLE = "avatar"  # main()에서 plan의 style로 바꾼다
-
-# 머리카락 높이 제한 (머리 좌표). 머리통 꼭대기는 0.96, 머리통 높이는 0.92.
-# HAIR_TOP 위로 올라간 부분은 HAIR_SQUEEZE배로 눌러서 머리가 덜 솟게 한다.
-# 너무 누르면(5mm) 정수리가 평평해져 숱이 없어 보여서, 둥근 정수리가 남는 12mm 안팎으로 맞춘다.
-HAIR_TOP = 0.9
-HAIR_SQUEEZE = 0.55
-
-
-def _squeeze_top(z: float) -> float:
-    return z if z <= HAIR_TOP else HAIR_TOP + (z - HAIR_TOP) * HAIR_SQUEEZE
-
 
 def empty(name: str, loc: tuple[float, float, float], parent: bpy.types.Object | None = None) -> bpy.types.Object:
     obj = bpy.data.objects.new(name, None)
@@ -467,13 +454,8 @@ class Character:
             cyl(f"{name}_headmesh", 0.52, 0.92, (0, 0, 0.5), lk["skin"], self.head, bevel=0.2)
             if lk.get("hair"):
                 style = lk.get("hair_style") or "spiky"
-                global HAIR_SQUEEZE
-                keep = HAIR_SQUEEZE
-                if style not in ("bob", "slick", "ponytail", "pigtails"):
-                    HAIR_SQUEEZE = 0.85  # 뾰족 머리는 정수리 가닥이 위·바깥으로 솟아야 해서 덜 누른다
                 {"bob": self._bob_hair, "slick": self._slick_hair, "ponytail": self._tail_hair,
                  "pigtails": self._tail_hair}.get(style, self._spiky_hair)(name, lk)
-                HAIR_SQUEEZE = keep
         else:
             box(f"{name}_headmesh", (0.98, 0.9, 0.9), (0, 0, 0.5), lk["skin"], self.head, 0.18)
             if lk.get("hair"):
@@ -568,54 +550,106 @@ class Character:
         return obj
 
     # 머리를 덮는 바탕 껍질 (얼굴 앞은 머리통 안으로 숨는다)
-    SHELL_C = Vector((0.0, 0.12, 0.63))
-    SHELL_R = 0.65
-    SHELL_SQ = 0.8
+    # 머리통: 반지름 0.52, 높이 0.04~0.96 원통, 모서리는 반지름 0.2로 둥글다(모서리 원 중심 r 0.32, z 0.76).
+    HEAD_R, HEAD_TOP, CORNER_R = 0.52, 0.96, 0.2
+    BASE_OFF = 0.035   # 헤어 베이스가 두피에서 떨어진 거리
+    SHELL_C = Vector((0.0, 0.0, 0.55))  # 방위각·높이각을 잴 때의 중심
 
-    def _shell(self, name: str, hair: str, back_z: float = 1.0) -> None:
-        sh = self._smooth_blob(f"{name}_shell", self.SHELL_R * 1.02, tuple(self.SHELL_C), shade(hair, 0.8),
-                               squash=self.SHELL_SQ * back_z)
-        m = sh.matrix_parent_inverse @ sh.matrix_basis  # 바탕 머리도 같은 높이로 눌러 준다
-        mi = m.inverted()
-        for v in sh.data.vertices:
-            w = m @ v.co
-            w.z = _squeeze_top(w.z)
-            v.co = mi @ w
-
-    def _on_shell(self, az: float, el: float, lift: float = 0.02) -> tuple[Vector, Vector]:
-        """방위각 az(0 = 얼굴 앞, +는 오른쪽), 높이각 el에서 껍질 위 점과 바깥 방향."""
-        u = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
-        r, sq = self.SHELL_R, self.SHELL_SQ
-        p = self.SHELL_C + Vector((u.x * r, u.y * r, u.z * r * sq))
-        n = Vector((u.x, u.y, u.z / sq)).normalized()
-        return p + n * lift, n
+    def _profile(self, r: float, z: float, off: float) -> tuple[float, float, float, float]:
+        """(r, z) 단면에서 머리통 표면을 off만큼 띄운 곡선 위 가장 가까운 점과 바깥 방향 (r, z, nr, nz)."""
+        cr, cz = self.HEAD_R - self.CORNER_R, self.HEAD_TOP - self.CORNER_R
+        ra, top, side = self.CORNER_R + off, self.HEAD_TOP + off, self.HEAD_R + off
+        if r <= cr:                       # 윗면
+            return r, top, 0.0, 1.0
+        if z <= cz:                       # 옆면
+            return side, z, 1.0, 0.0
+        dr, dz = r - cr, z - cz           # 둥근 모서리
+        ln = math.hypot(dr, dz) or 1.0
+        return cr + dr / ln * ra, cz + dz / ln * ra, dr / ln, dz / ln
 
     def _hug(self, q: Vector) -> tuple[Vector, Vector]:
-        """점 q를 머리 바탕(타원체) 표면으로 옮긴다. 얼굴 높이에서는 머리통(원통) 밖에 머물게 한다."""
-        c, r, sq = self.SHELL_C, self.SHELL_R, self.SHELL_SQ
-        if q.z < c.z:  # 적도 아래: 머리 옆면을 따라 그대로 아래로 내려온다
-            z = max(q.z, 0.12)
-            k = (c.z - z) / (c.z - 0.12)
-            rxy = r * (1.0 - k) + 0.575 * k
-            xy = Vector((q.x - c.x, q.y - c.y))
-            xy = xy.normalized() if xy.length > 1e-6 else Vector((0, 1))
-            return Vector((c.x + xy.x * rxy, c.y + xy.y * rxy, z)), Vector((xy.x, xy.y, 0.25 * (1 - k))).normalized()
-        u = q - c
-        u = Vector((u.x, u.y, u.z / sq))
-        if u.length < 1e-6:
-            u = Vector((0, 0, 1))
-        u.normalize()
-        pt = c + Vector((u.x * r, u.y * r, u.z * r * sq))
-        nrm = Vector((u.x, u.y, u.z / sq)).normalized()
-        head_r = 0.565  # 머리통 반지름 0.52 + 여유
-        xy = Vector((pt.x, pt.y))
-        if pt.z < 1.0 and xy.length < head_r:
-            k = max(0.0, min(1.0, (1.0 - pt.z) / 0.15))  # 정수리 근처에서는 부드럽게 이어지게
-            target = xy.normalized() * head_r if xy.length > 1e-6 else Vector((0, -head_r))
-            xy = xy.lerp(target, k)
-            pt = Vector((xy.x, xy.y, pt.z))
-            nrm = nrm.lerp(Vector((xy.x, xy.y, 0)).normalized(), k).normalized()
-        return pt, nrm
+        """점 q를 헤어 베이스 표면(머리통 모양 + BASE_OFF)으로 옮기고 바깥 방향을 준다."""
+        xy = Vector((q.x, q.y))
+        r = xy.length
+        dirxy = xy / r if r > 1e-6 else Vector((0.0, 1.0))
+        pr, pz, nr, nz = self._profile(r, q.z, self.BASE_OFF)
+        return (Vector((dirxy.x * pr, dirxy.y * pr, pz)),
+                Vector((dirxy.x * nr, dirxy.y * nr, nz)).normalized())
+
+    def _on_shell(self, az: float, el: float, lift: float = 0.02) -> tuple[Vector, Vector]:
+        """방위각 az(0 = 얼굴 앞, +는 오른쪽), 높이각 el 방향에서 베이스 위 점과 바깥 방향."""
+        u = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
+        p, n = self._hug(self.SHELL_C + u)
+        return p + n * lift, n
+
+    def _hairline(self, az: float) -> float:
+        """방위각별 머리선 높이: 이마는 눈썹 위, 귀 쪽은 중간, 뒤통수는 목덜미까지."""
+        a = abs(math.atan2(math.sin(az), math.cos(az)))
+        if a < 0.75:
+            return 0.84
+        if a < 1.6:
+            return 0.84 - (a - 0.75) / 0.85 * 0.36
+        return max(0.2, 0.48 - (a - 1.6) / 0.8 * 0.28)
+
+    def _shell(self, name: str, hair: str, back_z: float = 1.0) -> None:
+        """1층: 두피를 빈틈없이 덮는 헤어 베이스. 머리통 모양을 따라가고 아래 끝은 톱니 머리선."""
+        cr, cz = self.HEAD_R - self.CORNER_R, self.HEAD_TOP - self.CORNER_R
+        lb, la = cr, math.pi / 2 * self.CORNER_R       # 윗면 길이, 모서리 호 길이 (단면 기준)
+        n_az, n_row = 56, 16
+        rnd = random.Random(self.seed + 7)
+        verts: list[tuple[float, float, float]] = [(0.0, 0.0, self.HEAD_TOP + self.BASE_OFF)]
+        for i in range(n_az):
+            az = 2 * math.pi * i / n_az
+            dx, dy = math.sin(az), -math.cos(az)
+            s_end = lb + la + (cz - self._hairline(az))
+            s_end += (0.07 if i % 2 else -0.02) + rnd.uniform(-0.02, 0.02)  # 톱니 머리선
+            for j in range(1, n_row + 1):
+                sv = s_end * j / n_row
+                if sv <= lb:
+                    r, z = sv, self.HEAD_TOP
+                elif sv <= lb + la:
+                    ang = (sv - lb) / self.CORNER_R
+                    r, z = cr + math.sin(ang) * self.CORNER_R, cz + math.cos(ang) * self.CORNER_R
+                else:
+                    r, z = self.HEAD_R, cz - (sv - lb - la)
+                pr, pz, _, _ = self._profile(r, z, self.BASE_OFF)
+                verts.append((dx * pr, dy * pr, pz))
+        faces: list[tuple[int, ...]] = []
+        for i in range(n_az):
+            a0, a1 = 1 + i * n_row, 1 + ((i + 1) % n_az) * n_row
+            faces.append((0, a0, a1))
+            for j in range(n_row - 1):
+                faces.append((a0 + j, a0 + j + 1, a1 + j + 1, a1 + j))
+        mesh = bpy.data.meshes.new(f"{name}_shell")
+        mesh.from_pydata(verts, [], faces)
+        mesh.update()
+        obj = bpy.data.objects.new(f"{name}_shell", mesh)
+        bpy.context.collection.objects.link(obj)
+        obj.data.materials.append(hair_mat(hair))  # 베이스도 머리색 그대로 (어두우면 구멍처럼 보인다)
+        for poly in obj.data.polygons:
+            poly.use_smooth = True
+        sol = obj.modifiers.new("solid", "SOLIDIFY")
+        sol.thickness = 0.02
+        obj.parent = self.head
+        obj.matrix_parent_inverse.identity()
+
+    def _fill(self, name: str, rnd: random.Random, pick, back: tuple[float, float] = (0.0, 0.0),
+              lift: tuple[float, float] = (0.04, 0.12), kink: bool | None = None, front: bool = True) -> None:
+        """2층: 머리 전체 볼륨을 만드는 중간 덩어리. 높이 3줄 × 방위 구역마다 흔들어 놓아 빈틈과 줄 맞춤을 없앤다."""
+        rows = ((0.12, 0.42, 18, False), (0.48, 0.82, 16, front), (0.9, 1.5, 14, True))
+        for lo, hi, count, use_front in rows:
+            off = rnd.random()
+            for i in range(count):
+                az = 2 * math.pi * (i + off + rnd.uniform(-0.3, 0.3)) / count
+                face_a = abs(math.atan2(math.sin(az), math.cos(az)))
+                if face_a < (1.0 if not use_front else 0.0):
+                    continue  # 얼굴 앞은 비운다
+                at_face = face_a < 0.9
+                # 이마 위 덩어리는 짧고 꺾이지 않게 (눈을 가리지 않게). 큰 앞머리가 그 위를 덮는다.
+                ln = rnd.uniform(0.3, 0.36) if at_face else rnd.uniform(0.5, 0.68)
+                self._lay(name, az, rnd.uniform(max(lo, 0.85) if at_face else lo, hi), ln, rnd.uniform(0.44, 0.58),
+                          pick(), sweep=rnd.uniform(-0.3, 0.3), out=rnd.uniform(*lift), curl=rnd.uniform(-0.4, 0.4),
+                          back=rnd.uniform(*back), kink=False if at_face else kink)
 
     def _lay(self, name: str, az: float, el: float, length: float, width: float, color: str,
              sweep: float = 0.0, out: float = 0.12, curl: float = 0.35, back: float = 0.0,
@@ -637,7 +671,7 @@ class Character:
         self._strand_n = getattr(self, "_strand_n", 0) + 1
         if sharp:
             blade(f"{name}_blade{self._strand_n}", p, d, n, length, width * 1.25, color, self.head,
-                  curl=curl, thick=min(0.045, width * 0.06), hug=self._hug, lift=out,
+                  curl=curl, thick=min(0.075, width * 0.1), hug=self._hug, lift=out,
                   twist=random.uniform(-0.15, 0.15) if twist is None else twist,
                   wave=random.uniform(-0.05, 0.05), kink=(back < 0.8) if kink is None else kink)
         else:
@@ -667,90 +701,82 @@ class Character:
                       sweep=rnd.uniform(-sweep, sweep), out=rnd.uniform(*lift), curl=rnd.uniform(-curl, curl),
                       back=rnd.uniform(*back))
 
+    # 머리카락은 4층으로 짓는다.
+    #  1층 _shell : 두피를 빈틈없이 덮는 베이스 (머리통 모양 그대로 + 톱니 머리선)
+    #  2층 _fill  : 머리 전체 볼륨을 만드는 중간 덩어리 (3줄 × 구역마다 흔들어 촘촘하게)
+    #  3층        : 앞머리·옆머리·뒷머리의 큰 가닥 (스타일마다 다르다)
+    #  4층        : 정수리 가시, 삐친 잔머리 같은 포인트 가닥
+
     def _bob_hair(self, name: str, lk: dict) -> None:
-        """둥근 단발: 넓은 덩어리가 포개져 턱 근처까지 내려오고, 끝은 안쪽으로 살짝 모인다. 앞머리는 이마를 덮는다."""
+        """둥근 단발: 촘촘한 덩어리 위로 큰 가닥이 턱 근처까지 내려오고, 앞머리가 이마를 덮는다."""
         rnd = random.Random(self.seed)
         hair = lk["hair"]
         pick = self._tones(hair, rnd)
         self._shell(name, hair)
-        self._ring(name, rnd, pick, 10, 54, 306, (0.05, 0.35), (0.85, 0.98), (0.78, 0.9), (0.03, 0.08), 0.15)
-        self._ring(name, rnd, pick, 8, 46, 314, (0.45, 0.8), (0.82, 0.95), (0.78, 0.9), (0.07, 0.13), 0.2)
-        self._ring(name, rnd, pick, 8, -180, 180, (1.0, 1.4), (0.7, 0.85), (0.75, 0.88), (0.1, 0.18), 0.25)
+        self._fill(name, rnd, pick, lift=(0.02, 0.07))
+        # 3층: 옆·뒤 큰 가닥 (턱 근처까지)
+        self._ring(name, rnd, pick, 12, 54, 306, (0.05, 0.35), (0.9, 1.02), (0.72, 0.86), (0.03, 0.08), 0.15)
         for side in (-1, 1):  # 얼굴 옆을 감싸는 머리
             for k in range(2):
-                self._lay(name, side * rnd.uniform(0.82, 1.02), rnd.uniform(0.5, 0.65), rnd.uniform(0.85, 0.95),
-                          rnd.uniform(0.5, 0.58), pick(), sweep=side * 0.1, out=0.02, curl=-side * 0.3)
-        for i in range(5):  # 앞머리: 이마를 덮고 눈썹 위에서 끝난다
-            az = -0.74 + (i + rnd.uniform(0.3, 0.7)) * (1.48 / 5)
-            self._lay(name, az, rnd.uniform(0.85, 1.0), rnd.uniform(0.52, 0.6), rnd.uniform(0.52, 0.6), pick(),
-                      sweep=rnd.uniform(-0.12, 0.12), out=rnd.uniform(0.01, 0.04), curl=rnd.uniform(-0.3, 0.3))
-        p, n = self._on_shell(0.15, 1.3, 0.0)  # 바보털
+                self._lay(name, side * rnd.uniform(0.98, 1.12), rnd.uniform(0.5, 0.65), rnd.uniform(0.9, 1.0),
+                          rnd.uniform(0.5, 0.58), pick(), sweep=side * 0.1, out=0.03, curl=-side * 0.3)
+        for i in range(7):  # 앞머리: 이마를 덮고 눈썹 위에서 끝난다
+            az = -0.8 + (i + rnd.uniform(0.25, 0.75)) * (1.6 / 7)
+            self._lay(name, az, rnd.uniform(0.95, 1.1), rnd.uniform(0.36, 0.42), rnd.uniform(0.5, 0.6), pick(),
+                      sweep=rnd.uniform(-0.12, 0.12), out=rnd.uniform(0.01, 0.04), curl=rnd.uniform(-0.3, 0.3),
+                      kink=False)
+        p, n = self._on_shell(0.15, 1.3, 0.0)  # 4층: 바보털
         strand(f"{name}_ahoge", p, Vector((0.35, -0.3, 1.0)), Vector((0, -1, 0)), 0.34, 0.08, hair, self.head,
                curl=-0.9).data.materials[0] = hair_mat(hair)
 
     def _spiky_hair(self, name: str, lk: dict) -> None:
-        """넓적한 머리 덩어리가 많이 포개져 아래로 흘러내리는 레이어드 머리.
-        구역마다 위치·길이·폭·방향을 무작위로 골라 일정하게 늘어선 느낌을 없앤다."""
+        """보라 레이어드 머리: 머리 폭보다 넓게 퍼지는 실루엣, 위·바깥으로 솟은 정수리 가시,
+        이마를 덮고 눈까지 곧게 내려오는 큰 삼각 앞머리, 한쪽 눈을 반쯤 가리는 가닥, 턱선까지 옆머리."""
         rnd = random.Random(self.seed)
         hair = lk["hair"]
         pick = self._tones(hair, rnd)
         self._shell(name, hair)
-
-        def ring(*args) -> None:
-            self._ring(name, rnd, pick, *args)
-
-        # 보내 준 이미지의 짜임새: 머리 폭보다 넓게 퍼지는 실루엣, 정수리에서 위·바깥으로 솟은 가시,
-        # 이마를 덮고 눈까지 곧게 내려오는 큰 삼각 앞머리, 한쪽 눈을 반쯤 가리는 가닥, 턱선까지 내려오는 옆머리.
-        # 뒷머리·옆머리 아래층: 큰 덩어리가 귀 아래까지 내려오고 끝이 바깥으로 뻗친다 (얼굴 앞은 비운다)
-        ring(8, 58, 302, (0.1, 0.4), (1.0, 1.2), (0.8, 0.95), (0.16, 0.28), 0.25)
-        # 가운데층: 아래층 사이를 덮으며 옆으로 넓게 퍼진다
-        ring(7, 50, 310, (0.5, 0.8), (0.9, 1.05), (0.8, 0.92), (0.24, 0.36), 0.3)
-        # 정수리: 넓은 덩어리로 덮고
-        ring(6, -180, 180, (1.0, 1.3), (0.7, 0.85), (0.75, 0.9), (0.12, 0.2), 0.3)
-        # 정수리 가시: 꺾지 않고 위·바깥으로 솟는다 (한쪽으로 몰려 있다)
+        self._fill(name, rnd, pick, lift=(0.06, 0.16))
+        # 3층: 옆·뒤 큰 가닥 (귀 아래까지, 끝은 바깥으로)
+        self._ring(name, rnd, pick, 9, 58, 302, (0.1, 0.45), (1.0, 1.2), (0.8, 0.95), (0.14, 0.26), 0.25)
+        self._ring(name, rnd, pick, 7, 50, 310, (0.5, 0.85), (0.9, 1.05), (0.8, 0.92), (0.2, 0.32), 0.3)
         lean = rnd.choice((-1, 1))
-        for i in range(6):
-            az = lean * rnd.uniform(0.6, 2.6) if i < 4 else rnd.uniform(-3.0, 3.0)
-            self._lay(name, az, rnd.uniform(1.05, 1.3), rnd.uniform(0.45, 0.6), rnd.uniform(0.32, 0.42), pick(),
-                      sweep=rnd.uniform(-0.3, 0.3), out=rnd.uniform(0.35, 0.5), curl=rnd.uniform(-0.3, 0.3),
-                      kink=False)
-        # 앞머리: 큰 삼각 덩어리 4개가 이마를 덮고, 꺾이지 않고 곧게 눈썹·눈 높이까지 내려온다
-        flow = -lean * 0.18  # 가시 반대쪽으로 살짝 흐른다
-        for i in range(4):
-            az = -0.7 + (i + rnd.uniform(0.35, 0.65)) * (1.4 / 4)
-            self._lay(name, az, rnd.uniform(0.92, 1.05), rnd.uniform(1.0, 1.12), rnd.uniform(0.62, 0.72), pick(),
-                      sweep=flow + rnd.uniform(-0.1, 0.1), out=rnd.uniform(0.02, 0.05), curl=rnd.uniform(-0.2, 0.2),
+        flow = -lean * 0.18
+        for i in range(6):  # 앞머리: 큰 삼각 덩어리가 곧게 눈썹·눈 높이까지
+            az = -0.8 + (i + rnd.uniform(0.3, 0.7)) * (1.6 / 6)
+            self._lay(name, az, rnd.uniform(0.85, 1.05), rnd.uniform(0.62, 0.74), rnd.uniform(0.6, 0.72), pick(),
+                      sweep=flow + rnd.uniform(-0.12, 0.12), out=rnd.uniform(0.02, 0.05), curl=rnd.uniform(-0.2, 0.2),
                       kink=False, twist=0.0)
-        # 한쪽 눈을 반쯤 가리는 긴 앞머리 한 가닥
-        eye = -0.34 * lean
-        self._lay(name, eye, 0.95, 1.36, 0.6, pick(), sweep=flow * 0.5, out=0.01, curl=0.0, kink=False, twist=0.0)
-        # 얼굴 옆으로 턱선까지 내려오는 옆머리 (끝은 바깥으로)
-        for side in (-1, 1):
+        self._lay(name, -0.34 * lean, 0.95, 0.92, 0.58, pick(), sweep=flow * 0.5, out=0.01, curl=0.0,
+                  kink=False, twist=0.0)  # 한쪽 눈을 반쯤 가리는 가닥
+        for side in (-1, 1):  # 턱선까지 옆머리
             for k in range(2):
                 self._lay(name, side * rnd.uniform(0.95, 1.15), rnd.uniform(0.55, 0.7), rnd.uniform(1.05, 1.2),
-                          rnd.uniform(0.45, 0.55), pick(), sweep=side * 0.08, out=0.1 + 0.06 * k, curl=-side * 0.2)
-        # 바깥으로 삐친 가는 가닥 몇 개
+                          rnd.uniform(0.5, 0.58), pick(), sweep=side * 0.08, out=0.1 + 0.06 * k, curl=-side * 0.2)
+        # 4층: 정수리 가시 (한쪽으로 몰려 위·바깥으로 솟는다)와 삐친 잔머리
+        for i in range(6):
+            az = lean * rnd.uniform(0.6, 2.6) if i < 4 else rnd.uniform(-3.0, 3.0)
+            self._lay(name, az, rnd.uniform(0.95, 1.15), rnd.uniform(0.5, 0.62), rnd.uniform(0.4, 0.5), pick(),
+                      sweep=rnd.uniform(-0.3, 0.3), out=rnd.uniform(0.35, 0.5), curl=rnd.uniform(-0.3, 0.3),
+                      kink=False)
         for _ in range(4):
             az = rnd.choice((-1, 1)) * rnd.uniform(1.2, 2.6)
-            self._lay(name, az, rnd.uniform(0.4, 1.0), rnd.uniform(0.5, 0.7), rnd.uniform(0.2, 0.28), pick(),
-                      sweep=rnd.uniform(-0.5, 0.5), out=rnd.uniform(0.45, 0.6), curl=rnd.uniform(-1, 1))
+            self._lay(name, az, rnd.uniform(0.4, 1.0), rnd.uniform(0.55, 0.7), rnd.uniform(0.3, 0.36), pick(),
+                      sweep=rnd.uniform(-0.5, 0.5), out=rnd.uniform(0.4, 0.55), curl=rnd.uniform(-1, 1))
 
     def _slick_hair(self, name: str, lk: dict) -> None:
-        """뒤로 빗어 넘긴 머리: 이마 위에서 넓은 덩어리가 뒤로 눕고, 옆·뒤는 짧게 내려온다."""
+        """뒤로 빗어 넘긴 머리: 촘촘한 덩어리가 모두 뒤로 눕고, 옆·뒤는 짧게 내려온다."""
         rnd = random.Random(self.seed)
         hair = lk["hair"]
         pick = self._tones(hair, rnd)
-        self._shell(name, hair, back_z=0.95)
-        self._ring(name, rnd, pick, 9, 60, 300, (0.15, 0.5), (0.48, 0.58), (0.8, 0.9), (0.02, 0.05), 0.15, curl=0.3)
-        self._ring(name, rnd, pick, 7, 55, 305, (0.55, 0.85), (0.5, 0.6), (0.8, 0.9), (0.02, 0.05), 0.15, curl=0.3)
-        # 앞이마에서 뒤로 넘긴 덩어리 (두 겹)
-        self._ring(name, rnd, pick, 5, -66, 66, (0.55, 0.68), (0.9, 1.05), (0.8, 0.9), (0.03, 0.06), 0.12,
-                   back=(0.95, 1.0), curl=0.25)  # 이마 위 머리선을 낮게
-        self._ring(name, rnd, pick, 4, -60, 60, (0.75, 0.9), (0.85, 1.0), (0.8, 0.9), (0.05, 0.1), 0.15,
+        self._shell(name, hair)
+        self._fill(name, rnd, pick, back=(0.6, 0.9), lift=(0.02, 0.05))
+        # 3층: 이마 위에서 뒤로 넘긴 큰 가닥 (꺾이지 않는다)
+        self._ring(name, rnd, pick, 6, -66, 66, (0.55, 0.7), (0.95, 1.1), (0.8, 0.9), (0.03, 0.06), 0.12,
+                   back=(0.95, 1.0), curl=0.25)
+        self._ring(name, rnd, pick, 6, -80, 80, (0.85, 1.15), (0.85, 1.0), (0.8, 0.9), (0.03, 0.07), 0.2,
                    back=(0.9, 1.0), curl=0.3)
-        self._ring(name, rnd, pick, 4, -80, 80, (1.0, 1.2), (0.8, 0.95), (0.8, 0.9), (0.04, 0.08), 0.2,
-                   back=(0.85, 1.0), curl=0.3)
-        self._ring(name, rnd, pick, 5, 70, 290, (0.9, 1.3), (0.7, 0.85), (0.8, 0.9), (0.03, 0.07), 0.2, curl=0.3)
+        self._ring(name, rnd, pick, 10, 60, 300, (0.15, 0.5), (0.5, 0.6), (0.8, 0.9), (0.02, 0.05), 0.15, curl=0.3)
 
     def _tail_hair(self, name: str, lk: dict) -> None:
         """포니테일(뒤로 하나) 또는 양갈래(옆으로 둘). 머리는 묶는 쪽으로 쓸리고, 다발은 넓은 덩어리가 흘러내린다."""
@@ -760,17 +786,16 @@ class Character:
         tie = lk.get("clip") or "#ff5d8f"
         pony = lk.get("hair_style") == "ponytail"
         self._shell(name, hair)
-        self._ring(name, rnd, pick, 7, 55, 305, (0.6, 0.9), (0.55, 0.65), (0.8, 0.9), (0.02, 0.05), 0.15)
-        self._ring(name, rnd, pick, 9, 60, 300, (0.15, 0.55), (0.52, 0.64), (0.8, 0.9), (0.02, 0.05), 0.15,
+        self._fill(name, rnd, pick, back=(0.4, 0.6) if pony else (0.0, 0.0), lift=(0.02, 0.06))
+        self._ring(name, rnd, pick, 10, 60, 300, (0.15, 0.55), (0.55, 0.66), (0.8, 0.9), (0.02, 0.05), 0.15,
                    back=(0.4, 0.6) if pony else (0.0, 0.0), curl=0.3)
-        self._ring(name, rnd, pick, 8, -180, 180, (0.95, 1.4), (0.7, 0.85), (0.78, 0.88), (0.04, 0.09), 0.25,
-                   back=(0.5, 0.8) if pony else (0.0, 0.0), curl=0.3)
-        for i in range(5):  # 앞머리
-            az = -0.74 + (i + rnd.uniform(0.3, 0.7)) * (1.48 / 5)
-            self._lay(name, az, rnd.uniform(0.85, 1.0), rnd.uniform(0.52, 0.6), rnd.uniform(0.52, 0.6), pick(),
-                      sweep=rnd.uniform(-0.15, 0.15), out=rnd.uniform(0.01, 0.04), curl=rnd.uniform(-0.3, 0.3))
+        for i in range(6):  # 앞머리
+            az = -0.78 + (i + rnd.uniform(0.3, 0.7)) * (1.56 / 6)
+            self._lay(name, az, rnd.uniform(0.82, 1.0), rnd.uniform(0.62, 0.72), rnd.uniform(0.52, 0.6), pick(),
+                      sweep=rnd.uniform(-0.15, 0.15), out=rnd.uniform(0.01, 0.04), curl=rnd.uniform(-0.3, 0.3),
+                      kink=False)
         for side in (-1, 1):  # 얼굴 옆 잔머리
-            self._lay(name, side * rnd.uniform(0.85, 1.0), 0.6, rnd.uniform(0.75, 0.85), 0.3, pick(),
+            self._lay(name, side * rnd.uniform(0.85, 1.0), 0.6, rnd.uniform(0.8, 0.9), 0.36, pick(),
                       out=0.03, curl=-side * 0.4)
         if pony:
             roots = [(Vector((0.0, 0.62, 0.98)), Vector((0.0, 0.45, -1.0)))]
