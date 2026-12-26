@@ -1368,7 +1368,7 @@ def main(job_path: Path) -> None:
         for name, ch in chars.items():
             settle(ch, acts.get(name, {"do": "idle"}), targets)
 
-    scene.frame_start = 0
+    scene.frame_start = int(job.get("frame_start") or 0)  # 나눠 그리기: 이 조각의 첫 프레임
     scene.frame_end = frame_end
     scene.render.fps = fps
     scene.render.resolution_x = int(job.get("width", 1080))
