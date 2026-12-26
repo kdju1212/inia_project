@@ -549,9 +549,9 @@ class Character:
         return obj
 
     # 머리를 덮는 바탕 껍질 (얼굴 앞은 머리통 안으로 숨는다)
-    SHELL_C = Vector((0.0, 0.15, 0.68))
+    SHELL_C = Vector((0.0, 0.12, 0.63))
     SHELL_R = 0.65
-    SHELL_SQ = 0.85
+    SHELL_SQ = 0.8
 
     def _shell(self, name: str, hair: str, back_z: float = 1.0) -> None:
         sh = self._smooth_blob(f"{name}_shell", self.SHELL_R * 1.02, tuple(self.SHELL_C), shade(hair, 0.8),
@@ -679,7 +679,7 @@ class Character:
         # 가운데층: 아래층 사이를 덮는다
         ring(6, 50, 310, (0.5, 0.8), (0.9, 1.05), (0.8, 0.92), (0.2, 0.32), 0.3)
         # 위층: 정수리에서 바깥으로 크게 뻗친다
-        ring(5, -180, 180, (1.05, 1.35), (0.7, 0.85), (0.75, 0.9), (0.34, 0.48), 0.3)
+        ring(5, -180, 180, (1.05, 1.35), (0.7, 0.85), (0.75, 0.9), (0.14, 0.24), 0.3)
         # 앞머리: 큰 덩어리 4개가 이마를 덮는다
         flow = rnd.choice((-1, 1)) * 0.28  # 한쪽으로 흐른다
         for i in range(4):
@@ -706,6 +706,7 @@ class Character:
         pick = self._tones(hair, rnd)
         self._shell(name, hair, back_z=0.95)
         self._ring(name, rnd, pick, 9, 60, 300, (0.15, 0.5), (0.48, 0.58), (0.8, 0.9), (0.02, 0.05), 0.15, curl=0.3)
+        self._ring(name, rnd, pick, 7, 55, 305, (0.55, 0.85), (0.5, 0.6), (0.8, 0.9), (0.02, 0.05), 0.15, curl=0.3)
         # 앞이마에서 뒤로 넘긴 덩어리 (두 겹)
         self._ring(name, rnd, pick, 4, -60, 60, (0.75, 0.9), (0.85, 1.0), (0.8, 0.9), (0.05, 0.1), 0.15,
                    back=(0.9, 1.0), curl=0.3)
@@ -721,6 +722,7 @@ class Character:
         tie = lk.get("clip") or "#ff5d8f"
         pony = lk.get("hair_style") == "ponytail"
         self._shell(name, hair)
+        self._ring(name, rnd, pick, 7, 55, 305, (0.6, 0.9), (0.55, 0.65), (0.8, 0.9), (0.02, 0.05), 0.15)
         self._ring(name, rnd, pick, 9, 60, 300, (0.15, 0.55), (0.52, 0.64), (0.8, 0.9), (0.02, 0.05), 0.15,
                    back=(0.4, 0.6) if pony else (0.0, 0.0), curl=0.3)
         self._ring(name, rnd, pick, 6, -180, 180, (0.95, 1.3), (0.7, 0.85), (0.78, 0.88), (0.04, 0.09), 0.25,
