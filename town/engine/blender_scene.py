@@ -45,11 +45,41 @@ def mat(color: str, rough: float = 0.6, emit: float = 0.0) -> bpy.types.Material
     bsdf = m.node_tree.nodes["Principled BSDF"]
     bsdf.inputs["Base Color"].default_value = hex_rgba(color)
     bsdf.inputs["Roughness"].default_value = rough
+    if STYLE == "avatar" and not emit:
+        _matte(m, bsdf, color, rough)
     if emit:
         bsdf.inputs["Emission Color"].default_value = hex_rgba(color)
         bsdf.inputs["Emission Strength"].default_value = emit
     _MATS[key] = m
     return m
+
+
+def _matte(m: bpy.types.Material, bsdf: bpy.types.Node, color: str, rough: float) -> None:
+    """플라스틱 느낌을 줄인다: 반사 약하게, 무광, 고운 결(노이즈)로 색과 표면을 살짝 흔든다."""
+    for key in ("Specular IOR Level", "Specular"):
+        if key in bsdf.inputs:
+            bsdf.inputs[key].default_value = 0.12
+            break
+    if "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = 0.0
+    bsdf.inputs["Roughness"].default_value = max(rough, 0.82)
+    nt = m.node_tree
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 60.0
+    noise.inputs["Detail"].default_value = 6.0
+    nt.links.new(coord.outputs["Object"], noise.inputs["Vector"])
+    base = hex_rgba(color)
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].color = tuple(c * 0.86 for c in base[:3]) + (1.0,)
+    ramp.color_ramp.elements[1].color = tuple(min(1.0, c * 1.06) for c in base[:3]) + (1.0,)
+    nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.12
+    bump.inputs["Distance"].default_value = 0.02
+    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
 
 def box(name: str, size: tuple[float, float, float], loc: tuple[float, float, float], color: str,
@@ -168,7 +198,11 @@ def hair_mat(color: str) -> bpy.types.Material:
     m.use_nodes = True
     nt = m.node_tree
     bsdf = nt.nodes["Principled BSDF"]
-    bsdf.inputs["Roughness"].default_value = 0.45
+    bsdf.inputs["Roughness"].default_value = 0.62
+    for key in ("Specular IOR Level", "Specular"):
+        if key in bsdf.inputs:
+            bsdf.inputs[key].default_value = 0.3
+            break
     coord = nt.nodes.new("ShaderNodeTexCoord")
     wave = nt.nodes.new("ShaderNodeTexWave")
     wave.wave_type = "BANDS"
@@ -277,7 +311,7 @@ def empty(name: str, loc: tuple[float, float, float], parent: bpy.types.Object |
 
 # ---------- 캐릭터 ----------
 
-DEFAULT_LOOK = {"skin": "#f6c7a1", "shirt": "#f2b134", "pants": "#3a3f4b", "shoes": "#ffffff",
+DEFAULT_LOOK = {"skin": "#e8b38c", "shirt": "#f2b134", "pants": "#3a3f4b", "shoes": "#ffffff",
                 "hair": "#3b2a1f", "hat": None, "cheek": None, "scale": 1.0, "inner": None,
                 "hair_style": "short", "ears": None, "clip": None, "apron": None, "tail": None, "socks": None,
                 "plush": None, "eye": "#151515", "turtle": None}
@@ -631,6 +665,9 @@ def build_town(seed: int, palette: dict) -> None:
     bpy.ops.object.light_add(type="SUN", location=(5, -8, 12))
     sun = bpy.context.active_object
     sun.data.energy = 3.2
+    if STYLE == "avatar":
+        sun.data.energy = 3.0
+        sun.data.angle = math.radians(8)  # 그림자 가장자리를 부드럽게
     sun.rotation_euler = (math.radians(50), math.radians(10), math.radians(25))
 
 
@@ -1060,6 +1097,16 @@ def main(job_path: Path) -> None:
         if hasattr(scene.eevee, "use_soft_shadows"):
             scene.eevee.use_soft_shadows = True
     scene.view_settings.view_transform = "Standard"
+    if STYLE == "avatar":
+        # 색은 그대로 두고(Standard) 살짝 대비만 (AgX는 피부가 잿빛이 된다)
+        try:
+            scene.view_settings.look = "Medium High Contrast"
+        except TypeError:
+            pass
+        if hasattr(scene.eevee, "use_gtao"):
+            scene.eevee.use_gtao = True  # 틈새 음영
+            scene.eevee.gtao_distance = 0.8
+            scene.eevee.gtao_factor = 1.2
     if hasattr(scene.render.image_settings, "media_type"):  # 블렌더 5: 영상 출력은 media_type부터
         scene.render.image_settings.media_type = "VIDEO"
     scene.render.image_settings.file_format = "FFMPEG"
