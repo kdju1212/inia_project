@@ -1,0 +1,191 @@
+{
+ "title": "이장님이 버찌인 마을",
+ "voice": "ko-KR-SunHiNeural",
+ "seed": 23,
+ "energy": 0.5,
+ "characters": {
+  "beochi": {
+   "pos": [
+    0,
+    0
+   ],
+   "look": {
+    "skin": "#eebd98",
+    "shirt": "#9fcf94",
+    "pants": "#9fcf94",
+    "shoes": "#8a5a3c",
+    "hair": "#dcae7a",
+    "hair_style": "bob",
+    "eye": "#6b6a1e",
+    "cheek": "#ffaaaa",
+    "ears": "#9fcf94",
+    "clip": "#e0404a",
+    "apron": "#ffffff",
+    "tail": "#9a6a48",
+    "socks": "#ffffff",
+    "plush": "#9a6a48",
+    "scale": 0.95,
+    "turtle": "#9fcf94"
+   }
+  },
+  "boss": {
+   "pos": [
+    -2.6,
+    0.6
+   ],
+   "look": {
+    "shirt": "#2a2a30",
+    "inner": "#f4f4f4",
+    "pants": "#2c2c34",
+    "hair": "#9aa0aa",
+    "scale": 1.08,
+    "hair_style": "slick"
+   }
+  },
+  "nari": {
+   "pos": [
+    2.6,
+    0.4
+   ],
+   "look": {
+    "shirt": "#f28b3c",
+    "inner": "#ffffff",
+    "pants": "#3a3f6b",
+    "hair": "#3c7ff2",
+    "hair_style": "ponytail",
+    "clip": "#ffd23c"
+   }
+  }
+ },
+ "lines": [
+  {
+   "text": "이 마을은 이장님이 버찌임.",
+   "shot": "wide",
+   "focus": null,
+   "actors": {
+    "beochi": {
+     "do": "wave",
+     "face": "happy"
+    },
+    "boss": {
+     "do": "nod"
+    },
+    "nari": {
+     "do": "dance"
+    }
+   },
+   "sfx": "ding"
+  },
+  {
+   "text": "버찌 이장님이 만든 첫 번째 법. 오후 두 시에는 모두 낮잠을 잔다.",
+   "shot": "medium",
+   "focus": "beochi",
+   "actors": {
+    "beochi": {
+     "do": "talk",
+     "face": "happy"
+    }
+   }
+  },
+  {
+   "text": "두 시가 되자 마을 사람들이 그 자리에서 쿨쿨 잠들었다.",
+   "shot": "wide",
+   "focus": null,
+   "actors": {
+    "beochi": {
+     "do": "yawn",
+     "face": "sleepy",
+     "emote": "zzz"
+    },
+    "nari": {
+     "do": "yawn",
+     "face": "sleepy",
+     "emote": "zzz"
+    }
+   }
+  },
+  {
+   "text": "그런데 일 욕심 많은 사장님만 몰래 일을 하고 있었다.",
+   "shot": "close",
+   "focus": "boss",
+   "actors": {
+    "boss": {
+     "do": "walk",
+     "to": [
+      -1.6,
+      0.4
+     ],
+     "look": "right",
+     "emote": "..."
+    }
+   }
+  },
+  {
+   "text": "버찌 이장님이 눈을 번쩍 떴다. 사장님, 법을 어기셨네요!",
+   "shot": "medium",
+   "focus": "beochi",
+   "actors": {
+    "beochi": {
+     "do": "point",
+     "at": "boss",
+     "face": "angry",
+     "emote": "!"
+    },
+    "boss": {
+     "do": "surprised",
+     "emote": "!"
+    }
+   },
+   "sfx": "pop"
+  },
+  {
+   "text": "벌칙은 바로 이장님 옆에서 같이 낮잠 자기.",
+   "shot": "wide",
+   "focus": null,
+   "actors": {
+    "beochi": {
+     "do": "nod",
+     "face": "happy"
+    },
+    "boss": {
+     "do": "shake",
+     "face": "sad",
+     "emote": "?"
+    }
+   }
+  },
+  {
+   "text": "사장님은 투덜대다가 제일 먼저 코를 골았다.",
+   "shot": "close",
+   "focus": "boss",
+   "actors": {
+    "boss": {
+     "do": "yawn",
+     "face": "sleepy",
+     "emote": "zzz"
+    }
+   }
+  },
+  {
+   "text": "그날부터 이 마을에서 낮잠을 제일 잘 자는 사람은 사장님이 되었다.",
+   "shot": "wide",
+   "focus": null,
+   "actors": {
+    "beochi": {
+     "do": "laugh",
+     "at": "boss"
+    },
+    "boss": {
+     "do": "float",
+     "height": 0.6,
+     "face": "sleepy",
+     "emote": "zzz"
+    },
+    "nari": {
+     "do": "dance"
+    }
+   },
+   "sfx": "ding"
+  }
+ ]
+}
