@@ -332,6 +332,8 @@ def blade(name: str, base: Vector, d: Vector, n: Vector, length: float, width: f
     for k in range(ring):
         faces.append((last + k, last + (k + 1) % ring, tip_i))
     faces.append(tuple(range(ring - 1, -1, -1)))  # 뿌리 막기
+    if hug is not None:  # 머리 위로 높이 솟지 않게 눌러 준다
+        verts = [(vx, vy, _squeeze_top(vz)) for vx, vy, vz in verts]
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(verts, [], faces)
     mesh.update()
@@ -372,6 +374,15 @@ def shade(color: str, k: float) -> str:
 
 
 STYLE = "avatar"  # main()에서 plan의 style로 바꾼다
+
+# 머리카락 높이 제한 (머리 좌표). 머리통 꼭대기는 0.96, 머리통 높이는 0.92.
+# HAIR_TOP 위로 올라간 부분은 HAIR_SQUEEZE배로 눌러서, 머리통 위 머리카락 두께를 약 5%(머리통 100mm 기준 5mm)로 맞춘다.
+HAIR_TOP = 0.982
+HAIR_SQUEEZE = 0.1
+
+
+def _squeeze_top(z: float) -> float:
+    return z if z <= HAIR_TOP else HAIR_TOP + (z - HAIR_TOP) * HAIR_SQUEEZE
 
 
 def empty(name: str, loc: tuple[float, float, float], parent: bpy.types.Object | None = None) -> bpy.types.Object:
@@ -470,9 +481,10 @@ class Character:
                     box(f"{name}_hairback", (1.04, 0.3, 0.55), (0, 0.36, 0.7), lk["hair"], self.head, 0.08)
         if lk.get("ears"):
             # 곰돌이 귀 헤드폰: 머리 위 귀 + 양옆 이어컵
+            ez = 1.12 if STYLE == "avatar" else 1.24  # 아바타는 머리카락이 낮아서 귀도 내려 앉힌다
             for side, x in (("L", -0.36), ("R", 0.36)):
-                box(f"{name}_ear{side}", (0.3, 0.18, 0.28), (x, 0.0, 1.24), lk["ears"], self.head, 0.1)
-                box(f"{name}_earin{side}", (0.16, 0.04, 0.14), (x, -0.09, 1.22), "#fff4ea", self.head, 0.04)
+                box(f"{name}_ear{side}", (0.3, 0.18, 0.28), (x, 0.0, ez), lk["ears"], self.head, 0.1)
+                box(f"{name}_earin{side}", (0.16, 0.04, 0.14), (x, -0.09, ez - 0.02), "#fff4ea", self.head, 0.04)
                 box(f"{name}_cup{side}", (0.16, 0.44, 0.44), (x * 1.75, 0.02, 0.5), lk["ears"], self.head, 0.08)
         if lk.get("clip"):
             box(f"{name}_clip", (0.14, 0.05, 0.14), (-0.3, -0.6, 0.86), lk["clip"], self.head, 0.04, 0.3)
@@ -556,6 +568,12 @@ class Character:
     def _shell(self, name: str, hair: str, back_z: float = 1.0) -> None:
         sh = self._smooth_blob(f"{name}_shell", self.SHELL_R * 1.02, tuple(self.SHELL_C), shade(hair, 0.8),
                                squash=self.SHELL_SQ * back_z)
+        m = sh.matrix_parent_inverse @ sh.matrix_basis  # 바탕 머리도 같은 높이로 눌러 준다
+        mi = m.inverted()
+        for v in sh.data.vertices:
+            w = m @ v.co
+            w.z = _squeeze_top(w.z)
+            v.co = mi @ w
 
     def _on_shell(self, az: float, el: float, lift: float = 0.02) -> tuple[Vector, Vector]:
         """방위각 az(0 = 얼굴 앞, +는 오른쪽), 높이각 el에서 껍질 위 점과 바깥 방향."""
