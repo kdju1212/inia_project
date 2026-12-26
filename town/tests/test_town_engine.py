@@ -117,3 +117,9 @@ def test_part_ranges_cover_every_frame_once() -> None:
     assert all(ranges[k][1] + 1 == ranges[k + 1][0] for k in range(3))
     assert max(b - a for a, b in ranges) - min(b - a for a, b in ranges) <= 1
     assert part_ranges(2, 8) == [(0, 0), (1, 1), (2, 2)]
+
+
+def test_captions_default_on_and_can_be_turned_off() -> None:
+    base = {"title": "t", "characters": {"a": {}}, "lines": [{"text": "안녕"}]}
+    assert Plan.model_validate(base).captions is True
+    assert Plan.model_validate({**base, "captions": False}).captions is False

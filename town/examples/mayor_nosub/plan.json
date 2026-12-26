@@ -1,0 +1,269 @@
+{
+  "title": "이장님이 버찌인 마을 (자막 없음)",
+  "voice": "ko-KR-SunHiNeural",
+  "seed": 23,
+  "energy": 0.5,
+  "characters": {
+    "beochi": {
+      "pos": [
+        0,
+        0
+      ],
+      "look": {
+        "skin": "#eebd98",
+        "shirt": "#9fcf94",
+        "pants": "#9fcf94",
+        "shoes": "#8a5a3c",
+        "hair": "#dcae7a",
+        "hair_style": "bob",
+        "eye": "#6b6a1e",
+        "cheek": "#ffaaaa",
+        "ears": "#9fcf94",
+        "clip": "#e0404a",
+        "apron": "#ffffff",
+        "tail": "#9a6a48",
+        "socks": "#ffffff",
+        "plush": "#9a6a48",
+        "scale": 0.95,
+        "turtle": "#9fcf94"
+      }
+    },
+    "zzebi": {
+      "pos": [
+        2.4,
+        0.3
+      ],
+      "look": {
+        "body": "plush",
+        "skin": "#9a6a48",
+        "shirt": "#9a6a48",
+        "pants": "#9a6a48",
+        "shoes": "#8a5a3c",
+        "hair": null,
+        "cheek": "#e88a8a",
+        "eye": "#1a1a1a",
+        "clip": "#d8303c",
+        "tail": "#9a6a48",
+        "scale": 0.75
+      }
+    },
+    "zzebi2": {
+      "pos": [
+        8.0,
+        5.0
+      ],
+      "look": {
+        "body": "plush",
+        "skin": "#9a6a48",
+        "shirt": "#9a6a48",
+        "pants": "#9a6a48",
+        "shoes": "#8a5a3c",
+        "hair": null,
+        "cheek": "#e88a8a",
+        "eye": "#1a1a1a",
+        "clip": "#d8303c",
+        "tail": "#9a6a48",
+        "scale": 0.6
+      }
+    },
+    "zzebi3": {
+      "pos": [
+        -8.0,
+        5.0
+      ],
+      "look": {
+        "body": "plush",
+        "skin": "#9a6a48",
+        "shirt": "#9a6a48",
+        "pants": "#9a6a48",
+        "shoes": "#8a5a3c",
+        "hair": null,
+        "cheek": "#e88a8a",
+        "eye": "#1a1a1a",
+        "clip": "#d8303c",
+        "tail": "#9a6a48",
+        "scale": 0.6
+      }
+    }
+  },
+  "lines": [
+    {
+      "text": "이 마을은 이장님이 버찌임.",
+      "shot": "wide",
+      "focus": null,
+      "actors": {
+        "beochi": {
+          "do": "wave",
+          "face": "happy"
+        },
+        "zzebi": {
+          "do": "bounce",
+          "face": "happy"
+        }
+      },
+      "sfx": "ding"
+    },
+    {
+      "text": "버찌 이장님은 마을 사람들을 너무너무 좋아함.",
+      "shot": "close",
+      "focus": "beochi",
+      "actors": {
+        "beochi": {
+          "do": "bounce",
+          "face": "happy"
+        }
+      }
+    },
+    {
+      "text": "아침부터 쩨비가 이장님한테 치즈 챙겨 줌.",
+      "shot": "medium",
+      "focus": "zzebi",
+      "actors": {
+        "zzebi": {
+          "do": "run",
+          "to": [
+            0.9,
+            -0.2
+          ],
+          "face": "happy",
+          "look": "front"
+        },
+        "beochi": {
+          "do": "bounce",
+          "face": "happy",
+          "look": "front"
+        }
+      }
+    },
+    {
+      "text": "쩨비한테는 꽃 꺾어 주고, 지나가는 사람마다 꼭 안아 줌.",
+      "shot": "medium",
+      "focus": "zzebi",
+      "actors": {
+        "beochi": {
+          "do": "bounce",
+          "face": "happy",
+          "look": "front"
+        },
+        "zzebi": {
+          "do": "laugh",
+          "look": "front"
+        }
+      }
+    },
+    {
+      "text": "하루에 백 번씩 챙김 받은 사람들, 결국 이장님 피해서 숨어 버림.",
+      "shot": "wide",
+      "focus": null,
+      "actors": {
+        "zzebi": {
+          "do": "run",
+          "to": [
+            5.5,
+            2.5
+          ]
+        },
+        "beochi": {
+          "do": "surprised",
+          "emote": "?"
+        }
+      },
+      "sfx": "whoosh"
+    },
+    {
+      "text": "텅 빈 마을에 혼자 남은 버찌, 시무룩해짐. 다들 내가 싫어진 걸까?",
+      "shot": "close",
+      "focus": "beochi",
+      "actors": {
+        "beochi": {
+          "do": "shake",
+          "face": "sad",
+          "emote": "...",
+          "look": "front"
+        }
+      }
+    },
+    {
+      "text": "그때 어디선가 쩨비들이 우르르 뛰어나옴.",
+      "shot": "wide",
+      "focus": null,
+      "actors": {
+        "zzebi": {
+          "do": "run",
+          "to": [
+            0.4,
+            -0.5
+          ],
+          "at": "beochi"
+        },
+        "beochi": {
+          "do": "surprised",
+          "emote": "!"
+        },
+        "zzebi2": {
+          "do": "run",
+          "to": [
+            2.4,
+            -0.3
+          ],
+          "at": "beochi"
+        },
+        "zzebi3": {
+          "do": "run",
+          "to": [
+            -0.4,
+            -0.9
+          ],
+          "at": "beochi"
+        }
+      },
+      "sfx": "whoosh"
+    },
+    {
+      "text": "이장님, 고마워요! 알고 보니 숨어서 몰래 깜짝 파티 준비하고 있었음.",
+      "shot": "medium",
+      "focus": null,
+      "actors": {
+        "zzebi": {
+          "do": "dance"
+        },
+        "beochi": {
+          "do": "cry",
+          "face": "happy",
+          "look": "front"
+        },
+        "zzebi2": {
+          "do": "dance"
+        },
+        "zzebi3": {
+          "do": "jump",
+          "face": "happy"
+        }
+      },
+      "sfx": "pop"
+    },
+    {
+      "text": "버찌, 눈물 닦고 활짝 웃음. 역시 나는 우리 마을 사람들이 너무 좋아!",
+      "shot": "close",
+      "focus": "beochi",
+      "actors": {
+        "beochi": {
+          "do": "jump",
+          "face": "happy",
+          "emote": "!",
+          "look": "front"
+        },
+        "zzebi2": {
+          "do": "bounce",
+          "face": "happy"
+        },
+        "zzebi3": {
+          "do": "bounce",
+          "face": "happy"
+        }
+      },
+      "sfx": "ding"
+    }
+  ],
+  "captions": false
+}

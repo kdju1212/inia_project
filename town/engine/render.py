@@ -167,7 +167,7 @@ def prepare(plan_path: Path, out_dir: Path, preview: bool = False, engine: str =
     job = {"plan": plan.model_dump(mode="json"), "lines": timings, "total": total, "fps": FPS,
            "width": width, "height": height, "final_width": final_w, "final_height": final_h, "engine": engine,
            "samples": samples or (2 if preview else 4), "out": str(work / "video.mp4"),
-           "voice": "mock" if tts.is_mock() else plan.voice}
+           "voice": "mock" if tts.is_mock() else plan.voice, "captions": plan.captions}
     job_path = work / "job.json"
     job_path.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
     sfx = [(tm["start"], line.sfx) for line, tm in zip(plan.lines, timings) if line.sfx]
@@ -221,7 +221,7 @@ def finish(out_dir: Path, parts: int | None = None, started: float | None = None
     ass_arg = str(work / "captions.ass").replace("\\", "/").replace(":", "\\:")
     final = out_dir / "out.mp4"
     run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-i", str(work / "audio.wav"),
-         "-vf", f"scale={final_w}:{final_h}:flags=lanczos,subtitles='{ass_arg}'", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
+         "-vf", f"scale={final_w}:{final_h}:flags=lanczos" + (f",subtitles='{ass_arg}'" if job.get("captions", True) else ""), "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
          "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
          "-c:a", "aac", "-b:a", "192k", "-shortest", str(final)])
     summary = {"title": job["plan"]["title"], "seconds": job["total"], "lines": len(job["lines"]),

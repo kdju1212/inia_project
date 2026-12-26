@@ -69,6 +69,7 @@ class Plan(BaseModel):
     style: Literal["avatar", "block"] = "avatar"  # avatar = 둥근 머리·뾰족 머리카락, block = 예전 네모
     energy: float = Field(0.5, ge=0.1, le=1.0)  # 움직임 크기 (1 = 크게, 0.5 = 기본, 0.3 = 차분하게)
     palette: dict[str, str] = {}
+    captions: bool = True  # False면 자막 없이 (목소리·효과음은 그대로)
     characters: dict[str, CharacterSpec]
     lines: list[Line] = Field(min_length=1)
 
