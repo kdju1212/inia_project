@@ -15,7 +15,7 @@ Sfx = Literal["whoosh", "pop", "ding", "boing"]
 
 
 class Look(BaseModel):
-    skin: str = "#f6c7a1"
+    skin: str = "#e8b38c"
     shirt: str = "#f2b134"
     pants: str = "#3a3f4b"
     shoes: str = "#ffffff"
