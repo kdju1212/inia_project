@@ -190,6 +190,8 @@ def strand(name: str, base: Vector, d: Vector, n: Vector, length: float, width: 
 _HAIR_MATS: dict[str, bpy.types.Material] = {}
 
 
+HAIR_ASSETS = Path(__file__).resolve().parent.parent / "assets" / "hair"  # 머리 모델 파일
+
 def hair_mat(color: str) -> bpy.types.Material:
     """머리카락 재질: 결 무늬(가는 줄)와 뿌리 쪽이 살짝 어두운 색."""
     if color in _HAIR_MATS:
@@ -457,8 +459,12 @@ class Character:
             cyl(f"{name}_headmesh", 0.52, 0.92, (0, 0, 0.5), lk["skin"], self.head, bevel=0.2)
             if lk.get("hair"):
                 style = lk.get("hair_style") or "spiky"
-                {"bob": self._bob_hair, "slick": self._slick_hair, "ponytail": self._tail_hair,
-                 "pigtails": self._tail_hair}.get(style, self._spiky_hair)(name, lk)
+                asset = HAIR_ASSETS / f"{style}.obj"
+                if asset.exists():  # 손으로 만든 머리 모델이 있으면 그걸 쓴다 (town/assets/hair/README.md)
+                    self._asset_hair(name, lk["hair"], asset)
+                else:
+                    {"bob": self._bob_hair, "slick": self._slick_hair, "ponytail": self._tail_hair,
+                     "pigtails": self._tail_hair}.get(style, self._spiky_hair)(name, lk)
         else:
             box(f"{name}_headmesh", (0.98, 0.9, 0.9), (0, 0, 0.5), lk["skin"], self.head, 0.18)
             if lk.get("hair"):
@@ -700,6 +706,22 @@ class Character:
                 az = math.radians(a0 + (a1 - a0) * t)
                 self._lay(name, az, el + rnd.uniform(-0.04, 0.04), ln * rnd.uniform(0.94, 1.06),
                           wd * rnd.uniform(0.95, 1.05), pick(), sweep=0.0, out=lift, curl=0.0, back=back, kink=kink)
+
+    def _asset_hair(self, name: str, hair: str, path: Path) -> None:
+        """머리 모델 파일(OBJ, 이미 이 머리통 크기에 맞춰 둔 것)을 불러와 머리에 붙이고 머리색을 입힌다."""
+        self._shell(name, hair)  # 모델 아래에 두피를 덮는 베이스
+        before = set(bpy.data.objects)
+        bpy.ops.wm.obj_import(filepath=str(path), forward_axis="Y", up_axis="Z")
+        for obj in [o for o in bpy.data.objects if o not in before]:
+            obj.name = f"{name}_hairmodel"
+            obj.data.materials.clear()
+            obj.data.materials.append(hair_mat(hair))
+            for poly in obj.data.polygons:
+                poly.use_smooth = True
+            obj.parent = self.head
+            obj.matrix_parent_inverse.identity()
+            obj.location = (0, 0, 0)
+            obj.rotation_euler = (0, 0, 0)
 
     def _bob_hair(self, name: str, lk: dict) -> None:
         """둥근 단발: 큰 덩어리가 턱 근처까지 둥글게 내려오고, 앞머리가 눈썹 위를 덮는다."""
