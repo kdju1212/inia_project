@@ -245,7 +245,7 @@ def hair_mat(color: str) -> bpy.types.Material:
 
 def blade(name: str, base: Vector, d: Vector, n: Vector, length: float, width: float, color: str,
           parent: bpy.types.Object | None = None, curl: float = 0.0, thick: float = 0.12,
-          hug=None, lift: float = 0.15, segs: int = 6, twist: float = 0.0, wave: float = 0.0) -> bpy.types.Object:
+          hug=None, lift: float = 0.15, segs: int = 8, twist: float = 0.0, wave: float = 0.0) -> bpy.types.Object:
     """머리카락 덩어리 하나. 뿌리는 넓고 두껍고 끝으로 갈수록 가늘어지며 뾰족해진다.
     hug(점) -> (두상 표면 점, 바깥 방향)을 주면 덩어리가 두상을 따라 휘고, 끝만 lift만큼 뜬다.
     curl은 옆으로 휘는 정도. 단면은 렌즈 모양(가운데가 볼록)."""
@@ -255,18 +255,25 @@ def blade(name: str, base: Vector, d: Vector, n: Vector, length: float, width: f
     normals: list[Vector] = []
     spine_off: list[float] = []
     stack = random.uniform(0.0, 0.05)  # 덩어리마다 살짝 다른 높이 → 겹이 생긴다
+    # 꺾임: 중간쯤에서 가닥이 꺾여 바깥·옆으로 튄다 (곧게 뻗지 않게)
+    kink_at = random.uniform(0.42, 0.62)
+    kink_out = min(0.5, 0.1 + lift * 1.6)
+    ks = min(0.45, 0.18 + lift * 1.2)
+    kink_side = random.choice((-1, 1)) * random.uniform(ks * 0.5, ks)
     for i in range(segs + 1):
         t = i / segs
         raw = (base + d * (length * t) + side0 * (curl * 0.2 * length * t * t)
                + side0 * (wave * length * math.sin(math.pi * 1.5 * t) * t))
         if hug is not None:
             sp, sn = hug(raw)
-            off = thick * 0.5 + 0.012 + stack + lift * length * t * t
+            after = max(0.0, t - kink_at) * length
+            off = thick * 0.5 + 0.012 + stack + lift * 0.3 * length * t * t + after * kink_out
             spine_off.append(off)
-            spine.append(sp + sn * off)
+            spine.append(sp + sn * off + side0 * (after * kink_side))
             normals.append(sn)
         else:
-            spine.append(raw)
+            after = max(0.0, t - kink_at) * length
+            spine.append(raw + n.normalized() * (after * kink_out * 0.6) + side0 * (after * kink_side))
             normals.append(n.normalized())
     verts: list[tuple[float, float, float]] = []
     faces: list[tuple[int, ...]] = []
