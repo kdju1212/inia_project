@@ -465,7 +465,7 @@ class Character:
             self._plush_body(name, lk)
         else:
             self._person_body(name, lk)
-        self.neck = empty(f"{name}_neck", (0, 0, 0.62 if self.plush else 0.95), self.torso)
+        self.neck = empty(f"{name}_neck", (0, 0, 0.5 if self.plush else 0.95), self.torso)
         self.head = empty(f"{name}_head", (0, 0, 0.0), self.neck)
         if STYLE == "avatar":
             if self.plush:
@@ -741,11 +741,13 @@ class Character:
         self.torso = empty(f"{name}_torso", (0, 0, 0.0), self.hip)
         soft_blob(f"{name}_body", 1.0, (0, 0, 0.18), fur, self.torso, scale=(0.42, 0.36, 0.4))
         soft_blob(f"{name}_belly", 1.0, (0, -0.25, 0.14), light, self.torso, scale=(0.26, 0.14, 0.27))
+        # 목: 몸통 위와 머리 아래를 잇는 짧은 공 (머리가 떠 보이지 않게)
+        soft_blob(f"{name}_neckmesh", 1.0, (0, 0, 0.52), fur, self.torso, scale=(0.27, 0.24, 0.14))
         bow = lk.get("clip") or "#d8303c"  # 목 리본
         for side, x, ang in (("L", -0.11, 0.35), ("R", 0.11, -0.35)):
-            wing = soft_blob(f"{name}_bow{side}", 1.0, (x, -0.33, 0.53), bow, self.torso, scale=(0.1, 0.04, 0.075))
+            wing = soft_blob(f"{name}_bow{side}", 1.0, (x, -0.31, 0.47), bow, self.torso, scale=(0.1, 0.04, 0.075))
             wing.rotation_euler = (0, ang, 0)
-        soft_blob(f"{name}_bowknot", 1.0, (0, -0.36, 0.53), shade(bow, 0.85), self.torso, scale=(0.045, 0.04, 0.05))
+        soft_blob(f"{name}_bowknot", 1.0, (0, -0.34, 0.47), shade(bow, 0.85), self.torso, scale=(0.045, 0.04, 0.05))
         self.tail = None
         if lk.get("tail"):
             # 몸보다 큰 꼬리: 엉덩이 뒤에서 위로 크게 말려 올라간다
