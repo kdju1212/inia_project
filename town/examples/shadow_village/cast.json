@@ -1,0 +1,152 @@
+{
+  "title": "그림자 마을 캐릭터 (낮)",
+  "voice": "ko-KR-InJoonNeural",
+  "captions": false,
+  "bgm": null,
+  "characters": {
+    "boy": {
+      "pos": [
+        0,
+        0
+      ],
+      "look": {
+        "skin": "#f0c9a6",
+        "hair": "#5e5852",
+        "hair_style": "spiky",
+        "shirt": "#4a5568",
+        "pants": "#5b4636",
+        "shoes": "#3a2e26",
+        "scarf": "#c0563b"
+      }
+    },
+    "rival": {
+      "pos": [
+        1.3,
+        0.2
+      ],
+      "look": {
+        "skin": "#ecc19c",
+        "hair": "#22232b",
+        "hair2": "#f2f2f2",
+        "hair_style": "spiky",
+        "shirt": "#8e2b32",
+        "inner": "#1f1f24",
+        "pants": "#2b2d38",
+        "shoes": "#1c1c20"
+      }
+    },
+    "baker": {
+      "pos": [
+        -1.3,
+        0.2
+      ],
+      "look": {
+        "skin": "#e9b892",
+        "hair": "#6b4428",
+        "hair_style": "short",
+        "shirt": "#f4efe4",
+        "apron": "#e9d8b8",
+        "hat": "#ffffff",
+        "pants": "#6d6a64",
+        "shoes": "#4b3a2c"
+      }
+    },
+    "farmer": {
+      "pos": [
+        2.5,
+        0.6
+      ],
+      "look": {
+        "skin": "#d9a27c",
+        "hair": "#3b2a1f",
+        "hair_style": "short",
+        "shirt": "#f1c845",
+        "overalls": "#3a64b0",
+        "hat": "#d9b35c",
+        "shoes": "#7a4b2a"
+      }
+    },
+    "granny": {
+      "pos": [
+        -2.4,
+        0.6
+      ],
+      "look": {
+        "skin": "#efc6a4",
+        "hair": "#d8d8dc",
+        "hair_style": "bob",
+        "shirt": "#7c9a6a",
+        "pants": "#5b4e63",
+        "shoes": "#3b3040",
+        "cheek": "#f2a7a0"
+      }
+    },
+    "kid": {
+      "pos": [
+        -3.5,
+        1.0
+      ],
+      "look": {
+        "skin": "#f3cfae",
+        "hair": "#a5552f",
+        "hair_style": "ponytail",
+        "shirt": "#e86f8a",
+        "overalls": "#5f8f5a",
+        "shoes": "#ffffff",
+        "scale": 0.8
+      }
+    }
+  },
+  "lines": [
+    {
+      "text": "그림자 마을 사람들.",
+      "shot": "wide",
+      "actors": {
+        "boy": {
+          "look": "front"
+        },
+        "rival": {
+          "look": "front",
+          "face": "angry"
+        },
+        "baker": {
+          "look": "front",
+          "face": "happy"
+        },
+        "farmer": {
+          "look": "front"
+        },
+        "granny": {
+          "look": "front",
+          "face": "happy"
+        },
+        "kid": {
+          "look": "front",
+          "face": "happy"
+        }
+      }
+    },
+    {
+      "text": "그림자 없는 소년.",
+      "shot": "close",
+      "focus": "boy",
+      "actors": {
+        "boy": {
+          "look": "front",
+          "face": "sad"
+        }
+      }
+    },
+    {
+      "text": "라이벌 청년.",
+      "shot": "close",
+      "focus": "rival",
+      "actors": {
+        "rival": {
+          "look": "front",
+          "face": "angry"
+        }
+      }
+    }
+  ]
+}

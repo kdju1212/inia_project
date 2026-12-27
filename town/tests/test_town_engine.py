@@ -198,3 +198,17 @@ def test_tighten_voice_cuts_silence(tmp_path):
                     str(src)], check=True)
     out, dur = tighten_voice(src)
     assert 2.5 < dur < 2.9  # 1 + 1초 소리 + 줄인 쉼, 앞뒤 빈 소리는 거의 없음
+
+
+def test_shadow_village_cast_plans_validate() -> None:
+    import json
+    from pathlib import Path
+
+    from town.engine.plan import Plan
+
+    for f in ("cast", "cast_night"):
+        plan = Plan.model_validate(json.loads(Path(f"town/examples/shadow_village/{f}.json").read_text(encoding="utf-8")))
+        assert plan.characters["boy"].look.scarf
+    night = Plan.model_validate(json.loads(Path("town/examples/shadow_village/cast_night.json").read_text(encoding="utf-8")))
+    assert night.time == "night"
+    assert night.characters["gate"].look.body == "shadow"

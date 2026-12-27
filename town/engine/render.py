@@ -314,6 +314,8 @@ def prepare(plan_path: Path, out_dir: Path, preview: bool = False, engine: str =
         for name, spec in plan.characters.items():
             look = spec.look
             eye_style = look.eye_style or ("bead" if look.body == "plush" else "anime")
+            if look.body == "shadow":  # 그림자는 그린 눈 대신 빛나는 점 눈
+                eye_style = "dot"
             if eye_style != "dot":  # dot = 예전 단순한 눈 (그림 없이)
                 write_eye_set(work / "eyes" / name, look.eye, eye_style, look.cheek)
             if look.outfit:

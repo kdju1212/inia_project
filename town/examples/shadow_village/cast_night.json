@@ -1,0 +1,116 @@
+{
+  "title": "그림자 마을 캐릭터 (밤)",
+  "voice": "ko-KR-InJoonNeural",
+  "captions": false,
+  "bgm": null,
+  "time": "night",
+  "characters": {
+    "boy": {
+      "pos": [
+        0,
+        -0.6
+      ],
+      "look": {
+        "skin": "#f0c9a6",
+        "hair": "#5e5852",
+        "hair_style": "spiky",
+        "shirt": "#4a5568",
+        "pants": "#5b4636",
+        "shoes": "#3a2e26",
+        "scarf": "#c0563b"
+      }
+    },
+    "shadow1": {
+      "pos": [
+        -1.7,
+        0.6
+      ],
+      "look": {
+        "body": "shadow",
+        "hair_style": "spiky"
+      }
+    },
+    "shadow2": {
+      "pos": [
+        1.7,
+        0.6
+      ],
+      "look": {
+        "body": "shadow",
+        "hair_style": "bob"
+      }
+    },
+    "shadow3": {
+      "pos": [
+        -3.2,
+        1.4
+      ],
+      "look": {
+        "body": "shadow",
+        "hat": "#000000",
+        "hair": null
+      }
+    },
+    "shadow4": {
+      "pos": [
+        3.2,
+        1.4
+      ],
+      "look": {
+        "body": "shadow",
+        "hair_style": "ponytail",
+        "scale": 0.8
+      }
+    },
+    "gate": {
+      "pos": [
+        0,
+        3.2
+      ],
+      "look": {
+        "body": "shadow",
+        "hair_style": "messy",
+        "scale": 2.0,
+        "eye": "#ffd76a"
+      }
+    }
+  },
+  "lines": [
+    {
+      "text": "밤의 그림자들.",
+      "shot": "wide",
+      "actors": {
+        "boy": {
+          "look": "front",
+          "face": "surprised"
+        },
+        "shadow1": {
+          "look": "front"
+        },
+        "shadow2": {
+          "look": "front"
+        },
+        "shadow3": {
+          "look": "front"
+        },
+        "shadow4": {
+          "look": "front"
+        },
+        "gate": {
+          "look": "front"
+        }
+      }
+    },
+    {
+      "text": "그림자 없는 소년.",
+      "shot": "close",
+      "focus": "boy",
+      "actors": {
+        "boy": {
+          "look": "front",
+          "face": "surprised"
+        }
+      }
+    }
+  ]
+}

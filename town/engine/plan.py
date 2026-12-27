@@ -26,7 +26,10 @@ class Look(BaseModel):
     inner: str | None = None  # 재킷 안에 입은 셔츠 색 (있으면 앞이 열린 재킷 + 지퍼 + 깃)
     eye: str = "#151515"
     eye_style: Literal["anime", "bead", "dot"] | None = None  # 비우면 사람 = anime(그린 큰 눈), 인형 = bead(단추 눈)
-    hair_style: Literal["short", "spiky", "bob", "slick", "ponytail", "pigtails"] = "spiky"
+    hair_style: Literal["short", "spiky", "bob", "slick", "ponytail", "pigtails", "messy"] = "spiky"  # messy = 헝클어진 머리
+    hair2: str | None = None  # 앞머리 한쪽 브릿지(두 가지 색 머리) 색
+    scarf: str | None = None  # 목도리 색 (끝이 해진 긴 목도리)
+    overalls: str | None = None  # 멜빵바지 색 (가슴판, 멜빵, 바지)
     ears: str | None = None  # 곰돌이 귀 헤드폰 색
     clip: str | None = None  # 앞머리 핀 색
     apron: str | None = None  # 앞치마 색
@@ -37,7 +40,7 @@ class Look(BaseModel):
     outfit: Literal["cardigan", "blazer", "apron"] | None = None  # 몸통에 그린 옷 + 주름치마: cardigan = 니트 가디건과 리본, blazer = 열린 재킷과 셔츠, 넥타이, apron = 셔츠 위에 프릴 앞치마
     ribbon: str = "#ffffff"  # outfit의 리본/넥타이 색
     skirt: str = "#4b4d47"  # outfit의 치마 색
-    body: Literal["person", "plush"] = "person"  # plush = 인형 몸 (통통한 몸통, 동물 귀, 큰 꼬리, 리본)
+    body: Literal["person", "plush", "shadow"] = "person"  # plush = 인형 몸 (통통한 몸통, 동물 귀, 큰 꼬리, 리본), shadow = 새까만 그림자 (눈만 빛난다)
     scale: float = Field(1.0, ge=0.5, le=2.0)
 
 
@@ -78,6 +81,7 @@ class Plan(BaseModel):
     energy: float = Field(0.5, ge=0.1, le=1.0)  # 움직임 크기 (1 = 크게, 0.5 = 기본, 0.3 = 차분하게)
     palette: dict[str, str] = {}
     captions: bool = True  # False면 자막 없이 (목소리·효과음은 그대로)
+    time: Literal["day", "night"] = "day"  # night = 달밤 (어두운 하늘, 달, 별, 불 켜진 창문)
     place: Literal["village", "plaza"] = "village"  # 무대: village = 초록 마을, plaza = 현수막 광장(저녁빛)
     banner: str = Field("", max_length=3)  # plaza 현수막에 세로로 쓸 글자 (1~3자)
     bgm: str | None = "happy_vibes"  # 배경음악 (town/assets/music/<이름>.mp3, 반복). None이면 없음
