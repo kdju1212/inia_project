@@ -7,7 +7,8 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 Action = Literal["idle", "bounce", "jump", "wave", "shake", "nod", "yawn", "surprised", "float", "land", "walk",
-                 "run", "talk", "spin", "dance", "point", "laugh", "cry", "fall", "getup"]
+                 "run", "talk", "spin", "dance", "point", "laugh", "cry", "fall", "getup", "give", "hug", "wipe"]
+Prop = Literal["cheese", "flower", "gift"]
 Face = Literal["neutral", "happy", "sad", "angry", "surprised", "sleepy"]
 Emote = Literal["!", "?", "zzz", "..."]
 Shot = Literal["wide", "medium", "close"]
@@ -48,12 +49,13 @@ class CharacterSpec(BaseModel):
 class ActorAction(BaseModel):
     do: Action = "idle"
     height: float | None = Field(None, ge=0, le=10)  # float
-    to: tuple[float, float] | None = None  # walk, run
+    to: tuple[float, float] | None = None  # walk, run (give, hug는 있으면 먼저 다가간다)
     look: Literal["left", "right", "back", "front"] | None = None
     at: str | None = None  # 이 캐릭터 쪽을 본다
     face: Face | None = None  # 비우면 동작에 맞는 표정
     emote: Emote | None = None  # 머리 위에 톡 튀어나오는 기호
     turns: float | None = Field(None, ge=0.5, le=4)  # spin
+    hold: Prop | None = None  # 오른손에 드는 소품 (give = 내밀어 건네기)
 
 
 class Line(BaseModel):
@@ -63,6 +65,7 @@ class Line(BaseModel):
     actors: dict[str, ActorAction] = {}
     sfx: Sfx | None = None
     shake: bool = False  # 화면 흔들기 (pop, boing은 자동)
+    party: bool = False  # 파티 장식 (꽃가루, 깃발 줄, 풍선)
     caption: list[str] | None = None  # 자막을 직접 나눈 화면들 (없으면 자동으로 나눔). 목소리는 text를 읽는다
 
 
@@ -77,6 +80,8 @@ class Plan(BaseModel):
     captions: bool = True  # False면 자막 없이 (목소리·효과음은 그대로)
     place: Literal["village", "plaza"] = "village"  # 무대: village = 초록 마을, plaza = 현수막 광장(저녁빛)
     banner: str = Field("", max_length=3)  # plaza 현수막에 세로로 쓸 글자 (1~3자)
+    bgm: str | None = "happy_vibes"  # 배경음악 (town/assets/music/<이름>.mp3, 반복). None이면 없음
+    bgm_volume: float = Field(0.16, ge=0.0, le=1.0)  # 배경음 크기 (말할 때는 더 줄어든다)
     caption_style: Literal["pop", "story", "phrase"] = "pop"  # pop = 두 어절씩 톡, story = 한 줄을 두 줄로 (아랫줄 노랑), phrase = 한 줄 15자 이내, 어절 단위
     characters: dict[str, CharacterSpec]
     lines: list[Line] = Field(min_length=1)

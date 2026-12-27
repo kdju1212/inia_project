@@ -31,8 +31,8 @@
     },
     "zzebi": {
       "pos": [
-        2.4,
-        0.3
+        1.6,
+        0.2
       ],
       "look": {
         "body": "plush",
@@ -91,29 +91,51 @@
     {
       "text": "이 마을은 이장님이 버찌임.",
       "shot": "wide",
-      "focus": null,
       "actors": {
         "beochi": {
           "do": "wave",
-          "face": "happy"
+          "face": "happy",
+          "look": "front"
         },
         "zzebi": {
           "do": "bounce",
-          "face": "happy"
+          "face": "happy",
+          "look": "front"
         }
       },
-      "sfx": "ding",
       "caption": [
         "이 마을은 이장님이 버찌임"
-      ]
+      ],
+      "sfx": "ding"
     },
     {
       "text": "버찌 이장님은 마을 쩨비들을 너무너무 좋아함.",
-      "shot": "close",
-      "focus": "beochi",
+      "shot": "medium",
       "actors": {
         "beochi": {
           "do": "bounce",
+          "face": "happy",
+          "look": "front"
+        },
+        "zzebi": {
+          "do": "bounce",
+          "face": "happy",
+          "look": "front"
+        },
+        "zzebi2": {
+          "do": "walk",
+          "to": [
+            0.9,
+            1.3
+          ],
+          "face": "happy"
+        },
+        "zzebi3": {
+          "do": "walk",
+          "to": [
+            -1.5,
+            0.5
+          ],
           "face": "happy"
         }
       },
@@ -136,6 +158,16 @@
           "do": "jump",
           "face": "happy",
           "look": "front"
+        },
+        "zzebi2": {
+          "do": "dance",
+          "face": "happy",
+          "look": "front"
+        },
+        "zzebi3": {
+          "do": "jump",
+          "face": "happy",
+          "look": "front"
         }
       },
       "caption": [
@@ -146,78 +178,155 @@
     {
       "text": "아침부터 쩨비가 이장님한테 치즈 챙겨 줌.",
       "shot": "medium",
-      "focus": "zzebi",
       "actors": {
         "zzebi": {
-          "do": "run",
+          "do": "give",
           "to": [
-            0.9,
-            -0.2
+            0.8,
+            -0.3
           ],
-          "face": "happy",
-          "look": "front"
+          "look": "left",
+          "hold": "cheese",
+          "face": "happy"
         },
         "beochi": {
           "do": "bounce",
           "face": "happy",
-          "look": "front"
+          "look": "right"
         }
       },
       "caption": [
         "아침부터 쩨비가",
         "이장님한테 치즈 챙겨 줌"
-      ]
+      ],
+      "focus": "beochi"
     },
     {
-      "text": "쩨비한테는 꽃 꺾어 주고, 지나가는 쩨비마다 꼭 안아 줌.",
+      "text": "쩨비한테는 꽃 꺾어 주고,",
       "shot": "medium",
-      "focus": "zzebi",
       "actors": {
         "beochi": {
-          "do": "bounce",
-          "face": "happy",
-          "look": "front"
+          "do": "give",
+          "look": "right",
+          "hold": "flower",
+          "face": "happy"
         },
         "zzebi": {
-          "do": "laugh",
+          "do": "jump",
+          "face": "happy",
+          "look": "left"
+        }
+      },
+      "caption": [
+        "쩨비한테는 꽃 꺾어 주고"
+      ],
+      "focus": "beochi",
+      "sfx": "pop"
+    },
+    {
+      "text": "지나가는 쩨비마다 꼭 안아 줌.",
+      "shot": "medium",
+      "actors": {
+        "beochi": {
+          "do": "hug",
+          "to": [
+            -0.8,
+            0.3
+          ],
+          "look": "left",
+          "face": "happy"
+        },
+        "zzebi3": {
+          "do": "bounce",
+          "face": "surprised",
+          "look": "right"
+        },
+        "zzebi": {
+          "do": "idle",
+          "hold": "flower",
           "look": "front"
         }
       },
       "caption": [
-        "쩨비한테는 꽃 꺾어 주고",
         "지나가는 쩨비마다",
         "꼭 안아 줌"
-      ]
+      ],
+      "focus": "beochi"
     },
     {
-      "text": "하루에 백 번씩 챙김 받은 쩨비들, 결국 이런 선택을 해 버림. 이장님을 피해서 숨어 버림.",
+      "text": "하루에 백 번씩 챙김 받은 쩨비들, 결국 이런 선택을 해 버림.",
+      "shot": "medium",
+      "actors": {
+        "zzebi": {
+          "do": "nod",
+          "face": "sleepy",
+          "look": "front",
+          "emote": "..."
+        },
+        "zzebi2": {
+          "do": "nod",
+          "face": "sleepy",
+          "look": "front",
+          "emote": "..."
+        },
+        "zzebi3": {
+          "do": "nod",
+          "face": "sleepy",
+          "look": "front",
+          "emote": "..."
+        },
+        "beochi": {
+          "do": "idle",
+          "face": "happy",
+          "look": "front"
+        }
+      },
+      "caption": [
+        "하루에 백 번씩",
+        "챙김 받은 쩨비들",
+        "결국 이런 선택을 해 버림"
+      ],
+      "focus": null
+    },
+    {
+      "text": "이장님을 피해서 숨어 버림.",
       "shot": "wide",
-      "focus": null,
       "actors": {
         "zzebi": {
           "do": "run",
           "to": [
-            5.5,
-            2.5
+            6.2,
+            12.6
+          ]
+        },
+        "zzebi2": {
+          "do": "run",
+          "to": [
+            0.4,
+            12.8
+          ]
+        },
+        "zzebi3": {
+          "do": "run",
+          "to": [
+            -6.0,
+            12.6
           ]
         },
         "beochi": {
           "do": "surprised",
-          "emote": "?"
+          "emote": "?",
+          "look": "front"
         }
       },
-      "sfx": "whoosh",
       "caption": [
-        "하루에 백 번씩",
-        "챙김 받은 쩨비들",
-        "결국 이런 선택을 해 버림",
         "이장님을 피해서 숨어 버림"
-      ]
+      ],
+      "sfx": "whoosh"
     },
     {
       "text": "텅 빈 마을에 혼자 남은 버찌, 시무룩해짐. 다들 내가 싫어진 걸까?",
       "shot": "close",
-      "focus": "beochi",
       "actors": {
         "beochi": {
           "do": "shake",
@@ -231,81 +340,134 @@
         "혼자 남은 버찌",
         "시무룩해짐",
         "다들 내가 싫어진 걸까?"
-      ]
+      ],
+      "focus": "beochi"
     },
     {
       "text": "그때 어디선가 쩨비들이 우르르 뛰어나옴.",
       "shot": "wide",
-      "focus": null,
       "actors": {
         "zzebi": {
           "do": "run",
           "to": [
-            0.4,
-            -0.5
+            0.5,
+            -0.2
           ],
-          "at": "beochi"
-        },
-        "beochi": {
-          "do": "surprised",
-          "emote": "!"
+          "hold": "gift"
         },
         "zzebi2": {
           "do": "run",
           "to": [
-            2.4,
-            -0.3
+            1.3,
+            0.8
           ],
-          "at": "beochi"
+          "hold": "gift"
         },
         "zzebi3": {
           "do": "run",
           "to": [
-            -0.4,
-            -0.9
+            -2.0,
+            -0.2
           ],
-          "at": "beochi"
+          "hold": "gift"
+        },
+        "beochi": {
+          "do": "surprised",
+          "emote": "!",
+          "look": "front"
         }
       },
-      "sfx": "whoosh",
       "caption": [
         "그때 어디선가",
         "쩨비들이 우르르 뛰어나옴"
-      ]
+      ],
+      "sfx": "whoosh"
     },
     {
-      "text": "이장님, 고마워요! 알고 보니 숨어서 몰래 깜짝 파티를 준비하고 있었음.",
+      "text": "이장님, 고마워요!",
       "shot": "medium",
-      "focus": null,
       "actors": {
         "zzebi": {
-          "do": "dance"
+          "do": "give",
+          "look": "left",
+          "hold": "gift",
+          "face": "happy"
+        },
+        "zzebi2": {
+          "do": "jump",
+          "hold": "gift",
+          "face": "happy",
+          "look": "front"
+        },
+        "zzebi3": {
+          "do": "give",
+          "look": "right",
+          "hold": "gift",
+          "face": "happy"
+        },
+        "beochi": {
+          "do": "surprised",
+          "look": "front"
+        }
+      },
+      "caption": [
+        "이장님, 고마워요!"
+      ],
+      "focus": "beochi",
+      "sfx": "pop"
+    },
+    {
+      "text": "알고 보니 숨어서 몰래 깜짝 파티를 준비하고 있었음.",
+      "shot": "wide",
+      "actors": {
+        "zzebi": {
+          "do": "dance",
+          "face": "happy",
+          "look": "front"
+        },
+        "zzebi2": {
+          "do": "dance",
+          "face": "happy",
+          "look": "front"
+        },
+        "zzebi3": {
+          "do": "jump",
+          "face": "happy",
+          "look": "front"
         },
         "beochi": {
           "do": "cry",
           "face": "happy",
           "look": "front"
-        },
-        "zzebi2": {
-          "do": "dance"
-        },
-        "zzebi3": {
-          "do": "jump",
-          "face": "happy"
         }
       },
-      "sfx": "pop",
       "caption": [
-        "이장님, 고마워요!",
         "알고 보니 숨어서",
         "몰래 깜짝 파티를",
         "준비하고 있었음"
-      ]
+      ],
+      "sfx": "ding",
+      "party": true
     },
     {
-      "text": "버찌는 눈물 닦고 활짝 웃음. 역시 나는 우리 마을 쩨비들이 너무 좋아!",
+      "text": "버찌는 눈물 닦고 활짝 웃음.",
       "shot": "close",
+      "actors": {
+        "beochi": {
+          "do": "wipe",
+          "look": "front"
+        }
+      },
+      "caption": [
+        "버찌는 눈물 닦고",
+        "활짝 웃음"
+      ],
       "focus": "beochi",
+      "party": true
+    },
+    {
+      "text": "역시 나는 우리 마을 쩨비들이 너무 좋아!",
+      "shot": "medium",
       "actors": {
         "beochi": {
           "do": "jump",
@@ -313,23 +475,30 @@
           "emote": "!",
           "look": "front"
         },
+        "zzebi": {
+          "do": "jump",
+          "face": "happy",
+          "look": "front"
+        },
         "zzebi2": {
-          "do": "bounce",
-          "face": "happy"
+          "do": "dance",
+          "face": "happy",
+          "look": "front"
         },
         "zzebi3": {
-          "do": "bounce",
-          "face": "happy"
+          "do": "jump",
+          "face": "happy",
+          "look": "front"
         }
       },
-      "sfx": "ding",
       "caption": [
-        "버찌는 눈물 닦고",
-        "활짝 웃음",
         "역시 나는",
         "우리 마을 쩨비들이",
         "너무 좋아!"
-      ]
+      ],
+      "focus": "beochi",
+      "sfx": "ding",
+      "party": true
     }
   ],
   "captions": true,
