@@ -29,7 +29,7 @@ REPO_ROOT = TOWN_DIR.parent
 BLENDER_SCRIPT = Path(__file__).resolve().parent / "blender_scene.py"
 MUSIC_DIR = Path(__file__).resolve().parents[1] / "assets" / "music"
 LEAD_IN = 0.3  # 첫 줄 전 여유
-GAP = 0.3  # 줄 사이 쉼 (음성 앞뒤 빈 소리는 잘라 낸 뒤)
+GAP = 0.6  # 줄 사이 쉼 (음성 앞뒤 빈 소리는 잘라 낸 뒤)
 TAIL = 0.8  # 끝 여유
 FPS = 30
 CAPTION_WORDS = 2  # 자막 한 번에 보여 줄 어절 수
@@ -245,7 +245,7 @@ def mix_audio(voice_files: list[Path], timings: list[dict], sfx: list[tuple[floa
     return out
 
 
-VOICE_PAUSE = 0.32  # 한 줄 안에서 문장 사이 쉼은 이만큼까지만
+VOICE_PAUSE = 0.6  # 한 줄 안에서 문장 사이 쉼은 이만큼까지만
 
 
 def tighten_voice(path: Path) -> tuple[Path, float]:

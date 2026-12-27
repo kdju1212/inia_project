@@ -34,8 +34,8 @@ def test_walk_needs_target() -> None:
 def test_line_timings_add_gaps() -> None:
     timings, total = line_timings([2.0, 1.0])
     assert timings[0] == {"start": 0.3, "end": 2.3}
-    assert timings[1]["start"] == pytest.approx(2.6)
-    assert total == pytest.approx(2.6 + 1.0 + 0.8)
+    assert timings[1]["start"] == pytest.approx(2.9)
+    assert total == pytest.approx(2.9 + 1.0 + 0.8)
 
 
 def test_caption_chunks_cover_the_line() -> None:
@@ -197,4 +197,4 @@ def test_tighten_voice_cuts_silence(tmp_path):
                     "sine=f=500:d=1[d];anullsrc=r=44100:cl=mono:d=0.7[e];[a][b][c][d][e]concat=n=5:v=0:a=1",
                     str(src)], check=True)
     out, dur = tighten_voice(src)
-    assert 2.2 < dur < 2.6  # 1 + 1초 소리 + 줄인 쉼, 앞뒤 빈 소리는 거의 없음
+    assert 2.5 < dur < 2.9  # 1 + 1초 소리 + 줄인 쉼, 앞뒤 빈 소리는 거의 없음
