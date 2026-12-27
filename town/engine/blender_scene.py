@@ -380,7 +380,7 @@ def shade(color: str, k: float) -> str:
 STYLE = "avatar"  # main()에서 plan의 style로 바꾼다
 EYES_DIR: Path | None = None  # prepare 단계가 그린 눈 그림 폴더 (work/eyes/<캐릭터>/<표정>.png)
 EYE_EXPRS = ("neutral", "happy", "sad", "angry", "surprised", "sleepy", "closed")
-EYE_W, EYE_H = 0.33, 0.41  # 그린 눈 판 크기 (머리 지름 1.04)
+EYE_W, EYE_H = 0.31, 0.38  # 그린 눈 판 크기 (머리 지름 1.04)
 
 
 def eye_mat(path: Path) -> bpy.types.Material:
@@ -404,7 +404,7 @@ def eye_mat(path: Path) -> bpy.types.Material:
             break
     emit = "Emission Color" if "Emission Color" in bsdf.inputs else "Emission"
     nt.links.new(tex.outputs["Color"], bsdf.inputs[emit])
-    bsdf.inputs["Emission Strength"].default_value = 0.35
+    bsdf.inputs["Emission Strength"].default_value = 0.15
     if hasattr(m, "blend_method"):
         m.blend_method = "BLEND"
     if hasattr(m, "shadow_method"):
@@ -502,7 +502,7 @@ class Character:
                 pivot = empty(f"{name}_eyep{side}", (x, fy, 0.56), self.head)
                 if drawn:
                     # 그린 애니메이션 눈: 표정마다 판 하나, 지금 표정만 보인다. 머리 곡면을 따라 살짝 돈다
-                    pivot.location = (x * 1.08, fy - 0.01, 0.5)
+                    pivot.location = (x * 1.12, fy - 0.01, 0.45)
                     pivot.rotation_euler = (0, 0, math.asin(x / r))
                     planes = {}
                     for expr in EYE_EXPRS:
@@ -520,8 +520,10 @@ class Character:
                 self.eye_pivots.append(pivot)
                 brow = empty(f"{name}_browp{side}", (x, fy - 0.004, 0.76), self.head)
                 if drawn:  # 가늘고 짧은 눈썹, 머리색을 어둡게
-                    box(f"{name}_brow{side}", (0.15, 0.02, 0.026), (0, 0, 0), shade(lk.get("hair") or lk["skin"], 0.55),
-                        brow, 0.01, 0.6)
+                    brow.location = (x * 1.12, fy - 0.012, 0.63)
+                    brow.rotation_euler = (0, 0, math.asin(x / r))
+                    box(f"{name}_brow{side}", (0.13, 0.02, 0.018), (0, 0, 0), shade(lk.get("hair") or lk["skin"], 0.6),
+                        brow, 0.008, 0.6)
                 else:
                     box(f"{name}_brow{side}", (0.21, 0.03, 0.055), (0, 0, 0), "#141414", brow, 0.012, 0.5)
                 self.brows.append(brow)
@@ -532,15 +534,15 @@ class Character:
                     pl.name = f"{name}_cheek{side}"
                     pl.data.materials.append(eye_mat(eye_dir / "blush.png"))
                     pl.parent = self.head
-                    pl.location = (x, -math.sqrt(r * r - x * x) - 0.012, 0.33)
+                    pl.location = (x, -math.sqrt(r * r - x * x) - 0.012, 0.3)
                     pl.rotation_euler = (math.pi / 2, 0, math.asin(x / r))
-                    pl.scale = (0.24, 0.15, 1.0)
+                    pl.scale = (0.3, 0.19, 1.0)
             elif lk.get("cheek"):
                 for side, x in (("L", -0.32), ("R", 0.32)):
                     box(f"{name}_cheek{side}", (0.13, 0.02, 0.06), (x, -math.sqrt(r * r - x * x) - 0.003, 0.4),
                         lk["cheek"], self.head, 0.02)
             if drawn:  # 큰 눈에 맞춰 작고 낮은 입
-                self.mouth = box(f"{name}_mouth", (0.1, 0.03, 0.024), (0, -r - 0.004, 0.24), "#6a2a30", self.head, 0.011,
+                self.mouth = box(f"{name}_mouth", (0.09, 0.03, 0.022), (0, -r - 0.004, 0.25), "#8a3a40", self.head, 0.011,
                                  0.4)
             else:
                 self.mouth = box(f"{name}_mouth", (0.17, 0.03, 0.028), (0, -r - 0.004, 0.3), "#2a1c1c", self.head, 0.01,
@@ -1454,7 +1456,7 @@ def pose(ch: "Character", action: dict, t: float, dur: float, frame: int, fps: i
             pivot.location.z = 0.56 + eye_up
     for i, brow in enumerate(ch.brows):
         brow.rotation_euler = (0, -brow_in if i == 0 else brow_in, 0)
-        brow.location.z = 0.76 + brow_up + (0.04 if eye_z > 1.2 else 0.0)
+        brow.location.z = (0.63 if ch.eye_sets else 0.76) + brow_up + (0.04 if eye_z > 1.2 else 0.0)
     if kind not in ("yawn", "laugh"):
         open_ = 1.0 + 1.8 * talk * abs(math.sin(t * 2 * math.pi * 3.3))
         ch.mouth.scale = (mouth_x, 1.0, mouth_z * open_)

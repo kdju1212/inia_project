@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
@@ -70,48 +71,68 @@ def _iris_layer(size: tuple[int, int], box: tuple[float, float, float, float], e
     return layer
 
 
+def _sparkle(d: ImageDraw.ImageDraw, cx: float, cy: float, r: float, color=(255, 255, 255, 255)) -> None:
+    """네 갈래 별 반짝이."""
+    pts = []
+    for k in range(8):
+        ang = math.pi / 4 * k - math.pi / 2
+        rr = r if k % 2 == 0 else r * 0.28
+        pts.append((cx + rr * math.cos(ang), cy + rr * math.sin(ang)))
+    d.polygon(pts, fill=color)
+
+
 def _open_eye(eye: tuple[int, int, int], lid_drop: float = 0.0, lid_tilt: float = 0.0, iris_scale: float = 1.0,
               iris_down: float = 0.0) -> Image.Image:
-    """뜬 눈. lid_drop = 윗눈꺼풀이 내려온 정도(0~1), lid_tilt = 안쪽(+)/바깥쪽(-) 끝을 올린 정도."""
+    """뜬 눈: 동그란 눈동자가 윗눈썹 선 바로 아래 꽉 차고, 흰자는 양옆에만 조금. 아랫선은 없다.
+
+    lid_drop = 윗눈꺼풀이 내려온 정도(0~1), lid_tilt = 안쪽(+)/바깥쪽(-) 끝을 올린 정도.
+    """
     s = SS
     w, h = W * s, H * s
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    # 흰자 모양: 위는 넓게 둥글고 아래는 좁은 방패 모양
-    left, right, top, bottom = 0.14 * w, 0.88 * w, 0.12 * h, 0.94 * h
-    lid_y = top + (bottom - top) * lid_drop
-    inner_y = lid_y - lid_tilt * 0.12 * h  # 안쪽(오른쪽 끝 = 코 쪽) 높이
-    outer_y = lid_y + lid_tilt * 0.12 * h
-    upper = _bezier((left, outer_y + 0.2 * h), ((left + right) / 2, min(outer_y, inner_y) - 0.12 * h * (1 - lid_drop)),
-                    (right, inner_y + 0.16 * h))
-    lower = _bezier((right, inner_y + 0.16 * h), ((left + right) / 2, bottom + 0.14 * h),
-                    (left, outer_y + 0.2 * h))
-    shape = upper + lower
+    left, right = 0.14 * w, 0.88 * w
+    top, bottom = 0.2 * h + lid_drop * 0.45 * h, 0.9 * h
+    outer_y = top + 0.1 * h + lid_tilt * 0.1 * h  # 바깥 끝(왼쪽)
+    inner_y = top + 0.14 * h - lid_tilt * 0.1 * h  # 안쪽 끝(오른쪽, 코 쪽)
+    upper = _bezier((left, outer_y), (0.48 * w, top - 0.1 * h * (1 - lid_drop)), (right, inner_y))
+    lower = _bezier((right, inner_y), (0.52 * w, bottom + 0.1 * h), (left, outer_y))
     mask = Image.new("L", (w, h), 0)
-    ImageDraw.Draw(mask).polygon(shape, fill=255)
-    white = Image.new("RGBA", (w, h), (252, 250, 255, 255))
-    img.paste(white, (0, 0), mask)
-    # 눈동자는 흰자 안에서만 보인다
-    iw, ih = 0.62 * w * iris_scale, 0.74 * h * iris_scale
-    cx, cy = 0.51 * w, 0.57 * h + iris_down * h
-    iris = _iris_layer((w, h), (cx - iw / 2, cy - ih / 2, cx + iw / 2, cy + ih / 2), eye)
-    iris_mask = Image.composite(iris.split()[3], Image.new("L", (w, h), 0), mask)
-    img.paste(iris, (0, 0), iris_mask)
-    # 윗눈꺼풀 그늘
+    ImageDraw.Draw(mask).polygon(upper + lower, fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(0.004 * h))
+    img.paste(Image.new("RGBA", (w, h), (250, 247, 250, 255)), (0, 0), mask)
+    # 눈동자: 거의 동그랗고, 위가 윗선 밑으로 들어간다
+    iw, ih = 0.6 * w * iris_scale, 0.62 * h * iris_scale
+    cx, cy = 0.51 * w, max(top, 0.2 * h) + 0.36 * h + iris_down * h
+    x0, y0, x1, y1 = cx - iw / 2, cy - ih / 2, cx + iw / 2, cy + ih / 2
+    rich = tuple(min(255, round(c * 1.35 + 18)) for c in eye)
+    dark, light = _mix(rich, (20, 8, 14), 0.62), _mix(rich, (255, 236, 220), 0.45)
+    iris = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    idraw = ImageDraw.Draw(iris)
+    steps = 48
+    for i in range(steps):  # 위는 어둡고 아래로 갈수록 밝아진다
+        t = i / (steps - 1)
+        col = _mix(dark, rich, min(1.0, t * 1.8)) if t < 0.55 else _mix(rich, light, (t - 0.55) / 0.45)
+        idraw.ellipse((x0, y0 + ih * 0.5 * t, x1, y1), fill=col + (255,))
+    idraw.ellipse((x0, y0, x1, y1), outline=_mix(dark, (0, 0, 0), 0.3) + (255,), width=int(0.018 * w))
+    pw, ph = iw * 0.22, ih * 0.26  # 동공은 작고, 까맣지 않고 짙은 눈동자 색
+    idraw.ellipse((cx - pw, cy - ph * 1.05, cx + pw, cy + ph * 0.75), fill=_mix(dark, (0, 0, 0), 0.35) + (235,))
+    _sparkle(idraw, cx, cy - ih * 0.05, iw * 0.2)
+    idraw.ellipse((x0 + iw * 0.12, y0 + ih * 0.2, x0 + iw * 0.3, y0 + ih * 0.38), fill=(255, 255, 255, 240))
+    idraw.ellipse((x1 - iw * 0.28, y1 - ih * 0.3, x1 - iw * 0.16, y1 - ih * 0.18), fill=(255, 255, 255, 200))
+    img.paste(iris, (0, 0), Image.composite(iris.split()[3], Image.new("L", (w, h), 0), mask))
+    # 윗선 그늘을 눈동자 위에 살짝
     shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(shadow)
-    _thick(sd, [(x, y + 0.05 * h) for x, y in upper], 0.12 * h, (40, 20, 40, 70), taper=False)
+    _thick(ImageDraw.Draw(shadow), [(x, y + 0.04 * h) for x, y in upper], 0.09 * h, (40, 16, 30, 90), taper=False)
     shadow = shadow.filter(ImageFilter.GaussianBlur(0.02 * h))
     img.paste(shadow, (0, 0), Image.composite(shadow.split()[3], Image.new("L", (w, h), 0), mask))
     d = ImageDraw.Draw(img)
-    # 속눈썹: 굵은 윗선 + 바깥 끝 삐침 두 개, 가는 아랫선
-    _thick(d, upper, 0.075 * h, LASH)
+    # 윗선: 가운데가 조금 굵고, 바깥 끝은 살짝 위로 올라간 날개
+    _thick(d, upper, 0.05 * h, LASH)
     ox, oy = upper[0]
-    _thick(d, _bezier((ox + 0.04 * w, oy + 0.01 * h), (ox - 0.06 * w, oy - 0.02 * h), (ox - 0.1 * w, oy - 0.09 * h), 60),
-           0.05 * h, LASH)
-    _thick(d, _bezier((ox + 0.1 * w, oy - 0.03 * h), (ox + 0.02 * w, oy - 0.07 * h), (ox - 0.02 * w, oy - 0.14 * h), 60),
+    _thick(d, _bezier((ox + 0.06 * w, oy - 0.01 * h), (ox - 0.02 * w, oy - 0.01 * h), (ox - 0.07 * w, oy - 0.06 * h), 60),
            0.035 * h, LASH)
-    low = lower[30:-40]
-    _thick(d, low, 0.022 * h, (60, 36, 44, 220))
+    # 아래쪽은 아주 옅은 선만 (바깥쪽 절반)
+    _thick(d, lower[70:], 0.012 * h, (110, 70, 80, 110))
     return img.resize((W, H), Image.LANCZOS)
 
 
@@ -166,27 +187,22 @@ def draw(expression: str, eye_color: str, style: str = "anime") -> Image.Image:
         return _arc_eye(False)
     params = {
         "neutral": {},
-        "sad": {"lid_drop": 0.12, "lid_tilt": 0.55, "iris_down": 0.03},
-        "angry": {"lid_drop": 0.2, "lid_tilt": -0.6},
-        "surprised": {"iris_scale": 0.78},
-        "sleepy": {"lid_drop": 0.48},
+        "sad": {"lid_drop": 0.1, "lid_tilt": 0.7, "iris_down": 0.02},
+        "angry": {"lid_drop": 0.18, "lid_tilt": -0.8},
+        "surprised": {"iris_scale": 0.8, "lid_drop": -0.12},
+        "sleepy": {"lid_drop": 0.55},
     }[expression]
     return _open_eye(eye, **params)
 
 
 def draw_blush(color: str) -> Image.Image:
-    """볼터치: 가장자리가 번진 분홍 타원 + 짧은 빗금 세 개."""
+    """볼터치: 가장자리가 넓게 번진 분홍 타원."""
     s = SS
     w, h = 256 * s, 160 * s
     col = _rgb(color)
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    ImageDraw.Draw(img).ellipse((0.12 * w, 0.18 * h, 0.88 * w, 0.82 * h), fill=col + (150,))
-    img = img.filter(ImageFilter.GaussianBlur(0.09 * h))
-    d = ImageDraw.Draw(img)
-    line = _mix(col, (150, 40, 60), 0.45) + (200,)
-    for k in range(3):
-        x = (0.33 + 0.15 * k) * w
-        _thick(d, [(x + 0.05 * w * (1 - t), (0.36 + 0.3 * t) * h) for t in (i / 40 for i in range(41))], 0.035 * h, line)
+    ImageDraw.Draw(img).ellipse((0.12 * w, 0.18 * h, 0.88 * w, 0.82 * h), fill=col + (120,))
+    img = img.filter(ImageFilter.GaussianBlur(0.14 * h))
     return img.resize((256, 160), Image.LANCZOS)
 
 
