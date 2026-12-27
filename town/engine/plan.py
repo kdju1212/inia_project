@@ -63,6 +63,7 @@ class Line(BaseModel):
     actors: dict[str, ActorAction] = {}
     sfx: Sfx | None = None
     shake: bool = False  # 화면 흔들기 (pop, boing은 자동)
+    caption: list[str] | None = None  # 자막을 직접 나눈 화면들 (없으면 자동으로 나눔). 목소리는 text를 읽는다
 
 
 class Plan(BaseModel):
@@ -76,7 +77,7 @@ class Plan(BaseModel):
     captions: bool = True  # False면 자막 없이 (목소리·효과음은 그대로)
     place: Literal["village", "plaza"] = "village"  # 무대: village = 초록 마을, plaza = 현수막 광장(저녁빛)
     banner: str = Field("", max_length=3)  # plaza 현수막에 세로로 쓸 글자 (1~3자)
-    caption_style: Literal["pop", "story"] = "pop"  # pop = 두 어절씩 톡, story = 한 줄을 두 줄로 (아랫줄 노랑)
+    caption_style: Literal["pop", "story", "phrase"] = "pop"  # pop = 두 어절씩 톡, story = 한 줄을 두 줄로 (아랫줄 노랑), phrase = 한 줄 15자 이내, 어절 단위
     characters: dict[str, CharacterSpec]
     lines: list[Line] = Field(min_length=1)
 

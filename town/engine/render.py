@@ -94,6 +94,78 @@ def story_pages(text: str, start: float, end: float, limit: int = STORY_PAGE_CHA
     return out
 
 
+PHRASE_CHARS = 15  # phrase 자막 한 화면에 넣을 최대 글자 수 (띄어쓰기 포함)
+_BREAK_AFTER = (".", ",", "?", "!", "~")
+
+
+def phrase_pages(text: str, start: float, end: float, limit: int = PHRASE_CHARS) -> list[tuple[float, float, str]]:
+    """한 줄 대사를 한 화면 한 줄, limit 글자 이내로 나눈다. 어절 중간에서는 자르지 않는다.
+
+    나누는 자리는 화면마다 길이가 고르고, 문장부호 뒤에서 끊기도록 고른다 (마지막에 한두 어절만 남지 않게).
+    화면에 보일 때 끝의 마침표와 쉼표는 뗀다.
+    """
+    sentences: list[list[str]] = [[]]
+    for w in text.split():  # 먼저 문장 끝(. ? !)에서 나눈다: 한 화면에 두 문장이 섞이지 않게
+        sentences[-1].append(w)
+        if w.endswith((".", "?", "!")):
+            sentences.append([])
+    pages: list[str] = []
+    for s in sentences:
+        if s:
+            pages += _phrase_split(s, limit)
+    if not pages:
+        return []
+    total = sum(len(p) for p in pages)
+    out, t = [], start
+    for p in pages:
+        dur = (end - start) * len(p) / total
+        shown = p.rstrip(".,") or p
+        out.append((t, t + dur, shown))
+        t += dur
+    return out
+
+
+def timed_pages(pages: list[str], start: float, end: float) -> list[tuple[float, float, str]]:
+    """직접 나눈 자막 화면들에 글자 수 비율로 시간을 나눈다."""
+    total = sum(max(1, len(p)) for p in pages)
+    out, t = [], start
+    for p in pages:
+        dur = (end - start) * max(1, len(p)) / total
+        out.append((t, t + dur, p))
+        t += dur
+    return out
+
+
+def _phrase_split(words: list[str], limit: int) -> list[str]:
+    """어절 목록을 limit 글자 이내 화면들로: 화면 수가 적고 길이가 고르며 쉼표 뒤에서 끊기게."""
+    n = len(words)
+
+    def length(i: int, j: int) -> int:
+        return len(" ".join(words[i:j]))
+
+    inf = float("inf")
+    best = [inf] * (n + 1)
+    back = [0] * (n + 1)
+    best[0] = 0.0
+    for j in range(1, n + 1):
+        for i in range(j - 1, -1, -1):
+            ln = length(i, j)
+            if ln > limit and j - i > 1:
+                break
+            cost = (limit - min(ln, limit)) ** 2 + 30  # 화면 수가 적고 길이가 고를수록 좋다
+            if j < n and not words[j - 1].endswith(_BREAK_AFTER):
+                cost += 60  # 쉼표가 아닌 곳에서 끊으면 손해
+            if best[i] + cost < best[j]:
+                best[j], back[j] = best[i] + cost, i
+    pages: list[str] = []
+    j = n
+    while j > 0:
+        i = back[j]
+        pages.append(" ".join(words[i:j]))
+        j = i
+    return pages[::-1]
+
+
 def _ass_time(sec: float) -> str:
     cs = int(round(sec * 100))
     return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
@@ -101,7 +173,7 @@ def _ass_time(sec: float) -> str:
 
 def write_ass(chunks: list[tuple[float, float, str]], path: Path, width: int, height: int,
               style: str = "pop") -> None:
-    size = int(height * (0.052 if style == "story" else 0.062))
+    size = int(height * {"story": 0.052, "phrase": 0.058}.get(style, 0.062))
     header = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {width}
@@ -119,6 +191,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     for s, e, text in chunks:
         safe = text.replace("{", "(").replace("}", ")")
         # 톡 튀어나오는 효과
+        if style == "phrase":
+            # 한 줄, 흰 글자 + 굵은 검은 테두리, 바로 바뀐다
+            events.append(f"Dialogue: 0,{_ass_time(s)},{_ass_time(e)},Cap,,0,0,0,,"
+                          f"{{\\an5\\pos({width // 2},{int(height * 0.72)})\\c&HFFFFFF&\\bord{max(5, size // 7)}\\shad2}}{safe}")
+            continue
         if style == "story":
             # 흰 글자 + 굵은 검은 테두리, 아랫줄은 노랑. 튀는 효과 없이 바로 바뀐다
             top, _, bottom = safe.partition("\\N")
@@ -217,8 +294,10 @@ def prepare(plan_path: Path, out_dir: Path, preview: bool = False, engine: str =
     job_path.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
     sfx = [(tm["start"], line.sfx) for line, tm in zip(plan.lines, timings) if line.sfx]
     mix_audio(voice_files, timings, sfx, total, work)
-    split = story_pages if plan.caption_style == "story" else caption_chunks
-    chunks = [c for line, tm in zip(plan.lines, timings) for c in split(line.text, tm["start"], tm["end"])]
+    split = {"story": story_pages, "phrase": phrase_pages}.get(plan.caption_style, caption_chunks)
+    chunks = [c for line, tm in zip(plan.lines, timings)
+              for c in (timed_pages(line.caption, tm["start"], tm["end"]) if line.caption
+                        else split(line.text, tm["start"], tm["end"]))]
     write_ass(chunks, work / "captions.ass", final_w, final_h, plan.caption_style)
     (out_dir / "captions.srt").write_text(
         "".join(f"{i}\n{_ass_time(s).replace('.', ',')}0 --> {_ass_time(e).replace('.', ',')}0\n{t.replace(chr(92) + 'N', chr(10))}\n\n"

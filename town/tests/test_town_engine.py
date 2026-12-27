@@ -149,3 +149,24 @@ def test_cardigan_outfit_images(tmp_path):
     for kind in ("cardigan", "blazer", "apron"):
         write_outfit(tmp_path / kind, kind, "#9fb894", "#ffffff", "#ffffff", "#4b4d47")
         assert (tmp_path / kind / "outfit_front.png").exists()
+
+
+def test_phrase_pages_stay_within_limit_and_keep_words():
+    from town.engine.render import phrase_pages
+
+    text = "하루에 백 번씩 챙김 받은 쩨비들, 결국 이런 선택을 해 버림. 이장님을 피해서 숨어 버림."
+    pages = phrase_pages(text, 0.0, 6.0)
+    assert all(len(p) <= 15 for _, _, p in pages)
+    assert " ".join(p for _, _, p in pages).replace(",", "").replace(".", "").split() == \
+        text.replace(",", "").replace(".", "").split()
+    assert abs(pages[-1][1] - 6.0) < 1e-6
+
+
+def test_mayor_sub_captions_fit():
+    import json
+
+    from town.engine.plan import Plan
+
+    plan = Plan.model_validate(json.loads(Path("town/examples/mayor_sub/plan.json").read_text(encoding="utf-8")))
+    for line in plan.lines:
+        assert line.caption and all(len(p) <= 15 for p in line.caption)
