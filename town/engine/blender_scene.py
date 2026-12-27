@@ -504,7 +504,7 @@ class Character:
                 pivot = empty(f"{name}_eyep{side}", (x, fy, 0.56), self.head)
                 if drawn:
                     # 그린 애니메이션 눈: 표정마다 판 하나, 지금 표정만 보인다. 머리 곡면을 따라 살짝 돈다
-                    pivot.location = (x * 1.12, fy - 0.01, 0.45)
+                    pivot.location = (x * 1.0, fy - 0.01, 0.45)
                     pivot.rotation_euler = (0, 0, math.asin(x / r))
                     planes = {}
                     for expr in EYE_EXPRS:
@@ -522,7 +522,7 @@ class Character:
                 self.eye_pivots.append(pivot)
                 brow = empty(f"{name}_browp{side}", (x, fy - 0.004, 0.76), self.head)
                 if drawn:  # 가늘고 짧은 눈썹, 머리색을 어둡게
-                    brow.location = (x * 1.12, fy - 0.012, 0.63)
+                    brow.location = (x * 1.0, fy - 0.012, 0.63)
                     brow.rotation_euler = (0, 0, math.asin(x / r))
                     box(f"{name}_brow{side}", (0.13, 0.02, 0.018), (0, 0, 0), shade(lk.get("hair") or lk["skin"], 0.6),
                         brow, 0.008, 0.6)
