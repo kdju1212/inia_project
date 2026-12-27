@@ -371,6 +371,18 @@ def blob(name: str, radius: float, loc: tuple[float, float, float], color: str,
     return o
 
 
+def soft_blob(name: str, radius: float, loc: tuple[float, float, float], color: str,
+              parent: bpy.types.Object | None = None,
+              scale: tuple[float, float, float] = (1.0, 1.0, 1.0)) -> bpy.types.Object:
+    """말랑한 공: 매끈하게 다듬은 구, scale로 늘이고 줄인다 (인형 몸)."""
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=14, radius=radius, location=loc)
+    obj = bpy.context.active_object
+    obj.name = name
+    obj.scale = scale
+    o = _finish(obj, loc, color, parent, 0.0, 0.9)
+    return o
+
+
 def shade(color: str, k: float) -> str:
     r, g, b, _ = hex_rgba(color)
     to = lambda v: max(0, min(255, round((v ** (1 / 2.2)) * k * 255)))  # noqa: E731
@@ -382,6 +394,7 @@ EYES_DIR: Path | None = None  # prepare 단계가 그린 눈 그림 폴더 (work
 EYE_EXPRS = ("neutral", "happy", "sad", "angry", "surprised", "sleepy", "closed")
 EYE_W, EYE_H = 0.24, 0.29
 MOUTHS = ("cat", "open", "sad")
+PLUSH_HEAD = (0.56, 0.5, 0.47, 0.48)  # 인형 머리 타원체: x, y, z 반지름, 중심 높이
 MOUTH_SIZE = (0.15, 0.094, 1.0)  # 그린 눈 판 크기 (머리 지름 1.04)
 
 
@@ -455,8 +468,13 @@ class Character:
         self.neck = empty(f"{name}_neck", (0, 0, 0.62 if self.plush else 0.95), self.torso)
         self.head = empty(f"{name}_head", (0, 0, 0.0), self.neck)
         if STYLE == "avatar":
-            # 둥근 원통 머리
-            cyl(f"{name}_headmesh", 0.52, 0.92, (0, 0, 0.5), lk["skin"], self.head, bevel=0.2)
+            if self.plush:
+                # 인형 머리: 말랑한 둥근 공 (살짝 납작)
+                soft_blob(f"{name}_headmesh", 1.0, (0, 0, PLUSH_HEAD[3]), lk["skin"], self.head,
+                          scale=PLUSH_HEAD[:3])
+            else:
+                # 둥근 원통 머리
+                cyl(f"{name}_headmesh", 0.52, 0.92, (0, 0, 0.5), lk["skin"], self.head, bevel=0.2)
             if lk.get("hair"):
                 style = lk.get("hair_style") or "spiky"
                 asset = HAIR_ASSETS / f"{style}.obj"
@@ -504,8 +522,9 @@ class Character:
                 pivot = empty(f"{name}_eyep{side}", (x, fy, 0.56), self.head)
                 if drawn:
                     # 그린 애니메이션 눈: 표정마다 판 하나, 지금 표정만 보인다. 머리 곡면을 따라 살짝 돈다
-                    pivot.location = (x * 1.0, fy - 0.01, 0.45)
-                    pivot.rotation_euler = (0, 0, math.asin(x / r))
+                    sy, rot = self.front(x, 0.45)
+                    pivot.location = (x, sy - 0.01, 0.45)
+                    pivot.rotation_euler = rot
                     planes = {}
                     for expr in EYE_EXPRS:
                         bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0, 0), rotation=(math.pi / 2, 0, 0))
@@ -521,7 +540,9 @@ class Character:
                                          rot=(math.pi / 2, 0, 0), scale=(1.0, 1.75, 1.0), verts=20))
                 self.eye_pivots.append(pivot)
                 brow = empty(f"{name}_browp{side}", (x, fy - 0.004, 0.76), self.head)
-                if drawn:  # 가늘고 짧은 눈썹, 머리색을 어둡게
+                if drawn and self.plush:  # 인형은 눈썹 없이
+                    pass
+                elif drawn:  # 가늘고 짧은 눈썹, 머리색을 어둡게
                     brow.location = (x * 1.0, fy - 0.012, 0.63)
                     brow.rotation_euler = (0, 0, math.asin(x / r))
                     box(f"{name}_brow{side}", (0.13, 0.02, 0.018), (0, 0, 0), shade(lk.get("hair") or lk["skin"], 0.6),
@@ -536,8 +557,9 @@ class Character:
                     pl.name = f"{name}_cheek{side}"
                     pl.data.materials.append(eye_mat(eye_dir / "blush.png"))
                     pl.parent = self.head
-                    pl.location = (x, -math.sqrt(r * r - x * x) - 0.012, 0.3)
-                    pl.rotation_euler = (math.pi / 2, 0, math.asin(x / r))
+                    sy, rot = self.front(x, 0.3)
+                    pl.location = (x, sy - 0.012, 0.3)
+                    pl.rotation_euler = (rot[0] + math.pi / 2, 0, rot[2])
                     pl.scale = (0.3, 0.19, 1.0)
             elif lk.get("cheek"):
                 for side, x in (("L", -0.32), ("R", 0.32)):
@@ -562,7 +584,7 @@ class Character:
                 self.mouth = box(f"{name}_mouth", (0.17, 0.03, 0.028), (0, -r - 0.004, 0.3), "#2a1c1c", self.head, 0.01,
                                  0.4)
             if self.plush:  # 볼록한 입 주변 앞으로
-                self.mouth.location = (0, -0.585, 0.26)
+                self.mouth.location = (0, -0.565, 0.25)
         else:
             face_y = -0.455
             # 눈은 위아래 크기로 표정을 낸다. 눈썹은 기울기로 화남/슬픔을 낸다
@@ -602,6 +624,18 @@ class Character:
         if not hasattr(self, "eye_sets"):
             self.eye_sets = []
         self.down = False  # 넘어져 있는지
+
+    def front(self, x: float, z: float) -> tuple[float, tuple[float, float, float]]:
+        """머리 앞면에서 (x, z) 자리의 y와, 그 자리에 붙일 판의 회전(곡면을 따라). 판은 rot 안에서 -Y를 본다."""
+        if self.plush:
+            a, b, c, hc = PLUSH_HEAD
+            q = max(0.05, 1 - (x / a) ** 2 - ((z - hc) / c) ** 2)
+            y = -b * math.sqrt(q)
+            yaw = math.atan2(x / a ** 2, -y / b ** 2)
+            pitch = math.atan2(-(z - hc) / c ** 2, -y / b ** 2)
+            return y, (pitch, 0.0, yaw)
+        r = 0.52
+        return -math.sqrt(r * r - x * x) - 0.004, (0.0, 0.0, math.asin(x / r))
 
     def _person_body(self, name: str, lk: dict) -> None:
         """사람 몸: 네모난 다리·몸통·팔과 옷 장식."""
@@ -650,65 +684,46 @@ class Character:
             self.arms.append(pivot)
 
     def _plush_body(self, name: str, lk: dict) -> None:
-        """인형 몸: 통통한 둥근 몸통, 짧고 둥근 다리와 팔, 엉덩이 뒤로 크게 말려 올라간 꼬리, 목에 빨간 리본."""
+        """인형 몸: 말랑한 둥근 몸통, 짧고 동글동글한 팔다리, 엉덩이 뒤로 크게 말려 올라간 꼬리, 목에 빨간 리본."""
         fur = lk["shirt"]
+        light = shade(fur, 1.22)
         self.legs = []
-        for side, x in (("L", -0.22), ("R", 0.22)):
+        for side, x in (("L", -0.2), ("R", 0.2)):
             pivot = empty(f"{name}_leg{side}", (x, 0, 0), self.hip)
-            box(f"{name}_legmesh{side}", (0.34, 0.38, 0.4), (0, 0, -0.22), fur, pivot, 0.15)
-            box(f"{name}_shoe{side}", (0.36, 0.44, 0.12), (0, -0.03, -0.38), shade(fur, 1.12), pivot, 0.06)
+            soft_blob(f"{name}_legmesh{side}", 1.0, (0, -0.02, -0.24), fur, pivot, scale=(0.17, 0.19, 0.2))
+            soft_blob(f"{name}_paw{side}", 1.0, (0, -0.1, -0.36), light, pivot, scale=(0.13, 0.08, 0.07))
             self.legs.append(pivot)
         self.torso = empty(f"{name}_torso", (0, 0, 0.0), self.hip)
-        body = blob(f"{name}_body", 0.44, (0, 0, 0.22), fur, self.torso, squash=0.95)
-        body.scale = (1.08, 0.9, 0.95)
-        for poly in body.data.polygons:
-            poly.use_smooth = True
-        sub = body.modifiers.new("smooth", "SUBSURF")
-        sub.levels = sub.render_levels = 1
-        belly = blob(f"{name}_belly", 0.26, (0, -0.3, 0.16), shade(fur, 1.25), self.torso, squash=1.1)
-        belly.scale = (1.0, 0.35, 1.1)
-        for poly in belly.data.polygons:
-            poly.use_smooth = True
+        soft_blob(f"{name}_body", 1.0, (0, 0, 0.18), fur, self.torso, scale=(0.42, 0.36, 0.4))
+        soft_blob(f"{name}_belly", 1.0, (0, -0.25, 0.14), light, self.torso, scale=(0.26, 0.14, 0.27))
         bow = lk.get("clip") or "#d8303c"  # 목 리본
-        for side, x, ang in (("L", -0.12, 0.35), ("R", 0.12, -0.35)):
-            wing = box(f"{name}_bow{side}", (0.2, 0.06, 0.15), (x, -0.36, 0.6), bow, self.torso, 0.04)
+        for side, x, ang in (("L", -0.11, 0.35), ("R", 0.11, -0.35)):
+            wing = soft_blob(f"{name}_bow{side}", 1.0, (x, -0.33, 0.53), bow, self.torso, scale=(0.1, 0.04, 0.075))
             wing.rotation_euler = (0, ang, 0)
-        box(f"{name}_bowknot", (0.08, 0.08, 0.09), (0, -0.39, 0.6), shade(bow, 0.85), self.torso, 0.03)
+        soft_blob(f"{name}_bowknot", 1.0, (0, -0.36, 0.53), shade(bow, 0.85), self.torso, scale=(0.045, 0.04, 0.05))
         self.tail = None
         if lk.get("tail"):
             # 몸보다 큰 꼬리: 엉덩이 뒤에서 위로 크게 말려 올라간다
-            self.tail = empty(f"{name}_tail", (0, 0.32, 0.02), self.hip)
-            for i, (y, z, r) in enumerate(((0.12, 0.08, 0.22), (0.34, 0.4, 0.3), (0.44, 0.82, 0.34),
-                                           (0.32, 1.15, 0.28), (0.1, 1.24, 0.18))):
-                seg = blob(f"{name}_tail{i}", r, (0, y, z), lk["tail"], self.tail)
-                for poly in seg.data.polygons:
-                    poly.use_smooth = True
-            tip = blob(f"{name}_tailtip", 0.14, (0, 0.0, 1.18), shade(lk["tail"], 0.7), self.tail)
-            for poly in tip.data.polygons:
-                poly.use_smooth = True
+            self.tail = empty(f"{name}_tail", (0, 0.3, 0.02), self.hip)
+            for i, (y, z, r) in enumerate(((0.12, 0.08, 0.2), (0.32, 0.38, 0.27), (0.42, 0.76, 0.3),
+                                           (0.3, 1.06, 0.25), (0.1, 1.15, 0.16))):
+                soft_blob(f"{name}_tail{i}", r, (0, y, z), lk["tail"], self.tail)
+            soft_blob(f"{name}_tailtip", 0.13, (0, 0.0, 1.1), shade(lk["tail"], 0.7), self.tail)
         self.arms = []
-        for side, x in (("L", -0.5), ("R", 0.5)):
-            pivot = empty(f"{name}_arm{side}", (x, 0, 0.42), self.torso)
-            box(f"{name}_armmesh{side}", (0.22, 0.26, 0.4), (0, 0, -0.16), fur, pivot, 0.1)
-            box(f"{name}_hand{side}", (0.22, 0.26, 0.1), (0, 0, -0.36), shade(fur, 1.12), pivot, 0.05)
+        for side, x in (("L", -0.4), ("R", 0.4)):
+            pivot = empty(f"{name}_arm{side}", (x, 0, 0.38), self.torso)
+            soft_blob(f"{name}_armmesh{side}", 1.0, (0, 0, -0.14), fur, pivot, scale=(0.12, 0.13, 0.2))
+            soft_blob(f"{name}_hand{side}", 1.0, (0, -0.02, -0.3), light, pivot, scale=(0.11, 0.11, 0.08))
             self.arms.append(pivot)
 
     def _plush_head(self, name: str, lk: dict) -> None:
         """인형 머리 장식: 머리 위 둥근 동물 귀 두 개(안쪽은 밝은 색)와 볼록한 입 주변."""
         fur = lk["skin"]
-        for side, x in (("L", -0.34), ("R", 0.34)):
-            ear = blob(f"{name}_ear{side}", 0.17, (x, 0.02, 0.98), fur, self.head)
-            ear.scale = (1.0, 0.55, 1.0)
-            inner = blob(f"{name}_earin{side}", 0.1, (x, -0.06, 0.97), shade(fur, 1.35), self.head)
-            inner.scale = (1.0, 0.3, 1.0)
-            for o in (ear, inner):
-                for poly in o.data.polygons:
-                    poly.use_smooth = True
-        snout = blob(f"{name}_snout", 0.15, (0, -0.5, 0.33), shade(fur, 1.3), self.head)
-        snout.scale = (1.3, 0.45, 0.8)
-        for poly in snout.data.polygons:
-            poly.use_smooth = True
-        box(f"{name}_nose", (0.07, 0.04, 0.05), (0, -0.57, 0.38), "#3a2418", self.head, 0.02)
+        for side, x in (("L", -0.36), ("R", 0.36)):
+            soft_blob(f"{name}_ear{side}", 1.0, (x, 0.02, 0.86), fur, self.head, scale=(0.17, 0.1, 0.16))
+            soft_blob(f"{name}_earin{side}", 1.0, (x, -0.05, 0.85), shade(fur, 1.35), self.head, scale=(0.1, 0.05, 0.1))
+        soft_blob(f"{name}_snout", 1.0, (0, -0.47, 0.3), shade(fur, 1.3), self.head, scale=(0.19, 0.08, 0.12))
+        soft_blob(f"{name}_nose", 1.0, (0, -0.55, 0.35), "#3a2418", self.head, scale=(0.045, 0.025, 0.033))
 
     def _smooth_blob(self, name: str, r: float, loc: tuple[float, float, float], color: str,
                      squash: float = 1.0, scale_x: float = 1.0, scale_y: float = 1.0) -> bpy.types.Object:
