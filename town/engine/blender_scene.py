@@ -716,6 +716,8 @@ class Character:
         # 치마: 몸통 아래로 살짝 넓게
         box(f"{name}_skirt", (1.08, 0.6, 0.42), (0, 0, -0.12), lk.get("skirt") or "#4b4d47", self.torso, 0.04)
         self._decal(f"{name}_skirtfront", tex / "outfit_skirt.png", self.torso, (0, -0.306, -0.12), (1.06, 0.41))
+        if lk.get("outfit") == "apron":
+            self._apron(name, lk.get("inner") or "#ffffff", tex)
         self.tail = None
         if lk.get("tail"):  # 작은 곰 꼬리
             self.tail = empty(f"{name}_tail", (0, 0.32, 0.05), self.hip)
@@ -727,6 +729,46 @@ class Character:
             box(f"{name}_cuff{side}", (0.37, 0.41, 0.14), (0, 0, -0.76), cuff, pivot, 0.04)
             box(f"{name}_hand{side}", (0.3, 0.32, 0.18), (0, 0, -0.9), lk["skin"], pivot, 0.06)
             self.arms.append(pivot)
+
+    def _apron(self, name: str, color: str, tex: Path) -> None:
+        """입체 앞치마: 가슴판, 어깨를 넘어 등으로 가는 끈, 허리끈과 등 뒤 리본, 치마 앞에 늘어진 자락, 가장자리 프릴."""
+        t = self.torso
+        line = shade(color, 0.82)
+
+        def frill(prefix: str, a: tuple[float, float, float], b: tuple[float, float, float], n: int,
+                  r: float = 0.034) -> None:
+            for k in range(n + 1):
+                q = k / n
+                soft_blob(f"{name}_{prefix}{k}", 1.0, tuple(a[i] + (b[i] - a[i]) * q for i in range(3)), color, t,
+                          scale=(r, r * 0.55, r))
+
+        # 가슴판
+        box(f"{name}_apronbib", (0.46, 0.03, 0.4), (0, -0.282, 0.58), color, t, 0.012)
+        frill("bibfrL", (-0.245, -0.284, 0.4), (-0.245, -0.284, 0.78), 6)
+        frill("bibfrR", (0.245, -0.284, 0.4), (0.245, -0.284, 0.78), 6)
+        frill("bibfrT", (-0.2, -0.284, 0.79), (0.2, -0.284, 0.79), 6)
+        if (tex / "apron_pocket.png").exists():
+            self._decal(f"{name}_apronpocket", tex / "apron_pocket.png", t, (0, -0.3, 0.56), (0.2, 0.2))
+        # 어깨끈: 앞 → 어깨 위 → 등
+        for side, x in (("L", -0.19), ("R", 0.19)):
+            box(f"{name}_strapF{side}", (0.07, 0.03, 0.2), (x, -0.28, 0.87), color, t, 0.01)
+            box(f"{name}_strapT{side}", (0.07, 0.56, 0.03), (x, 0.0, 0.965), color, t, 0.01)
+            strap = box(f"{name}_strapB{side}", (0.07, 0.03, 0.62), (x * 0.7, 0.28, 0.65), color, t, 0.01)
+            strap.rotation_euler = (0, -0.25 if side == "L" else 0.25, 0)
+        # 허리끈 (몸을 한 바퀴 감는다) + 등 뒤 리본
+        box(f"{name}_apronwaist", (1.03, 0.57, 0.08), (0, 0, 0.34), color, t, 0.02)
+        for side, x, ang in (("L", -0.11, 0.5), ("R", 0.11, -0.5)):
+            loop = soft_blob(f"{name}_apronbow{side}", 1.0, (x, 0.31, 0.36), color, t, scale=(0.11, 0.04, 0.07))
+            loop.rotation_euler = (0, ang, 0)
+            tail = box(f"{name}_aprontail{side}", (0.06, 0.02, 0.3), (x * 0.7, 0.305, 0.18), color, t, 0.01)
+            tail.rotation_euler = (0, ang * 0.4, 0)
+        soft_blob(f"{name}_apronknot", 1.0, (0, 0.32, 0.36), line, t, scale=(0.04, 0.035, 0.045))
+        # 치마 앞 자락: 허리에서 내려와 아래로 살짝 퍼진다
+        skirt = box(f"{name}_apronskirt", (0.66, 0.03, 0.62), (0, -0.33, 0.0), color, t, 0.012)
+        skirt.rotation_euler = (-0.06, 0, 0)
+        frill("skfrB", (-0.33, -0.36, -0.31), (0.33, -0.36, -0.31), 9, 0.04)
+        frill("skfrL", (-0.345, -0.345, -0.27), (-0.345, -0.33, 0.27), 7)
+        frill("skfrR", (0.345, -0.345, -0.27), (0.345, -0.33, 0.27), 7)
 
     def _plush_body(self, name: str, lk: dict) -> None:
         """인형 몸: 말랑한 둥근 몸통, 짧고 동글동글한 팔다리, 엉덩이 뒤로 크게 말려 올라간 꼬리, 목에 빨간 리본."""
