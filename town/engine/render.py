@@ -70,13 +70,38 @@ def caption_chunks(text: str, start: float, end: float, words: int = CAPTION_WOR
     return out
 
 
+STORY_PAGE_CHARS = 22  # story 자막 한 화면(두 줄)에 넣을 글자 수
+
+
+def story_pages(text: str, start: float, end: float, limit: int = STORY_PAGE_CHARS) -> list[tuple[float, float, str]]:
+    """한 줄 대사를 화면마다 두 줄짜리로 나눈다. 돌려주는 글자는 '윗줄\\N아랫줄'."""
+    words = text.split()
+    pages: list[list[str]] = [[]]
+    for w in words:
+        if pages[-1] and len(" ".join(pages[-1] + [w])) > limit:
+            pages.append([])
+        pages[-1].append(w)
+    total = sum(len(" ".join(p)) for p in pages) or 1
+    out, t = [], start
+    for p in pages:
+        dur = (end - start) * len(" ".join(p)) / total
+        cut = 1
+        if len(p) > 1:  # 두 줄 길이가 비슷해지는 곳에서 자른다
+            cut = min(range(1, len(p)), key=lambda k: abs(len(" ".join(p[:k])) - len(" ".join(p[k:]))))
+        top, bottom = " ".join(p[:cut]), " ".join(p[cut:])
+        out.append((t, t + dur, f"{top}\\N{bottom}" if bottom else top))
+        t += dur
+    return out
+
+
 def _ass_time(sec: float) -> str:
     cs = int(round(sec * 100))
     return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
 
 
-def write_ass(chunks: list[tuple[float, float, str]], path: Path, width: int, height: int) -> None:
-    size = int(height * 0.062)
+def write_ass(chunks: list[tuple[float, float, str]], path: Path, width: int, height: int,
+              style: str = "pop") -> None:
+    size = int(height * (0.052 if style == "story" else 0.062))
     header = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {width}
@@ -94,6 +119,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     for s, e, text in chunks:
         safe = text.replace("{", "(").replace("}", ")")
         # 톡 튀어나오는 효과
+        if style == "story":
+            # 흰 글자 + 굵은 검은 테두리, 아랫줄은 노랑. 튀는 효과 없이 바로 바뀐다
+            top, _, bottom = safe.partition("\\N")
+            body = f"{{\\c&HFFFFFF&}}{top}" + (f"\\N{{\\c&H30E0FF&}}{bottom}" if bottom else "")
+            events.append(f"Dialogue: 0,{_ass_time(s)},{_ass_time(e)},Cap,,0,0,0,,"
+                          f"{{\\an5\\pos({width // 2},{int(height * 0.74)})\\bord{max(5, size // 7)}\\shad2}}{body}")
+            continue
         events.append(f"Dialogue: 0,{_ass_time(s)},{_ass_time(e)},Cap,,0,0,0,,"
                       f"{{\\an5\\pos({width // 2},{int(height * 0.7)})\\fscx70\\fscy70\\t(0,90,\\fscx108\\fscy108)\\t(90,160,\\fscx100\\fscy100)}}{safe}")
     path.write_text(header + "\n".join(events) + "\n", encoding="utf-8")
@@ -172,10 +204,11 @@ def prepare(plan_path: Path, out_dir: Path, preview: bool = False, engine: str =
     job_path.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
     sfx = [(tm["start"], line.sfx) for line, tm in zip(plan.lines, timings) if line.sfx]
     mix_audio(voice_files, timings, sfx, total, work)
-    chunks = [c for line, tm in zip(plan.lines, timings) for c in caption_chunks(line.text, tm["start"], tm["end"])]
-    write_ass(chunks, work / "captions.ass", final_w, final_h)
+    split = story_pages if plan.caption_style == "story" else caption_chunks
+    chunks = [c for line, tm in zip(plan.lines, timings) for c in split(line.text, tm["start"], tm["end"])]
+    write_ass(chunks, work / "captions.ass", final_w, final_h, plan.caption_style)
     (out_dir / "captions.srt").write_text(
-        "".join(f"{i}\n{_ass_time(s).replace('.', ',')}0 --> {_ass_time(e).replace('.', ',')}0\n{t}\n\n"
+        "".join(f"{i}\n{_ass_time(s).replace('.', ',')}0 --> {_ass_time(e).replace('.', ',')}0\n{t.replace(chr(92) + 'N', chr(10))}\n\n"
                 for i, (s, e, t) in enumerate(chunks, start=1)), encoding="utf-8")
     return job_path
 

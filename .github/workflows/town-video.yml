@@ -93,10 +93,10 @@ jobs:
           cache: pip
           cache-dependency-path: town/requirements.txt
 
-      - name: 블렌더, 소프트웨어 OpenGL
+      - name: 블렌더, 한글 폰트(현수막), 소프트웨어 OpenGL
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender libegl1 libegl-mesa0 libgl1-mesa-dri libgles2
+          sudo apt-get install -y blender fonts-noto-cjk libegl1 libegl-mesa0 libgl1-mesa-dri libgles2
           blender --version | head -1
 
       - name: 파이썬 패키지
