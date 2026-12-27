@@ -245,3 +245,317 @@ def write_eye_set(out_dir: Path, eye_color: str, style: str = "anime", cheek: st
     for kind in ("cat", "open", "sad"):
         draw_mouth(kind).save(out_dir / f"mouth_{kind}.png")
     return paths
+
+
+# ---------- 옷 그림 (블록 몸 앞면에 붙이는 판) ----------
+
+
+def _knit(img: Image.Image, color: tuple[int, int, int], step: int, box: tuple[float, float, float, float]) -> None:
+    """니트 결: 세로로 가는 골을 촘촘히."""
+    d = ImageDraw.Draw(img)
+    x0, y0, x1, y1 = box
+    x = x0
+    while x < x1:
+        d.line((x, y0, x, y1), fill=_mix(color, (0, 0, 0), 0.06) + (255,), width=max(1, step // 4))
+        x += step
+
+
+def draw_cardigan_front(cardigan: str, shirt: str = "#ffffff", ribbon: str = "#ffffff") -> Image.Image:
+    """가디건 앞면: 니트 결, 흰 셔츠 깃과 리본, 가운데 단추 줄, 아래 고무단."""
+    s = SS
+    w, h = 400 * s, 380 * s
+    col, white, rib = _rgb(cardigan), _rgb(shirt), _rgb(ribbon)
+    dark = _mix(col, (20, 30, 20), 0.35)
+    img = Image.new("RGBA", (w, h), col + (255,))
+    _knit(img, col, 14 * s, (0, 0, w, h))
+    d = ImageDraw.Draw(img)
+    # 아래 고무단
+    band = 0.13 * h
+    d.rectangle((0, h - band, w, h), fill=_mix(col, (255, 255, 255), 0.06) + (255,))
+    _knit(img, col, 8 * s, (0, h - band, w, h))
+    d.line((0, h - band, w, h - band), fill=dark + (255,), width=int(0.008 * h))
+    # 가운데 여밈선 + 단추
+    d.line((0.5 * w, 0.2 * h, 0.5 * w, h), fill=dark + (255,), width=int(0.012 * w))
+    for k in range(4):
+        y = (0.34 + 0.15 * k) * h
+        r = 0.025 * w
+        d.ellipse((0.5 * w - r + 0.03 * w, y - r, 0.5 * w + r + 0.03 * w, y + r), fill=dark + (255,))
+        d.ellipse((0.5 * w - r * 0.4 + 0.03 * w, y - r * 0.4, 0.5 * w + r * 0.4 + 0.03 * w, y + r * 0.4),
+                  fill=_mix(dark, (255, 255, 255), 0.25) + (255,))
+    # 목둘레 V: 셔츠가 보인다
+    d.polygon([(0.3 * w, 0), (0.7 * w, 0), (0.5 * w, 0.3 * h)], fill=white + (255,))
+    d.line([(0.3 * w, 0), (0.5 * w, 0.3 * h), (0.7 * w, 0)], fill=dark + (255,), width=int(0.012 * w))
+    # 셔츠 깃 두 장 (뾰족)
+    outline = _mix(white, (60, 60, 70), 0.45) + (255,)
+    for sx in (-1, 1):
+        pts = [(0.5 * w, 0.02 * h), (0.5 * w + sx * 0.2 * w, 0.0), (0.5 * w + sx * 0.17 * w, 0.17 * h)]
+        d.polygon(pts, fill=white + (255,), outline=outline)
+        d.line(pts + [pts[0]], fill=outline, width=int(0.008 * w))
+    # 리본
+    cx, cy = 0.5 * w, 0.15 * h
+    for sx in (-1, 1):
+        d.polygon([(cx, cy), (cx + sx * 0.16 * w, cy - 0.09 * h), (cx + sx * 0.16 * w, cy + 0.09 * h)],
+                  fill=rib + (255,), outline=outline)
+        d.line([(cx, cy + 0.02 * h), (cx + sx * 0.06 * w, cy + 0.16 * h)], fill=outline, width=int(0.02 * w))
+        d.line([(cx, cy + 0.02 * h), (cx + sx * 0.06 * w, cy + 0.16 * h)], fill=rib + (255,), width=int(0.012 * w))
+    d.ellipse((cx - 0.025 * w, cy - 0.03 * h, cx + 0.025 * w, cy + 0.03 * h), fill=rib + (255,), outline=outline,
+              width=int(0.006 * w))
+    return img.resize((400, 380), Image.LANCZOS)
+
+
+def draw_skirt(color: str) -> Image.Image:
+    """주름치마 앞면: 세로 주름(밝고 어두운 줄 번갈아)과 밑단 선."""
+    s = SS
+    w, h = 400 * s, 160 * s
+    col = _rgb(color)
+    img = Image.new("RGBA", (w, h), col + (255,))
+    d = ImageDraw.Draw(img)
+    n = 7
+    for k in range(n):
+        x0, x1 = k * w / n, (k + 1) * w / n
+        d.polygon([(x0, 0), (x0 + (x1 - x0) * 0.45, 0), (x0 + (x1 - x0) * 0.4, h), (x0, h)],
+                  fill=_mix(col, (255, 255, 255), 0.08) + (255,))
+        d.line((x1, 0, x1, h), fill=_mix(col, (0, 0, 0), 0.35) + (255,), width=int(0.008 * w))
+    d.line((0, h - 0.06 * h, w, h - 0.06 * h), fill=_mix(col, (0, 0, 0), 0.3) + (255,), width=int(0.03 * h))
+    return img.resize((400, 160), Image.LANCZOS)
+
+
+def write_outfit(out_dir: Path, outfit: str, cardigan: str, shirt: str, ribbon: str, skirt: str) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if outfit == "cardigan":
+        draw_cardigan_front(cardigan, shirt, ribbon).save(out_dir / "outfit_front.png")
+    elif outfit == "blazer":
+        draw_blazer_front(cardigan, shirt, ribbon).save(out_dir / "outfit_front.png")
+    elif outfit == "apron":
+        draw_apron_front(cardigan, shirt, ribbon).save(out_dir / "outfit_front.png")
+        draw_apron_pocket(shirt, ribbon).save(out_dir / "apron_pocket.png")
+    draw_skirt(skirt).save(out_dir / "outfit_skirt.png")
+
+
+def draw_blazer_front(jacket: str, shirt: str = "#ffffff", tie: str = "#d8303c") -> Image.Image:
+    """앞이 열린 재킷: 가운데 흰 셔츠(단추), 뾰족한 셔츠 깃, 넥타이(줄무늬), 넓은 라펠, 주머니."""
+    s = SS
+    w, h = 400 * s, 380 * s
+    col, white, red = _rgb(jacket), _rgb(shirt), _rgb(tie)
+    dark = _mix(col, (10, 15, 10), 0.45)
+    line = _mix(white, (60, 60, 70), 0.5) + (255,)
+    lw = int(0.01 * w)
+    img = Image.new("RGBA", (w, h), col + (255,))
+    d = ImageDraw.Draw(img)
+    # 가운데 셔츠 (위는 넓고 아래로 좁아짐)
+    d.polygon([(0.3 * w, 0), (0.7 * w, 0), (0.62 * w, h), (0.38 * w, h)], fill=white + (255,))
+    for k in range(4):
+        y = (0.5 + 0.13 * k) * h
+        d.ellipse((0.5 * w - 0.013 * w, y - 0.013 * w, 0.5 * w + 0.013 * w, y + 0.013 * w), fill=line)
+    # 라펠: 어깨에서 셔츠 쪽으로 접혀 들어간 넓은 깃
+    for sx in (-1, 1):
+        cx = 0.5 * w
+        pts = [(cx + sx * 0.2 * w, 0), (cx + sx * 0.32 * w, 0.0), (cx + sx * 0.3 * w, 0.2 * h),
+               (cx + sx * 0.22 * w, 0.26 * h), (cx + sx * 0.12 * w, h), (cx + sx * 0.1 * w, h)]
+        d.polygon(pts, fill=_mix(col, (255, 255, 255), 0.12) + (255,))
+        d.line(pts[1:5], fill=dark + (255,), width=lw)
+        # 재킷 앞단 선
+        d.line([(cx + sx * 0.12 * w, 0.28 * h), (cx + sx * 0.12 * w, h)], fill=dark + (255,), width=lw)
+        # 허리 주머니
+        px = cx + sx * 0.33 * w
+        d.rectangle((px - 0.08 * w, 0.68 * h, px + 0.08 * w, 0.7 * h), fill=dark + (255,))
+        # 가슴 단추 하나
+        bx = cx + sx * 0.17 * w
+        d.ellipse((bx - 0.018 * w, 0.62 * h - 0.018 * w, bx + 0.018 * w, 0.62 * h + 0.018 * w), fill=dark + (255,))
+    # 셔츠 깃
+    for sx in (-1, 1):
+        pts = [(0.5 * w, 0.03 * h), (0.5 * w + sx * 0.2 * w, 0.0), (0.5 * w + sx * 0.16 * w, 0.16 * h)]
+        d.polygon(pts, fill=white + (255,))
+        d.line(pts + [pts[0]], fill=line, width=lw)
+    # 넥타이: 매듭 + 길게 내려오는 몸통 + 비스듬한 줄 두 개
+    d.polygon([(0.45 * w, 0.03 * h), (0.55 * w, 0.03 * h), (0.535 * w, 0.12 * h), (0.465 * w, 0.12 * h)],
+              fill=_mix(red, (0, 0, 0), 0.15) + (255,))
+    body = [(0.465 * w, 0.12 * h), (0.535 * w, 0.12 * h), (0.585 * w, 0.64 * h), (0.5 * w, 0.72 * h), (0.415 * w, 0.64 * h)]
+    d.polygon(body, fill=red + (255,))
+    for y in (0.3, 0.38):
+        d.line([(0.44 * w, (y + 0.04) * h), (0.56 * w, y * h)], fill=_mix(red, (0, 0, 0), 0.45) + (255,),
+               width=int(0.012 * w))
+    d.line(body + [body[0]], fill=_mix(red, (0, 0, 0), 0.4) + (255,), width=int(0.006 * w))
+    # 아래 단
+    d.line((0, h - 0.01 * h, w, h - 0.01 * h), fill=dark + (255,), width=lw)
+    return img.resize((400, 380), Image.LANCZOS)
+
+
+def _frill(d: ImageDraw.ImageDraw, pts: list[tuple[float, float]], r: float, fill, outline, width: int) -> None:
+    """선을 따라 동그란 프릴(작은 반원)을 줄줄이 단다."""
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        n = max(1, int(math.hypot(x1 - x0, y1 - y0) / (1.6 * r)))
+        for k in range(n + 1):
+            t = k / n
+            x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+            d.ellipse((x - r, y - r, x + r, y + r), fill=fill, outline=outline, width=width)
+
+
+def draw_apron_front(top: str, apron: str = "#ffffff", tie: str = "#d8303c") -> Image.Image:
+    """앞치마 옷의 상의 앞면: 초록 상의 위로 흰 셔츠 깃과 단추. 앞치마 자체는 블렌더에서 입체로 만든다."""
+    s = SS
+    w, h = 400 * s, 380 * s
+    col, wh = _rgb(top), _rgb(apron)
+    line = _mix(wh, (70, 70, 80), 0.45) + (255,)
+    lw = int(0.008 * w)
+    img = Image.new("RGBA", (w, h), col + (255,))
+    d = ImageDraw.Draw(img)
+    d.polygon([(0.36 * w, 0), (0.64 * w, 0), (0.5 * w, 0.2 * h)], fill=wh + (255,))
+    for sx in (-1, 1):
+        pts = [(0.5 * w, 0.03 * h), (0.5 * w + sx * 0.18 * w, 0.0), (0.5 * w + sx * 0.15 * w, 0.15 * h)]
+        d.polygon(pts, fill=wh + (255,))
+        d.line(pts + [pts[0]], fill=line, width=lw)
+    for y in (0.12,):
+        d.ellipse((0.5 * w - 0.012 * w, y * h - 0.012 * w, 0.5 * w + 0.012 * w, y * h + 0.012 * w), fill=line)
+    return img.resize((400, 380), Image.LANCZOS)
+
+
+def draw_apron_pocket(apron: str = "#ffffff", cherry: str = "#d8303c") -> Image.Image:
+    """앞치마 주머니: 바느질 선이 있는 둥근 네모 주머니에 체리 두 알."""
+    s = SS
+    w = h = 200 * s
+    wh, red = _rgb(apron), _rgb(cherry)
+    line = _mix(wh, (70, 70, 80), 0.5) + (255,)
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((0.04 * w, 0.04 * h, 0.96 * w, 0.96 * h), radius=0.14 * w, fill=wh + (255,), outline=line,
+                        width=int(0.03 * w))
+    for k in range(12):  # 위쪽 바느질 점선
+        x = 0.14 * w + k * 0.064 * w
+        d.line((x, 0.2 * h, x + 0.035 * w, 0.2 * h), fill=line, width=int(0.02 * w))
+    for cx in (0.38, 0.62):
+        d.ellipse(((cx - 0.12) * w, 0.5 * h, (cx + 0.12) * w, 0.74 * h), fill=red + (255,))
+        d.ellipse(((cx - 0.07) * w, 0.54 * h, (cx - 0.02) * w, 0.59 * h), fill=(255, 220, 220, 255))
+    green = (70, 140, 70, 255)
+    d.line([(0.38 * w, 0.52 * h), (0.5 * w, 0.32 * h), (0.62 * w, 0.52 * h)], fill=green, width=int(0.03 * w))
+    d.ellipse((0.5 * w, 0.28 * h, 0.64 * w, 0.36 * h), fill=green)
+    return img.resize((200, 200), Image.LANCZOS)
+
+
+def write_outfit(out_dir: Path, outfit: str, cardigan: str, shirt: str, ribbon: str, skirt: str) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if outfit == "cardigan":
+        draw_cardigan_front(cardigan, shirt, ribbon).save(out_dir / "outfit_front.png")
+    elif outfit == "blazer":
+        draw_blazer_front(cardigan, shirt, ribbon).save(out_dir / "outfit_front.png")
+    elif outfit == "apron":
+        draw_apron_front(cardigan, shirt, ribbon).save(out_dir / "outfit_front.png")
+        draw_apron_pocket(shirt, ribbon).save(out_dir / "apron_pocket.png")
+    draw_skirt(skirt).save(out_dir / "outfit_skirt.png")
+
+
+def draw_blazer_front(jacket: str, shirt: str = "#ffffff", tie: str = "#d8303c") -> Image.Image:
+    """앞이 열린 재킷: 가운데 흰 셔츠(단추), 뾰족한 셔츠 깃, 넥타이(줄무늬), 넓은 라펠, 주머니."""
+    s = SS
+    w, h = 400 * s, 380 * s
+    col, white, red = _rgb(jacket), _rgb(shirt), _rgb(tie)
+    dark = _mix(col, (10, 15, 10), 0.45)
+    line = _mix(white, (60, 60, 70), 0.5) + (255,)
+    lw = int(0.01 * w)
+    img = Image.new("RGBA", (w, h), col + (255,))
+    d = ImageDraw.Draw(img)
+    # 가운데 셔츠 (위는 넓고 아래로 좁아짐)
+    d.polygon([(0.3 * w, 0), (0.7 * w, 0), (0.62 * w, h), (0.38 * w, h)], fill=white + (255,))
+    for k in range(4):
+        y = (0.5 + 0.13 * k) * h
+        d.ellipse((0.5 * w - 0.013 * w, y - 0.013 * w, 0.5 * w + 0.013 * w, y + 0.013 * w), fill=line)
+    # 라펠: 어깨에서 셔츠 쪽으로 접혀 들어간 넓은 깃
+    for sx in (-1, 1):
+        cx = 0.5 * w
+        pts = [(cx + sx * 0.2 * w, 0), (cx + sx * 0.32 * w, 0.0), (cx + sx * 0.3 * w, 0.2 * h),
+               (cx + sx * 0.22 * w, 0.26 * h), (cx + sx * 0.12 * w, h), (cx + sx * 0.1 * w, h)]
+        d.polygon(pts, fill=_mix(col, (255, 255, 255), 0.12) + (255,))
+        d.line(pts[1:5], fill=dark + (255,), width=lw)
+        # 재킷 앞단 선
+        d.line([(cx + sx * 0.12 * w, 0.28 * h), (cx + sx * 0.12 * w, h)], fill=dark + (255,), width=lw)
+        # 허리 주머니
+        px = cx + sx * 0.33 * w
+        d.rectangle((px - 0.08 * w, 0.68 * h, px + 0.08 * w, 0.7 * h), fill=dark + (255,))
+        # 가슴 단추 하나
+        bx = cx + sx * 0.17 * w
+        d.ellipse((bx - 0.018 * w, 0.62 * h - 0.018 * w, bx + 0.018 * w, 0.62 * h + 0.018 * w), fill=dark + (255,))
+    # 셔츠 깃
+    for sx in (-1, 1):
+        pts = [(0.5 * w, 0.03 * h), (0.5 * w + sx * 0.2 * w, 0.0), (0.5 * w + sx * 0.16 * w, 0.16 * h)]
+        d.polygon(pts, fill=white + (255,))
+        d.line(pts + [pts[0]], fill=line, width=lw)
+    # 넥타이: 매듭 + 길게 내려오는 몸통 + 비스듬한 줄 두 개
+    d.polygon([(0.45 * w, 0.03 * h), (0.55 * w, 0.03 * h), (0.535 * w, 0.12 * h), (0.465 * w, 0.12 * h)],
+              fill=_mix(red, (0, 0, 0), 0.15) + (255,))
+    body = [(0.465 * w, 0.12 * h), (0.535 * w, 0.12 * h), (0.585 * w, 0.64 * h), (0.5 * w, 0.72 * h), (0.415 * w, 0.64 * h)]
+    d.polygon(body, fill=red + (255,))
+    for y in (0.3, 0.38):
+        d.line([(0.44 * w, (y + 0.04) * h), (0.56 * w, y * h)], fill=_mix(red, (0, 0, 0), 0.45) + (255,),
+               width=int(0.012 * w))
+    d.line(body + [body[0]], fill=_mix(red, (0, 0, 0), 0.4) + (255,), width=int(0.006 * w))
+    # 아래 단
+    d.line((0, h - 0.01 * h, w, h - 0.01 * h), fill=dark + (255,), width=lw)
+    return img.resize((400, 380), Image.LANCZOS)
+
+
+def _frill(d: ImageDraw.ImageDraw, pts: list[tuple[float, float]], r: float, fill, outline, width: int) -> None:
+    """선을 따라 동그란 프릴(작은 반원)을 줄줄이 단다."""
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        n = max(1, int(math.hypot(x1 - x0, y1 - y0) / (1.6 * r)))
+        for k in range(n + 1):
+            t = k / n
+            x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+            d.ellipse((x - r, y - r, x + r, y + r), fill=fill, outline=outline, width=width)
+
+
+def draw_apron_front(top: str, apron: str = "#ffffff", tie: str = "#d8303c") -> Image.Image:
+    """앞치마 옷의 상의 앞면: 초록 상의 위로 흰 셔츠 깃과 단추. 앞치마 자체는 블렌더에서 입체로 만든다."""
+    s = SS
+    w, h = 400 * s, 380 * s
+    col, wh = _rgb(top), _rgb(apron)
+    line = _mix(wh, (70, 70, 80), 0.45) + (255,)
+    lw = int(0.008 * w)
+    img = Image.new("RGBA", (w, h), col + (255,))
+    d = ImageDraw.Draw(img)
+    d.polygon([(0.36 * w, 0), (0.64 * w, 0), (0.5 * w, 0.2 * h)], fill=wh + (255,))
+    for sx in (-1, 1):
+        pts = [(0.5 * w, 0.03 * h), (0.5 * w + sx * 0.18 * w, 0.0), (0.5 * w + sx * 0.15 * w, 0.15 * h)]
+        d.polygon(pts, fill=wh + (255,))
+        d.line(pts + [pts[0]], fill=line, width=lw)
+    for y in (0.12,):
+        d.ellipse((0.5 * w - 0.012 * w, y * h - 0.012 * w, 0.5 * w + 0.012 * w, y * h + 0.012 * w), fill=line)
+    return img.resize((400, 380), Image.LANCZOS)
+
+
+def draw_apron_pocket(apron: str = "#ffffff", cherry: str = "#d8303c") -> Image.Image:
+    """앞치마 주머니: 바느질 선이 있는 둥근 네모 주머니에 체리 두 알."""
+    s = SS
+    w = h = 200 * s
+    wh, red = _rgb(apron), _rgb(cherry)
+    line = _mix(wh, (70, 70, 80), 0.5) + (255,)
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((0.04 * w, 0.04 * h, 0.96 * w, 0.96 * h), radius=0.14 * w, fill=wh + (255,), outline=line,
+                        width=int(0.03 * w))
+    for k in range(12):  # 위쪽 바느질 점선
+        x = 0.14 * w + k * 0.064 * w
+        d.line((x, 0.2 * h, x + 0.035 * w, 0.2 * h), fill=line, width=int(0.02 * w))
+    for cx in (0.38, 0.62):
+        d.ellipse(((cx - 0.12) * w, 0.5 * h, (cx + 0.12) * w, 0.74 * h), fill=red + (255,))
+        d.ellipse(((cx - 0.07) * w, 0.54 * h, (cx - 0.02) * w, 0.59 * h), fill=(255, 220, 220, 255))
+    green = (70, 140, 70, 255)
+    d.line([(0.38 * w, 0.52 * h), (0.5 * w, 0.32 * h), (0.62 * w, 0.52 * h)], fill=green, width=int(0.03 * w))
+    d.ellipse((0.5 * w, 0.28 * h, 0.64 * w, 0.36 * h), fill=green)
+    return img.resize((200, 200), Image.LANCZOS)
+
+
+def draw_apron_skirt(skirt: str, apron: str = "#ffffff") -> Image.Image:
+    """치마 + 앞치마 아랫단: 주름치마 가운데에 흰 앞치마가 내려오고 밑단은 프릴."""
+    img = draw_skirt(skirt).resize((400 * SS, 160 * SS))
+    s = SS
+    w, h = 400 * s, 160 * s
+    wh = _rgb(apron)
+    line = _mix(wh, (70, 70, 80), 0.45) + (255,)
+    lw = int(0.008 * w)
+    d = ImageDraw.Draw(img)
+    d.rectangle((0.2 * w, 0, 0.8 * w, 0.78 * h), fill=wh + (255,))
+    _frill(d, [(0.2 * w, 0.78 * h), (0.8 * w, 0.78 * h)], 0.04 * w, wh + (255,), line, lw)
+    d.rectangle((0.2 * w, 0, 0.8 * w, 0.78 * h), fill=wh + (255,))
+    for x in (0.2, 0.8):
+        d.line((x * w, 0, x * w, 0.78 * h), fill=line, width=lw)
+    return img.resize((400, 160), Image.LANCZOS)

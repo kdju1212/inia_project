@@ -465,7 +465,7 @@ class Character:
             self._plush_body(name, lk)
         else:
             self._person_body(name, lk)
-        self.neck = empty(f"{name}_neck", (0, 0, 0.62 if self.plush else 0.95), self.torso)
+        self.neck = empty(f"{name}_neck", (0, 0, 0.5 if self.plush else 0.95), self.torso)
         self.head = empty(f"{name}_head", (0, 0, 0.0), self.neck)
         if STYLE == "avatar":
             if self.plush:
@@ -503,8 +503,8 @@ class Character:
                 box(f"{name}_earin{side}", (0.16, 0.04, 0.14), (x, -0.09, ez - 0.02), "#fff4ea", self.head, 0.04)
                 box(f"{name}_cup{side}", (0.16, 0.44, 0.44), (x * 1.75, 0.02, 0.5), lk["ears"], self.head, 0.08)
         if lk.get("clip") and not self.plush:  # 인형 몸은 clip 색을 목 리본에 쓴다
-            box(f"{name}_clip", (0.14, 0.05, 0.14), (-0.3, -0.6, 0.86), lk["clip"], self.head, 0.04, 0.3)
-            box(f"{name}_clipleaf", (0.1, 0.05, 0.05), (-0.3, -0.6, 0.95), "#4caf50", self.head, 0.02)
+            box(f"{name}_clip", (0.14, 0.05, 0.14), (-0.3, -0.5, 0.86), lk["clip"], self.head, 0.04, 0.3)
+            box(f"{name}_clipleaf", (0.1, 0.05, 0.05), (-0.3, -0.5, 0.95), "#4caf50", self.head, 0.02)
         if lk.get("hat"):
             box(f"{name}_hat", (1.1, 1.02, 0.36), (0, 0.02, 1.12), lk["hat"], self.head, 0.08)
             box(f"{name}_brim", (1.12, 0.4, 0.07), (0, -0.55, 0.96), lk["hat"], self.head, 0.03)
@@ -637,8 +637,24 @@ class Character:
         r = 0.52
         return -math.sqrt(r * r - x * x) - 0.004, (0.0, 0.0, math.asin(x / r))
 
+    def _decal(self, name: str, path: Path, parent: bpy.types.Object, loc: tuple[float, float, float],
+               size: tuple[float, float]) -> bpy.types.Object:
+        """블록 앞면(-Y)에 붙이는 그림 판."""
+        bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0, 0), rotation=(math.pi / 2, 0, 0))
+        pl = bpy.context.active_object
+        pl.name = name
+        pl.data.materials.append(eye_mat(path))
+        pl.parent = parent
+        pl.location = loc
+        pl.scale = (size[0], size[1], 1.0)
+        return pl
+
     def _person_body(self, name: str, lk: dict) -> None:
         """사람 몸: 네모난 다리·몸통·팔과 옷 장식."""
+        outfit_dir = EYES_DIR / name if EYES_DIR is not None else None
+        if lk.get("outfit") in ("cardigan", "blazer", "apron") and outfit_dir is not None and (outfit_dir / "outfit_front.png").exists():
+            self._cardigan_body(name, lk, outfit_dir)
+            return
         self.legs = []
         for side, x in (("L", -0.24), ("R", 0.24)):
             pivot = empty(f"{name}_leg{side}", (x, 0, 0), self.hip)
@@ -683,6 +699,77 @@ class Character:
             box(f"{name}_hand{side}", (0.32, 0.34, 0.2), (0, 0, -0.9), lk["skin"], pivot, 0.06)
             self.arms.append(pivot)
 
+    def _cardigan_body(self, name: str, lk: dict, tex: Path) -> None:
+        """블록 몸 + 그린 옷: 니트 가디건(앞면 그림: 셔츠 깃·리본·단추·고무단), 고무단 소매, 주름치마, 무릎 양말."""
+        knit = lk["shirt"]
+        cuff = shade(knit, 1.08) if lk.get("outfit") == "cardigan" else (lk.get("inner") or "#ffffff")
+        self.legs = []
+        for side, x in (("L", -0.22), ("R", 0.22)):
+            pivot = empty(f"{name}_leg{side}", (x, 0, 0), self.hip)
+            box(f"{name}_legmesh{side}", (0.4, 0.42, 0.8), (0, 0, -0.42), lk["skin"], pivot, 0.05)
+            box(f"{name}_sock{side}", (0.43, 0.45, 0.34), (0, 0, -0.66), lk.get("socks") or "#2b3550", pivot, 0.05)
+            box(f"{name}_shoe{side}", (0.46, 0.54, 0.16), (0, -0.03, -0.84), lk["shoes"], pivot, 0.06)
+            self.legs.append(pivot)
+        self.torso = empty(f"{name}_torso", (0, 0, 0.0), self.hip)
+        box(f"{name}_body", (1.0, 0.52, 0.95), (0, 0, 0.48), knit, self.torso, 0.06)
+        self._decal(f"{name}_cardigan", tex / "outfit_front.png", self.torso, (0, -0.266, 0.48), (0.98, 0.93))
+        # 치마: 몸통 아래로 살짝 넓게
+        box(f"{name}_skirt", (1.08, 0.6, 0.42), (0, 0, -0.12), lk.get("skirt") or "#4b4d47", self.torso, 0.04)
+        self._decal(f"{name}_skirtfront", tex / "outfit_skirt.png", self.torso, (0, -0.306, -0.12), (1.06, 0.41))
+        if lk.get("outfit") == "apron":
+            self._apron(name, lk.get("inner") or "#ffffff", tex)
+        self.tail = None
+        if lk.get("tail"):  # 작은 곰 꼬리
+            self.tail = empty(f"{name}_tail", (0, 0.32, 0.05), self.hip)
+            soft_blob(f"{name}_tail1", 1.0, (0, 0.06, 0.0), lk["tail"], self.tail, scale=(0.14, 0.12, 0.14))
+        self.arms = []
+        for side, x in (("L", -0.66), ("R", 0.66)):
+            pivot = empty(f"{name}_arm{side}", (x, 0, 0.9), self.torso)
+            box(f"{name}_armmesh{side}", (0.34, 0.38, 0.8), (0, 0, -0.38), knit, pivot, 0.06)
+            box(f"{name}_cuff{side}", (0.37, 0.41, 0.14), (0, 0, -0.76), cuff, pivot, 0.04)
+            box(f"{name}_hand{side}", (0.3, 0.32, 0.18), (0, 0, -0.9), lk["skin"], pivot, 0.06)
+            self.arms.append(pivot)
+
+    def _apron(self, name: str, color: str, tex: Path) -> None:
+        """입체 앞치마: 가슴판, 어깨를 넘어 등으로 가는 끈, 허리끈과 등 뒤 리본, 치마 앞에 늘어진 자락, 가장자리 프릴."""
+        t = self.torso
+        line = shade(color, 0.82)
+
+        def frill(prefix: str, a: tuple[float, float, float], b: tuple[float, float, float], n: int,
+                  r: float = 0.034) -> None:
+            for k in range(n + 1):
+                q = k / n
+                soft_blob(f"{name}_{prefix}{k}", 1.0, tuple(a[i] + (b[i] - a[i]) * q for i in range(3)), color, t,
+                          scale=(r, r * 0.55, r))
+
+        # 가슴판
+        box(f"{name}_apronbib", (0.46, 0.03, 0.4), (0, -0.282, 0.58), color, t, 0.012)
+        frill("bibfrL", (-0.245, -0.284, 0.4), (-0.245, -0.284, 0.78), 6)
+        frill("bibfrR", (0.245, -0.284, 0.4), (0.245, -0.284, 0.78), 6)
+        frill("bibfrT", (-0.2, -0.284, 0.79), (0.2, -0.284, 0.79), 6)
+        if (tex / "apron_pocket.png").exists():
+            self._decal(f"{name}_apronpocket", tex / "apron_pocket.png", t, (0, -0.3, 0.56), (0.2, 0.2))
+        # 어깨끈: 앞 → 어깨 위 → 등
+        for side, x in (("L", -0.19), ("R", 0.19)):
+            box(f"{name}_strapF{side}", (0.07, 0.03, 0.2), (x, -0.28, 0.87), color, t, 0.01)
+            box(f"{name}_strapT{side}", (0.07, 0.56, 0.03), (x, 0.0, 0.965), color, t, 0.01)
+            strap = box(f"{name}_strapB{side}", (0.07, 0.03, 0.62), (x * 0.7, 0.28, 0.65), color, t, 0.01)
+            strap.rotation_euler = (0, -0.25 if side == "L" else 0.25, 0)
+        # 허리끈 (몸을 한 바퀴 감는다) + 등 뒤 리본
+        box(f"{name}_apronwaist", (1.03, 0.57, 0.08), (0, 0, 0.34), color, t, 0.02)
+        for side, x, ang in (("L", -0.11, 0.5), ("R", 0.11, -0.5)):
+            loop = soft_blob(f"{name}_apronbow{side}", 1.0, (x, 0.31, 0.36), color, t, scale=(0.11, 0.04, 0.07))
+            loop.rotation_euler = (0, ang, 0)
+            tail = box(f"{name}_aprontail{side}", (0.06, 0.02, 0.3), (x * 0.7, 0.305, 0.18), color, t, 0.01)
+            tail.rotation_euler = (0, ang * 0.4, 0)
+        soft_blob(f"{name}_apronknot", 1.0, (0, 0.32, 0.36), line, t, scale=(0.04, 0.035, 0.045))
+        # 치마 앞 자락: 허리에서 내려와 아래로 살짝 퍼진다
+        skirt = box(f"{name}_apronskirt", (0.66, 0.03, 0.62), (0, -0.33, 0.0), color, t, 0.012)
+        skirt.rotation_euler = (-0.06, 0, 0)
+        frill("skfrB", (-0.33, -0.36, -0.31), (0.33, -0.36, -0.31), 9, 0.04)
+        frill("skfrL", (-0.345, -0.345, -0.27), (-0.345, -0.33, 0.27), 7)
+        frill("skfrR", (0.345, -0.345, -0.27), (0.345, -0.33, 0.27), 7)
+
     def _plush_body(self, name: str, lk: dict) -> None:
         """인형 몸: 말랑한 둥근 몸통, 짧고 동글동글한 팔다리, 엉덩이 뒤로 크게 말려 올라간 꼬리, 목에 빨간 리본."""
         fur = lk["shirt"]
@@ -696,11 +783,13 @@ class Character:
         self.torso = empty(f"{name}_torso", (0, 0, 0.0), self.hip)
         soft_blob(f"{name}_body", 1.0, (0, 0, 0.18), fur, self.torso, scale=(0.42, 0.36, 0.4))
         soft_blob(f"{name}_belly", 1.0, (0, -0.25, 0.14), light, self.torso, scale=(0.26, 0.14, 0.27))
+        # 목: 몸통 위와 머리 아래를 잇는 짧은 공 (머리가 떠 보이지 않게)
+        soft_blob(f"{name}_neckmesh", 1.0, (0, 0, 0.52), fur, self.torso, scale=(0.27, 0.24, 0.14))
         bow = lk.get("clip") or "#d8303c"  # 목 리본
         for side, x, ang in (("L", -0.11, 0.35), ("R", 0.11, -0.35)):
-            wing = soft_blob(f"{name}_bow{side}", 1.0, (x, -0.33, 0.53), bow, self.torso, scale=(0.1, 0.04, 0.075))
+            wing = soft_blob(f"{name}_bow{side}", 1.0, (x, -0.31, 0.47), bow, self.torso, scale=(0.1, 0.04, 0.075))
             wing.rotation_euler = (0, ang, 0)
-        soft_blob(f"{name}_bowknot", 1.0, (0, -0.36, 0.53), shade(bow, 0.85), self.torso, scale=(0.045, 0.04, 0.05))
+        soft_blob(f"{name}_bowknot", 1.0, (0, -0.34, 0.47), shade(bow, 0.85), self.torso, scale=(0.045, 0.04, 0.05))
         self.tail = None
         if lk.get("tail"):
             # 몸보다 큰 꼬리: 엉덩이 뒤에서 위로 크게 말려 올라간다
