@@ -393,7 +393,7 @@ def _frill(d: ImageDraw.ImageDraw, pts: list[tuple[float, float]], r: float, fil
 
 
 def draw_apron_front(top: str, apron: str = "#ffffff", tie: str = "#d8303c") -> Image.Image:
-    """앞치마 위쪽: 상의 위로 흰 셔츠 깃과 넥타이, 어깨끈, 프릴 단 가슴판, 허리끈과 리본 매듭."""
+    """앞치마 위쪽: 상의 위로 흰 셔츠 깃, 어깨끈, 프릴 단 가슴판, 허리끈과 리본 매듭."""
     s = SS
     w, h = 400 * s, 380 * s
     col, wh, red = _rgb(top), _rgb(apron), _rgb(tie)
@@ -401,17 +401,15 @@ def draw_apron_front(top: str, apron: str = "#ffffff", tie: str = "#d8303c") -> 
     lw = int(0.008 * w)
     img = Image.new("RGBA", (w, h), col + (255,))
     d = ImageDraw.Draw(img)
-    # 셔츠 깃 + 넥타이
+    # 셔츠 깃
     d.polygon([(0.36 * w, 0), (0.64 * w, 0), (0.5 * w, 0.2 * h)], fill=wh + (255,))
     for sx in (-1, 1):
         pts = [(0.5 * w, 0.03 * h), (0.5 * w + sx * 0.18 * w, 0.0), (0.5 * w + sx * 0.15 * w, 0.15 * h)]
         d.polygon(pts, fill=wh + (255,))
         d.line(pts + [pts[0]], fill=line, width=lw)
-    d.polygon([(0.465 * w, 0.03 * h), (0.535 * w, 0.03 * h), (0.525 * w, 0.1 * h), (0.475 * w, 0.1 * h)],
-              fill=_mix(red, (0, 0, 0), 0.15) + (255,))
-    d.polygon([(0.475 * w, 0.1 * h), (0.525 * w, 0.1 * h), (0.555 * w, 0.36 * h), (0.5 * w, 0.41 * h),
-               (0.445 * w, 0.36 * h)], fill=red + (255,))
-    # 가슴판 (넥타이 끝은 가슴판 뒤로 들어간다)
+    for y in (0.12, 0.22):  # 셔츠 단추
+        d.ellipse((0.5 * w - 0.012 * w, y * h - 0.012 * w, 0.5 * w + 0.012 * w, y * h + 0.012 * w), fill=line)
+    # 가슴판
     bib = (0.27 * w, 0.32 * h, 0.73 * w, 0.8 * h)
     _frill(d, [(bib[0], bib[1]), (bib[0], bib[3])], 0.035 * w, wh + (255,), line, lw)
     _frill(d, [(bib[2], bib[1]), (bib[2], bib[3])], 0.035 * w, wh + (255,), line, lw)
