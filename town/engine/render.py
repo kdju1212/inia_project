@@ -208,6 +208,10 @@ def prepare(plan_path: Path, out_dir: Path, preview: bool = False, engine: str =
             eye_style = look.eye_style or ("bead" if look.body == "plush" else "anime")
             if eye_style != "dot":  # dot = 예전 단순한 눈 (그림 없이)
                 write_eye_set(work / "eyes" / name, look.eye, eye_style, look.cheek)
+            if look.outfit:
+                from town.engine.faces import write_outfit
+
+                write_outfit(work / "eyes" / name, look.outfit, look.shirt, look.inner or "#ffffff", look.ribbon, look.skirt)
         job["eyes_dir"] = str(work / "eyes")
     job_path = work / "job.json"
     job_path.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")

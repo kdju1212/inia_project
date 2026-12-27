@@ -141,3 +141,11 @@ def test_eye_set_has_every_expression(tmp_path: Path) -> None:
         paths = write_eye_set(tmp_path / style, "#6b6a1e", style, cheek="#ffaaaa")
         assert [p.stem for p in paths] == list(EXPRESSIONS)
         assert (tmp_path / style / "blush.png").exists()
+
+
+def test_cardigan_outfit_images(tmp_path):
+    from town.engine.faces import write_outfit
+
+    for kind in ("cardigan", "blazer"):
+        write_outfit(tmp_path / kind, kind, "#9fb894", "#ffffff", "#ffffff", "#4b4d47")
+        assert (tmp_path / kind / "outfit_front.png").exists()

@@ -33,6 +33,9 @@ class Look(BaseModel):
     socks: str | None = None  # 덧신(레그워머) 색
     plush: str | None = None  # 옆에 매단 인형 색 (가방끈 포함)
     turtle: str | None = None  # 목폴라 깃 색
+    outfit: Literal["cardigan", "blazer"] | None = None  # 몸통에 그린 옷 + 주름치마: cardigan = 니트 가디건과 리본, blazer = 열린 재킷과 흰 셔츠, 넥타이
+    ribbon: str = "#ffffff"  # outfit의 리본/넥타이 색
+    skirt: str = "#4b4d47"  # outfit의 치마 색
     body: Literal["person", "plush"] = "person"  # plush = 인형 몸 (통통한 몸통, 동물 귀, 큰 꼬리, 리본)
     scale: float = Field(1.0, ge=0.5, le=2.0)
 

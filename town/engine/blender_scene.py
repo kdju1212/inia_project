@@ -503,8 +503,8 @@ class Character:
                 box(f"{name}_earin{side}", (0.16, 0.04, 0.14), (x, -0.09, ez - 0.02), "#fff4ea", self.head, 0.04)
                 box(f"{name}_cup{side}", (0.16, 0.44, 0.44), (x * 1.75, 0.02, 0.5), lk["ears"], self.head, 0.08)
         if lk.get("clip") and not self.plush:  # 인형 몸은 clip 색을 목 리본에 쓴다
-            box(f"{name}_clip", (0.14, 0.05, 0.14), (-0.3, -0.6, 0.86), lk["clip"], self.head, 0.04, 0.3)
-            box(f"{name}_clipleaf", (0.1, 0.05, 0.05), (-0.3, -0.6, 0.95), "#4caf50", self.head, 0.02)
+            box(f"{name}_clip", (0.14, 0.05, 0.14), (-0.3, -0.5, 0.86), lk["clip"], self.head, 0.04, 0.3)
+            box(f"{name}_clipleaf", (0.1, 0.05, 0.05), (-0.3, -0.5, 0.95), "#4caf50", self.head, 0.02)
         if lk.get("hat"):
             box(f"{name}_hat", (1.1, 1.02, 0.36), (0, 0.02, 1.12), lk["hat"], self.head, 0.08)
             box(f"{name}_brim", (1.12, 0.4, 0.07), (0, -0.55, 0.96), lk["hat"], self.head, 0.03)
@@ -637,8 +637,24 @@ class Character:
         r = 0.52
         return -math.sqrt(r * r - x * x) - 0.004, (0.0, 0.0, math.asin(x / r))
 
+    def _decal(self, name: str, path: Path, parent: bpy.types.Object, loc: tuple[float, float, float],
+               size: tuple[float, float]) -> bpy.types.Object:
+        """블록 앞면(-Y)에 붙이는 그림 판."""
+        bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0, 0), rotation=(math.pi / 2, 0, 0))
+        pl = bpy.context.active_object
+        pl.name = name
+        pl.data.materials.append(eye_mat(path))
+        pl.parent = parent
+        pl.location = loc
+        pl.scale = (size[0], size[1], 1.0)
+        return pl
+
     def _person_body(self, name: str, lk: dict) -> None:
         """사람 몸: 네모난 다리·몸통·팔과 옷 장식."""
+        outfit_dir = EYES_DIR / name if EYES_DIR is not None else None
+        if lk.get("outfit") in ("cardigan", "blazer") and outfit_dir is not None and (outfit_dir / "outfit_front.png").exists():
+            self._cardigan_body(name, lk, outfit_dir)
+            return
         self.legs = []
         for side, x in (("L", -0.24), ("R", 0.24)):
             pivot = empty(f"{name}_leg{side}", (x, 0, 0), self.hip)
@@ -681,6 +697,35 @@ class Character:
             pivot = empty(f"{name}_arm{side}", (x, 0, 0.9), self.torso)
             box(f"{name}_armmesh{side}", (0.34, 0.38, 0.88), (0, 0, -0.42), lk["shirt"], pivot, 0.06)
             box(f"{name}_hand{side}", (0.32, 0.34, 0.2), (0, 0, -0.9), lk["skin"], pivot, 0.06)
+            self.arms.append(pivot)
+
+    def _cardigan_body(self, name: str, lk: dict, tex: Path) -> None:
+        """블록 몸 + 그린 옷: 니트 가디건(앞면 그림: 셔츠 깃·리본·단추·고무단), 고무단 소매, 주름치마, 무릎 양말."""
+        knit = lk["shirt"]
+        cuff = shade(knit, 1.08) if lk.get("outfit") == "cardigan" else (lk.get("inner") or "#ffffff")
+        self.legs = []
+        for side, x in (("L", -0.22), ("R", 0.22)):
+            pivot = empty(f"{name}_leg{side}", (x, 0, 0), self.hip)
+            box(f"{name}_legmesh{side}", (0.4, 0.42, 0.8), (0, 0, -0.42), lk["skin"], pivot, 0.05)
+            box(f"{name}_sock{side}", (0.43, 0.45, 0.34), (0, 0, -0.66), lk.get("socks") or "#2b3550", pivot, 0.05)
+            box(f"{name}_shoe{side}", (0.46, 0.54, 0.16), (0, -0.03, -0.84), lk["shoes"], pivot, 0.06)
+            self.legs.append(pivot)
+        self.torso = empty(f"{name}_torso", (0, 0, 0.0), self.hip)
+        box(f"{name}_body", (1.0, 0.52, 0.95), (0, 0, 0.48), knit, self.torso, 0.06)
+        self._decal(f"{name}_cardigan", tex / "outfit_front.png", self.torso, (0, -0.266, 0.48), (0.98, 0.93))
+        # 치마: 몸통 아래로 살짝 넓게
+        box(f"{name}_skirt", (1.08, 0.6, 0.42), (0, 0, -0.12), lk.get("skirt") or "#4b4d47", self.torso, 0.04)
+        self._decal(f"{name}_skirtfront", tex / "outfit_skirt.png", self.torso, (0, -0.306, -0.12), (1.06, 0.41))
+        self.tail = None
+        if lk.get("tail"):  # 작은 곰 꼬리
+            self.tail = empty(f"{name}_tail", (0, 0.32, 0.05), self.hip)
+            soft_blob(f"{name}_tail1", 1.0, (0, 0.06, 0.0), lk["tail"], self.tail, scale=(0.14, 0.12, 0.14))
+        self.arms = []
+        for side, x in (("L", -0.66), ("R", 0.66)):
+            pivot = empty(f"{name}_arm{side}", (x, 0, 0.9), self.torso)
+            box(f"{name}_armmesh{side}", (0.34, 0.38, 0.8), (0, 0, -0.38), knit, pivot, 0.06)
+            box(f"{name}_cuff{side}", (0.37, 0.41, 0.14), (0, 0, -0.76), cuff, pivot, 0.04)
+            box(f"{name}_hand{side}", (0.3, 0.32, 0.18), (0, 0, -0.9), lk["skin"], pivot, 0.06)
             self.arms.append(pivot)
 
     def _plush_body(self, name: str, lk: dict) -> None:

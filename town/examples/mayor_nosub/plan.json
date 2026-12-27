@@ -11,21 +11,22 @@
       ],
       "look": {
         "skin": "#eebd98",
-        "shirt": "#9fcf94",
+        "shirt": "#7fae86",
         "pants": "#9fcf94",
-        "shoes": "#8a5a3c",
+        "shoes": "#2b2b38",
         "hair": "#dcae7a",
         "hair_style": "bob",
         "eye": "#6b6a1e",
         "cheek": "#ffaaaa",
         "ears": "#9fcf94",
         "clip": "#e0404a",
-        "apron": "#ffffff",
         "tail": "#9a6a48",
-        "socks": "#ffffff",
-        "plush": "#9a6a48",
+        "socks": "#2b3550",
         "scale": 0.95,
-        "turtle": "#9fcf94"
+        "outfit": "blazer",
+        "skirt": "#4b4d47",
+        "inner": "#ffffff",
+        "ribbon": "#d8303c"
       }
     },
     "zzebi": {
@@ -111,6 +112,22 @@
         "beochi": {
           "do": "bounce",
           "face": "happy"
+        }
+      }
+    },
+    {
+      "text": "특히 버찌랑 쩨비들은 서로 너무너무 좋아함.",
+      "shot": "medium",
+      "actors": {
+        "beochi": {
+          "do": "dance",
+          "face": "happy",
+          "look": "front"
+        },
+        "zzebi": {
+          "do": "jump",
+          "face": "happy",
+          "look": "front"
         }
       }
     },
