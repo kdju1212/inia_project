@@ -444,7 +444,8 @@ def empty(name: str, loc: tuple[float, float, float], parent: bpy.types.Object |
 DEFAULT_LOOK = {"skin": "#e8b38c", "shirt": "#f2b134", "pants": "#3a3f4b", "shoes": "#ffffff",
                 "hair": "#3b2a1f", "hat": None, "cheek": None, "scale": 1.0, "inner": None,
                 "hair_style": "short", "ears": None, "clip": None, "apron": None, "tail": None, "socks": None,
-                "plush": None, "eye": "#151515", "turtle": None}
+                "plush": None, "eye": "#151515", "turtle": None, "hair2": None, "scarf": None, "overalls": None}
+SHADOW_COLOR = "#0f1016"
 
 
 PROPS = ("cheese", "flower", "gift")
@@ -556,11 +557,18 @@ class Character:
 
     def __init__(self, name: str, look: dict, pos: tuple[float, float]):
         lk = {**DEFAULT_LOOK, **(look or {})}
+        self.shadow = lk.get("body") == "shadow"
+        if self.shadow:  # 새까만 그림자: 몸 전체를 한 색으로, 장식은 없이, 눈만 빛난다
+            lk.update(skin=SHADOW_COLOR, shirt=SHADOW_COLOR, pants=SHADOW_COLOR, shoes=SHADOW_COLOR,
+                      hair=SHADOW_COLOR if lk.get("hair") else None,
+                      hat=SHADOW_COLOR if lk.get("hat") else None, cheek=None, inner=None, apron=None,
+                      outfit=None, hair2=None, scarf=None, overalls=None, eye_style="dot", body="person")
         self.name = name
         self.seed = sum(ord(c) for c in name)
         self.root = empty(f"{name}_root", (pos[0], pos[1], 0.0))
         s = float(lk["scale"])
         self.root.scale = (s, s, s)
+        self.base_scale = s
         # 넘어질 때 발끝을 축으로 돌도록 한 단계 더 둔다
         self.tilt = empty(f"{name}_tilt", (0, 0, 0), self.root)
         self.plush = lk.get("body") == "plush"  # 인형 몸 (통통한 몸통, 짧은 팔다리, 동물 귀, 큰 꼬리, 리본)
@@ -570,6 +578,8 @@ class Character:
         else:
             self._person_body(name, lk)
         self.neck = empty(f"{name}_neck", (0, 0, 0.5 if self.plush else 0.95), self.torso)
+        if lk.get("scarf") and not self.plush:
+            self._scarf(name, lk["scarf"])
         self.head = empty(f"{name}_head", (0, 0, 0.0), self.neck)
         if STYLE == "avatar":
             if self.plush:
@@ -586,7 +596,10 @@ class Character:
                     self._asset_hair(name, lk["hair"], asset)
                 else:
                     {"bob": self._bob_hair, "slick": self._slick_hair, "ponytail": self._tail_hair,
-                     "pigtails": self._tail_hair}.get(style, self._spiky_hair)(name, lk)
+                     "pigtails": self._tail_hair, "messy": self._messy_hair}.get(style, self._spiky_hair)(name, lk)
+                if lk.get("hair2"):  # 앞머리 한쪽 브릿지
+                    for az, ln in ((-0.4, 0.9), (-0.52, 0.8)):
+                        self._lay(name, az, 0.95, ln, 0.34, lk["hair2"], sweep=0.04, out=0.03, curl=0.0, kink=False)
         else:
             box(f"{name}_headmesh", (0.98, 0.9, 0.9), (0, 0, 0.5), lk["skin"], self.head, 0.18)
             if lk.get("hair"):
@@ -640,8 +653,11 @@ class Character:
                         planes[expr] = pl
                     self.eye_sets.append(planes)
                 else:
-                    self.eyes.append(cyl(f"{name}_eye{side}", 0.07, 0.03, (0, 0, 0), lk["eye"], pivot, rough=0.3,
-                                         rot=(math.pi / 2, 0, 0), scale=(1.0, 1.75, 1.0), verts=20))
+                    eye = cyl(f"{name}_eye{side}", 0.07, 0.03, (0, 0, 0), lk["eye"], pivot, rough=0.3,
+                              rot=(math.pi / 2, 0, 0), scale=(1.0, 1.75, 1.0), verts=20)
+                    if self.shadow:  # 그림자 눈: 하얗게 빛나는 눈
+                        eye.data.materials[0] = mat(lk["eye"] if lk["eye"] != "#151515" else "#f4f1ff", 0.3, 6.0)
+                    self.eyes.append(eye)
                 self.eye_pivots.append(pivot)
                 brow = empty(f"{name}_browp{side}", (x, fy - 0.004, 0.76), self.head)
                 if drawn and self.plush:  # 인형은 눈썹 없이
@@ -732,6 +748,28 @@ class Character:
         if not hasattr(self, "eye_sets"):
             self.eye_sets = []
         self.down = False  # 넘어져 있는지
+        if lk.get("no_shadow"):
+            self._drop_shadow()
+
+    def _drop_shadow(self) -> None:
+        """땅에 그림자를 드리우지 않게: 이 캐릭터 재료만 따로 복사해서 그림자를 끈다."""
+        copies: dict[str, bpy.types.Material] = {}
+        stack = [self.root]
+        while stack:
+            obj = stack.pop()
+            stack.extend(obj.children)
+            if hasattr(obj, "visible_shadow"):
+                obj.visible_shadow = False
+            data = getattr(obj, "data", None)
+            for i, m in enumerate(getattr(data, "materials", None) or []):
+                if m is None:
+                    continue
+                if m.name not in copies:
+                    c = m.copy()
+                    if hasattr(c, "shadow_method"):
+                        c.shadow_method = "NONE"
+                    copies[m.name] = c
+                data.materials[i] = copies[m.name]
 
     def front(self, x: float, z: float) -> tuple[float, tuple[float, float, float]]:
         """머리 앞면에서 (x, z) 자리의 y와, 그 자리에 붙일 판의 회전(곡면을 따라). 판은 rot 안에서 -Y를 본다."""
@@ -766,7 +804,7 @@ class Character:
         self.legs = []
         for side, x in (("L", -0.24), ("R", 0.24)):
             pivot = empty(f"{name}_leg{side}", (x, 0, 0), self.hip)
-            box(f"{name}_legmesh{side}", (0.44, 0.46, 0.82), (0, 0, -0.43), lk["pants"], pivot, 0.05)
+            box(f"{name}_legmesh{side}", (0.44, 0.46, 0.82), (0, 0, -0.43), lk.get("overalls") or lk["pants"], pivot, 0.05)
             box(f"{name}_shoe{side}", (0.46, 0.52, 0.14), (0, -0.02, -0.83), lk["shoes"], pivot, 0.05)
             if lk.get("socks"):
                 box(f"{name}_sock{side}", (0.5, 0.5, 0.36), (0, 0, -0.6), lk["socks"], pivot, 0.08)
@@ -785,6 +823,8 @@ class Character:
         if lk.get("apron"):
             box(f"{name}_apron", (0.66, 0.04, 0.95), (0, -0.28, 0.2), lk["apron"], self.torso, 0.03)
             box(f"{name}_apronstrap", (0.66, 0.04, 0.08), (0, -0.28, 0.72), lk["apron"], self.torso, 0.02)
+        if lk.get("overalls"):
+            self._overalls(name, lk["overalls"])
         if lk.get("turtle"):
             cyl(f"{name}_turtle", 0.36, 0.22, (0, 0, 1.0), lk["turtle"], self.torso, bevel=0.06)
         if lk.get("plush"):
@@ -806,6 +846,31 @@ class Character:
             box(f"{name}_armmesh{side}", (0.34, 0.38, 0.88), (0, 0, -0.42), lk["shirt"], pivot, 0.06)
             box(f"{name}_hand{side}", (0.32, 0.34, 0.2), (0, 0, -0.9), lk["skin"], pivot, 0.06)
             self.arms.append(pivot)
+
+    def _overalls(self, name: str, color: str) -> None:
+        """멜빵바지: 허리, 가슴판, 어깨 멜빵, 단추, 주머니."""
+        dark = shade(color, 0.8)
+        box(f"{name}_ovwaist", (1.03, 0.55, 0.3), (0, 0, 0.13), color, self.torso, 0.05)
+        box(f"{name}_ovbib", (0.56, 0.04, 0.42), (0, -0.272, 0.42), color, self.torso, 0.03)
+        box(f"{name}_ovpocket", (0.26, 0.02, 0.16), (0, -0.296, 0.42), dark, self.torso, 0.02)
+        for side, x in (("L", -0.22), ("R", 0.22)):
+            box(f"{name}_ovstrap{side}", (0.11, 0.04, 0.38), (x, -0.272, 0.78), color, self.torso, 0.015)
+            box(f"{name}_ovstrapb{side}", (0.11, 0.54, 0.05), (x, 0, 0.965), color, self.torso, 0.015)
+            box(f"{name}_ovback{side}", (0.11, 0.04, 0.6), (x, 0.272, 0.68), color, self.torso, 0.015)
+            box(f"{name}_ovbtn{side}", (0.07, 0.03, 0.07), (x, -0.3, 0.6), "#e8c35a", self.torso, 0.02, 0.3)
+
+    def _scarf(self, name: str, color: str) -> None:
+        """끝이 해진 긴 목도리: 목에 두른 고리, 앞으로 늘어진 끝, 뒤로 날리는 끝."""
+        dark = shade(color, 0.78)
+        cyl(f"{name}_scarf", 0.44, 0.24, (0, 0, 0.98), color, self.torso, bevel=0.08, scale=(1.08, 0.86, 1.0))
+        cyl(f"{name}_scarfband", 0.445, 0.05, (0, 0, 1.03), dark, self.torso, bevel=0.02, scale=(1.08, 0.86, 1.0))
+        box(f"{name}_scarftail", (0.22, 0.07, 0.56), (0.24, -0.33, 0.66), color, self.torso, 0.03)
+        box(f"{name}_scarfstripe", (0.225, 0.075, 0.05), (0.24, -0.33, 0.46), dark, self.torso, 0.01)
+        for i, (dx, ln) in enumerate(((-0.07, 0.1), (0.0, 0.07), (0.07, 0.12))):  # 해진 끝 술 (꼬리 끝에 붙여서)
+            box(f"{name}_scarffringe{i}", (0.06, 0.06, ln + 0.03), (0.24 + dx, -0.33, 0.39 - ln / 2), dark, self.torso,
+                0.01)
+        back = box(f"{name}_scarfback", (0.18, 0.06, 0.55), (-0.2, 0.36, 0.78), color, self.torso, 0.03)
+        back.rotation_euler = (0.7, -0.15, 0)
 
     def _cardigan_body(self, name: str, lk: dict, tex: Path) -> None:
         """블록 몸 + 그린 옷: 니트 가디건(앞면 그림: 셔츠 깃·리본·단추·고무단), 고무단 소매, 주름치마, 무릎 양말."""
@@ -1143,6 +1208,26 @@ class Character:
             az = lean * (1.0 + i * 0.6)
             self._lay(name, az, 1.1, 0.58, 0.48, pick(), out=0.42, curl=0.0, kink=False)
 
+    def _messy_hair(self, name: str, lk: dict) -> None:
+        """헝클어진 머리: 덩어리마다 뻗는 방향이 제각각이고, 정수리와 옆이 부스스하게 뜬다."""
+        rnd = random.Random(self.seed + 11)
+        hair = lk["hair"]
+        pick = self._tones(hair, rnd)
+        self._shell(name, hair)
+        self._ring(name, rnd, pick, 8, -180, 180, (1.05, 1.3), (0.6, 0.78), (0.8, 0.95), (0.12, 0.24), 0.35, curl=0.25)
+        self._ring(name, rnd, pick, 9, 56, 304, (0.5, 0.75), (0.85, 1.0), (0.85, 0.95), (0.08, 0.16), 0.3, curl=0.2)
+        self._ring(name, rnd, pick, 6, 80, 280, (0.1, 0.3), (0.75, 0.9), (0.9, 0.95), (0.05, 0.1), 0.2, curl=0.1)
+        for i in range(5):  # 앞머리: 길이와 방향이 들쭉날쭉
+            az = -0.7 + (i + 0.5) * (1.4 / 5) + rnd.uniform(-0.05, 0.05)
+            self._lay(name, az, 0.98, rnd.uniform(0.55, 0.8), 0.6, pick(), sweep=rnd.uniform(-0.3, 0.3),
+                      out=rnd.uniform(0.03, 0.08), curl=0.0, kink=False)
+        for side in (-1, 1):
+            self._lay(name, side * 1.05, 0.62, 0.95, 0.6, pick(), sweep=side * 0.2, out=0.1, curl=0.1)
+        for i in range(4):  # 위로 뻗친 가시 몇 개 (제각각 방향)
+            az = rnd.uniform(-2.6, 2.6)
+            self._lay(name, az, rnd.uniform(1.1, 1.3), rnd.uniform(0.4, 0.52), 0.5, pick(),
+                      sweep=rnd.uniform(-0.5, 0.5), out=rnd.uniform(0.25, 0.38), curl=0.0, kink=False)
+
     def _slick_hair(self, name: str, lk: dict) -> None:
         """뒤로 빗어 넘긴 머리: 큰 덩어리가 이마에서 뒤로 눕고, 옆·뒤는 짧고 단정하게."""
         rnd = random.Random(self.seed)
@@ -1198,8 +1283,20 @@ class Character:
 # ---------- 세트 ----------
 
 
-def build_town(seed: int, palette: dict) -> None:
+TIME_RIG: dict = {}  # 낮/밤을 줄마다 바꿀 때 쓰는 것들 (build_town이 채운다)
+NIGHT_SKY = "#141c3a"
+
+
+def build_town(seed: int, palette: dict, night: bool = False, mixed: bool = False) -> None:
+    """night = 밤 장면이 있다. mixed = 낮과 밤이 섞여 있어서 줄마다 바꾼다 (set_time)."""
     rnd = random.Random(seed)
+    if night and not mixed:  # 밤만: 기본 색을 어둡고 푸르게
+        palette = {"ground": "#2f5a3c", "road": "#5d6270", "sky": NIGHT_SKY, **palette}
+    win_mat = None
+    if night:  # 창문은 한 재료를 같이 써서 낮(하늘색)과 밤(불빛)을 한 번에 바꾼다
+        win_mat = mat("#ffd27a", 0.5, 3.0).copy() if not mixed else mat("#9fd6ff", 0.2, 0.001).copy()
+        win_mat.name = "window_shared"
+    clouds = []
     bpy.ops.mesh.primitive_plane_add(size=120, location=(0, 0, 0))
     ground = bpy.context.active_object
     ground.data.materials.append(mat(palette.get("ground", "#7cc96b"), 0.9))
@@ -1214,8 +1311,10 @@ def build_town(seed: int, palette: dict) -> None:
         roof.scale = (1, 1, 1)
         box(f"door{i}", (0.9, 0.08, 1.6), (x + rnd.uniform(-0.8, 0.8), y - d / 2 - 0.02, 0.8), "#7a4b2a", bevel=0.04)
         for wx in (-w / 4, w / 4):
-            box(f"win{i}_{wx:.1f}", (0.8, 0.06, 0.8), (x + wx, y - d / 2 - 0.03, h * 0.62), "#9fd6ff", bevel=0.03,
-                rough=0.2)
+            win = box(f"win{i}_{wx:.1f}", (0.8, 0.06, 0.8), (x + wx, y - d / 2 - 0.03, h * 0.62), "#9fd6ff",
+                      bevel=0.03, rough=0.2)
+            if win_mat is not None:  # 불 켜지는 창문
+                win.data.materials[0] = win_mat
     for i in range(16):
         x = rnd.uniform(-26, 26)
         y = rnd.choice([rnd.uniform(-9, -5), rnd.uniform(13, 18)])
@@ -1244,13 +1343,13 @@ def build_town(seed: int, palette: dict) -> None:
             r = rnd.uniform(1.6, 2.6)
             blob(f"bigtree{i}", r, (rnd.uniform(-24, 24), rnd.uniform(14, 20), rnd.uniform(3.5, 5.5)),
                  rnd.choice(["#2f6f2a", "#3a7f34", "#2a5f26"]))
-    for i in range(10):
+    for i in range(0 if night and not mixed else 10):
         x = rnd.uniform(-20, 20)
         y = rnd.uniform(25, 40)
         z = rnd.uniform(9, 14)
         for j in range(3):
-            box(f"cloud{i}_{j}", (rnd.uniform(2, 3.5), 1.4, rnd.uniform(1, 1.6)), (x + j * 1.6, y, z + rnd.uniform(-0.3, 0.3)),
-                "#ffffff", bevel=0.4, rough=1.0)
+            clouds.append(box(f"cloud{i}_{j}", (rnd.uniform(2, 3.5), 1.4, rnd.uniform(1, 1.6)),
+                              (x + j * 1.6, y, z + rnd.uniform(-0.3, 0.3)), "#ffffff", bevel=0.4, rough=1.0))
     world = bpy.context.scene.world or bpy.data.worlds.new("World")
     bpy.context.scene.world = world
     world.use_nodes = True
@@ -1263,6 +1362,63 @@ def build_town(seed: int, palette: dict) -> None:
         sun.data.energy = 3.0
         sun.data.angle = math.radians(8)  # 그림자 가장자리를 부드럽게
     sun.rotation_euler = (math.radians(50), math.radians(10), math.radians(25))
+    if night:
+        TIME_RIG.update(bg=world.node_tree.nodes["Background"], sun=sun, clouds=clouds, win=win_mat, stars=[],
+                        day_sky=palette.get("sky", "#8fd3ff"), day_sun=(sun.data.energy, tuple(sun.rotation_euler)))
+        sun.data.energy = 1.4  # 달빛: 푸르고 약하게
+        sun.data.color = (0.62, 0.72, 1.0)
+        sun.rotation_euler = (math.radians(50), math.radians(-20), math.radians(-30))
+        moon = blob("moon", 2.4, (-7, 34, 17), "#fff6d8")
+        moon.data.materials[0] = mat("#fff6d8", 0.5, 4.0)
+        for poly in moon.data.polygons:
+            poly.use_smooth = True
+        for k in range(70):  # 별
+            star = box(f"star{k}", (0.12, 0.05, 0.12), (rnd.uniform(-30, 30), 40, rnd.uniform(9, 30)), "#ffffff", bevel=0)
+            star.data.materials[0] = mat("#ffffff", 0.5, rnd.uniform(2.0, 5.0))
+            TIME_RIG["stars"].append(star)
+        bpy.ops.object.light_add(type="AREA", location=(0, -6, 5))  # 캐릭터 얼굴이 보이게 은은한 앞빛
+        fill = bpy.context.active_object
+        fill.data.energy = 220
+        fill.data.size = 8
+        fill.data.color = (0.75, 0.8, 1.0)
+        fill.rotation_euler = (math.radians(60), 0, 0)
+        TIME_RIG.update(moon=moon, fill=fill)
+        if mixed:
+            TIME_RIG["night_sky"] = palette.get("night_sky", NIGHT_SKY)
+
+
+def set_time(frame: int, night: bool) -> None:
+    """이 프레임부터 낮/밤 (딱 끊기게 바뀐다)."""
+    r = TIME_RIG
+    bg, sun, fill = r["bg"], r["sun"], r["fill"]
+    bg.inputs["Color"].default_value = hex_rgba(r.get("night_sky", NIGHT_SKY) if night else r["day_sky"])
+    bg.inputs["Strength"].default_value = 1.6 if night else 0.9
+    bg.inputs["Color"].keyframe_insert("default_value", frame=frame)
+    bg.inputs["Strength"].keyframe_insert("default_value", frame=frame)
+    sun.data.energy = 1.4 if night else r["day_sun"][0]
+    sun.data.color = (0.62, 0.72, 1.0) if night else (1.0, 1.0, 1.0)
+    sun.rotation_euler = (math.radians(50), math.radians(-20), math.radians(-30)) if night else r["day_sun"][1]
+    sun.data.keyframe_insert("energy", frame=frame)
+    sun.data.keyframe_insert("color", frame=frame)
+    sun.keyframe_insert("rotation_euler", frame=frame)
+    fill.data.energy = 220 if night else 0.0
+    fill.data.keyframe_insert("energy", frame=frame)
+    for obj, on in [(r["moon"], night), *((s, night) for s in r["stars"]), *((c, not night) for c in r["clouds"])]:
+        obj.hide_render = not on
+        obj.keyframe_insert("hide_render", frame=frame)
+    bsdf = r["win"].node_tree.nodes["Principled BSDF"]
+    color = hex_rgba("#ffd27a" if night else "#9fd6ff")
+    bsdf.inputs["Base Color"].default_value = color
+    bsdf.inputs["Emission Color"].default_value = color
+    bsdf.inputs["Emission Strength"].default_value = 3.0 if night else 0.0
+    for key in ("Base Color", "Emission Color", "Emission Strength"):
+        bsdf.inputs[key].keyframe_insert("default_value", frame=frame)
+    for fc_owner in (bg.id_data, sun.data, sun, fill.data, r["win"].node_tree, r["moon"], *r["stars"], *r["clouds"]):
+        ad = getattr(fc_owner, "animation_data", None)
+        if ad and ad.action:
+            for fc in ad.action.fcurves:
+                for kp in fc.keyframe_points:
+                    kp.interpolation = "CONSTANT"
 
 
 KO_FONT = [Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"),
@@ -1794,6 +1950,18 @@ SHOTS = {
 }
 
 
+def show(ch: "Character", frame: int, on: bool) -> None:
+    """캐릭터를 이 프레임부터 보이게/안 보이게 (딱 끊기게)."""
+    s = ch.base_scale if on else 0.0
+    ch.root.scale = (s, s, s)
+    ch.root.keyframe_insert("scale", frame=frame)
+    for kp in ch.root.animation_data.action.fcurves.find("scale", index=0).keyframe_points:
+        kp.interpolation = "CONSTANT"
+    for idx in (1, 2):
+        for kp in ch.root.animation_data.action.fcurves.find("scale", index=idx).keyframe_points:
+            kp.interpolation = "CONSTANT"
+
+
 def place_camera(cam: bpy.types.Object, shot: str, focus: Vector, t: float, t_norm: float, frame: int,
                  shake: bool, seed: int) -> None:
     back, height, lens, look_h = SHOTS.get(shot, SHOTS["medium"])
@@ -1839,14 +2007,21 @@ def main(job_path: Path) -> None:
     if plan.get("place") == "plaza":
         build_plaza(int(plan.get("seed", 7)), plan.get("palette") or {}, str(plan.get("banner") or ""))
     else:
-        build_town(int(plan.get("seed", 7)), plan.get("palette") or {})
+        times = [plan.get("time") or "day", *(ln.get("time") for ln in plan["lines"] if ln.get("time"))]
+        build_town(int(plan.get("seed", 7)), plan.get("palette") or {}, "night" in times, len(set(times)) > 1)
     chars: dict[str, Character] = {}
     for name, spec in plan["characters"].items():
         chars[name] = Character(name, spec.get("look") or {}, tuple(spec.get("pos", [0, 0])))
+    hidden = {name: bool(spec.get("hidden")) for name, spec in plan["characters"].items()}
 
     # 컷은 딱 끊기게: 새 키프레임을 보간 없이 (블렌더 4/5 모두 같은 방법)
     bpy.context.preferences.edit.keyframe_new_interpolation_type = "CONSTANT"
     build_party(plan["lines"], timings, float(job["total"]), fps)
+    mixed = "night_sky" in TIME_RIG
+    night_now = plan.get("time") == "night"
+    toggles = {n for ln in plan["lines"] for n, a in (ln.get("actors") or {}).items() if a.get("hidden") is not None}
+    for name in toggles | {n for n, h in hidden.items() if h}:
+        show(chars[name], 0, not hidden[name])
     bpy.ops.object.camera_add()
     cam = bpy.context.active_object
     scene.camera = cam
@@ -1861,6 +2036,13 @@ def main(job_path: Path) -> None:
         acts = line.get("actors") or {}
         shake = bool(line.get("shake")) or line.get("sfx") in ("pop", "boing")
         targets = {n: (c.x, c.y) for n, c in chars.items()}
+        if mixed and (i == 0 or line.get("time")):
+            night_now = (line.get("time") or plan.get("time") or "day") == "night"
+            set_time(f0, night_now)
+        for name, act in acts.items():
+            if act.get("hidden") is not None and act["hidden"] != hidden[name]:
+                hidden[name] = bool(act["hidden"])
+                show(chars[name], f0, not hidden[name])
         for f in range(f0, f1):
             if f >= frame_end + 1:
                 break
