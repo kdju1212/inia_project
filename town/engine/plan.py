@@ -26,7 +26,7 @@ class Look(BaseModel):
     inner: str | None = None  # 재킷 안에 입은 셔츠 색 (있으면 앞이 열린 재킷 + 지퍼 + 깃)
     eye: str = "#151515"
     eye_style: Literal["anime", "bead", "dot"] | None = None  # 비우면 사람 = anime(그린 큰 눈), 인형 = bead(단추 눈)
-    hair_style: Literal["short", "spiky", "bob", "slick", "ponytail", "pigtails", "messy"] = "spiky"  # messy = 헝클어진 머리
+    hair_style: Literal["short", "spiky", "bob", "slick", "ponytail", "pigtails", "messy"] = "spiky"  # short = 옆 가르마 짧은 머리 (모델 파일), messy = 헝클어진 머리
     hair2: str | None = None  # 앞머리 한쪽 브릿지(두 가지 색 머리) 색
     scarf: str | None = None  # 목도리 색 (끝이 해진 긴 목도리)
     overalls: str | None = None  # 멜빵바지 색 (가슴판, 멜빵, 바지)
@@ -72,6 +72,7 @@ class Line(BaseModel):
     sfx: Sfx | None = None
     shake: bool = False  # 화면 흔들기 (pop, boing은 자동)
     party: bool = False  # 파티 장식 (꽃가루, 깃발 줄, 풍선)
+    voice: str | None = None  # 이 줄만 다른 목소리 (대사). 비우면 Plan.voice
     time: Literal["day", "night"] | None = None  # 이 줄부터 낮/밤 바꾸기 (비우면 앞 줄 그대로, 첫 줄은 Plan.time)
     caption: list[str] | None = None  # 자막을 직접 나눈 화면들 (없으면 자동으로 나눔). 목소리는 text를 읽는다
 
