@@ -176,8 +176,12 @@ jobs:
         run: |
           D="$RUNNER_TEMP/town"
           TITLE=$(python -c "import json,sys; print(json.load(open(sys.argv[1]))['title'])" "$D/summary.json")
+          # 영상을 만드는 사이 작업 설정(.github/workflows)이 바뀌면, 예전 커밋에는 꼬리표를 못 붙인다 (403).
+          # 그때는 기본 브랜치의 최신 커밋에 붙인다
           gh release create "town-${{ github.run_number }}" "$D/out.mp4" "$D/captions.srt" "$D/summary.json" \
-            --title "마을 이야기 ${{ github.run_number }}: $TITLE" --notes "plan: $PLAN" --target "$GITHUB_SHA"
+            --title "마을 이야기 ${{ github.run_number }}: $TITLE" --notes "plan: $PLAN" --target "$GITHUB_SHA" \
+          || gh release create "town-${{ github.run_number }}" "$D/out.mp4" "$D/captions.srt" "$D/summary.json" \
+            --title "마을 이야기 ${{ github.run_number }}: $TITLE" --notes "plan: $PLAN (made from $GITHUB_SHA)"
 
       - name: 웹 페이지 만들기
         env:
