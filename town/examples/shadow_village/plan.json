@@ -155,7 +155,7 @@
       ],
       "look": {
         "body": "shadow",
-        "hair_style": "messy",
+        "hair_style": "spiky",
         "scale": 2.0,
         "eye": "#ffd76a"
       },
@@ -419,7 +419,8 @@
       "caption": [
         "그림자도 없는 게",
         "일도 안 하냐?"
-      ]
+      ],
+      "voice": "ko-KR-HyunsuMultilingualNeural"
     },
     {
       "text": "그러던 어느 날 밤, 그림자들이 일을 멈춤.",
@@ -751,7 +752,7 @@
           "face": "happy"
         },
         "boy": {
-          "do": "jump",
+          "do": "wave",
           "face": "happy",
           "look": "front",
           "emote": "!"
@@ -761,7 +762,9 @@
       "caption": [
         "고맙다",
         "우리 마을 문지기"
-      ]
+      ],
+      "voice": "ko-KR-SunHiNeural"
     }
-  ]
+  ],
+  "rate": "+35%"
 }
