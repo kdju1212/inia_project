@@ -7,7 +7,8 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 Action = Literal["idle", "bounce", "jump", "wave", "shake", "nod", "yawn", "surprised", "float", "land", "walk",
-                 "run", "talk", "spin", "dance", "point", "laugh", "cry", "fall", "getup"]
+                 "run", "talk", "spin", "dance", "point", "laugh", "cry", "fall", "getup", "give", "hug", "wipe"]
+Prop = Literal["cheese", "flower", "gift"]
 Face = Literal["neutral", "happy", "sad", "angry", "surprised", "sleepy"]
 Emote = Literal["!", "?", "zzz", "..."]
 Shot = Literal["wide", "medium", "close"]
@@ -48,12 +49,13 @@ class CharacterSpec(BaseModel):
 class ActorAction(BaseModel):
     do: Action = "idle"
     height: float | None = Field(None, ge=0, le=10)  # float
-    to: tuple[float, float] | None = None  # walk, run
+    to: tuple[float, float] | None = None  # walk, run (give, hug는 있으면 먼저 다가간다)
     look: Literal["left", "right", "back", "front"] | None = None
     at: str | None = None  # 이 캐릭터 쪽을 본다
     face: Face | None = None  # 비우면 동작에 맞는 표정
     emote: Emote | None = None  # 머리 위에 톡 튀어나오는 기호
     turns: float | None = Field(None, ge=0.5, le=4)  # spin
+    hold: Prop | None = None  # 오른손에 드는 소품 (give = 내밀어 건네기)
 
 
 class Line(BaseModel):
@@ -63,6 +65,7 @@ class Line(BaseModel):
     actors: dict[str, ActorAction] = {}
     sfx: Sfx | None = None
     shake: bool = False  # 화면 흔들기 (pop, boing은 자동)
+    party: bool = False  # 파티 장식 (꽃가루, 깃발 줄, 풍선)
     caption: list[str] | None = None  # 자막을 직접 나눈 화면들 (없으면 자동으로 나눔). 목소리는 text를 읽는다
 
 

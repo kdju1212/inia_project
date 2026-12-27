@@ -447,6 +447,110 @@ DEFAULT_LOOK = {"skin": "#e8b38c", "shirt": "#f2b134", "pants": "#3a3f4b", "shoe
                 "plush": None, "eye": "#151515", "turtle": None}
 
 
+PROPS = ("cheese", "flower", "gift")
+
+
+def make_prop(name: str, kind: str, parent: bpy.types.Object, loc: tuple[float, float, float]) -> bpy.types.Object:
+    """손에 드는 소품. 손 자리의 빈 물체 아래에 만든다 (크기 0/1로 켜고 끈다)."""
+    root = empty(name, loc, parent)
+    if kind == "cheese":
+        box(f"{name}_block", (0.34, 0.24, 0.2), (0, -0.04, 0), "#ffd23f", root, 0.03, 0.5)
+        for i, (x, z) in enumerate(((-0.08, 0.03), (0.07, -0.04), (0.1, 0.05))):
+            blob(f"{name}_hole{i}", 0.035, (x, -0.165, z), "#e0a91f", root)
+        box(f"{name}_side", (0.02, 0.2, 0.16), (0.17, -0.04, 0), "#f6c22c", root, 0.01)
+    elif kind == "flower":
+        cyl(f"{name}_stem", 0.018, 0.42, (0, -0.04, 0.12), "#3f9a3a", root)
+        leaf = soft_blob(f"{name}_leaf", 1.0, (0.05, -0.04, 0.08), "#4caf50", root, scale=(0.06, 0.02, 0.03))
+        leaf.rotation_euler = (0, -0.6, 0)
+        for i in range(6):
+            a_ = i / 6 * 2 * math.pi
+            soft_blob(f"{name}_petal{i}", 1.0, (0.07 * math.cos(a_), -0.06, 0.36 + 0.07 * math.sin(a_)), "#ff8fb8", root,
+                      scale=(0.05, 0.02, 0.05))
+        soft_blob(f"{name}_center", 1.0, (0, -0.08, 0.36), "#ffd23f", root, scale=(0.04, 0.025, 0.04))
+    elif kind == "gift":
+        box(f"{name}_box", (0.3, 0.26, 0.26), (0, -0.06, 0.05), "#5aa9e6", root, 0.02)
+        box(f"{name}_band1", (0.06, 0.27, 0.27), (0, -0.06, 0.05), "#ff5c7a", root, 0.01)
+        box(f"{name}_band2", (0.31, 0.27, 0.06), (0, -0.06, 0.05), "#ff5c7a", root, 0.01)
+        for side, x in (("L", -0.06), ("R", 0.06)):
+            soft_blob(f"{name}_bow{side}", 1.0, (x, -0.06, 0.22), "#ff5c7a", root, scale=(0.06, 0.03, 0.045))
+    root.scale = (0, 0, 0)
+    return root
+
+
+def build_party(lines: list[dict], timings: list[dict], total: float, fps: int) -> None:
+    """파티 장식: 깃발 줄, 풍선, 떨어지는 꽃가루. party가 켜진 줄에만 보인다."""
+    if not any(l.get("party") for l in lines):
+        return
+    rnd = random.Random(11)
+    root = empty("party", (0, 0, 0))
+    colors = ["#ff5c7a", "#ffd23f", "#5aa9e6", "#7ed957", "#c08cff", "#ff9f43"]
+    # 깃발 줄: 두 기둥 사이에 처진 줄
+    for side, x in (("L", -4.2), ("R", 4.2)):
+        cyl(f"party_pole{side}", 0.06, 3.6, (x, 3.2, 1.8), "#f3e3c8", root)
+    n = 15
+    for i in range(n):
+        q = i / (n - 1)
+        x = -4.0 + 8.0 * q
+        z = 3.45 - 0.7 * (1 - (2 * q - 1) ** 2)
+        bpy.ops.mesh.primitive_cone_add(vertices=3, radius1=0.22, radius2=0.0, depth=0.02, location=(x, 3.2, z - 0.22),
+                                        rotation=(math.pi / 2, 0, math.pi))
+        flag = bpy.context.active_object
+        flag.name = f"party_flag{i}"
+        flag.scale = (1.0, 1.4, 1.0)
+        flag.data.materials.append(mat(colors[i % len(colors)], 0.5))
+        flag.parent = root
+    for i in range(n - 1):
+        q0, q1 = i / (n - 1), (i + 1) / (n - 1)
+        x0, x1 = -4.0 + 8.0 * q0, -4.0 + 8.0 * q1
+        z0 = 3.45 - 0.7 * (1 - (2 * q0 - 1) ** 2)
+        z1 = 3.45 - 0.7 * (1 - (2 * q1 - 1) ** 2)
+        seg = cyl(f"party_rope{i}", 0.012, math.hypot(x1 - x0, z1 - z0), ((x0 + x1) / 2, 3.2, (z0 + z1) / 2),
+                  "#ffffff", root)
+        seg.rotation_euler = (0, math.atan2(x1 - x0, z1 - z0), 0)
+    # 풍선 묶음 두 개
+    for side, bx in (("L", -3.4), ("R", 3.4)):
+        for k in range(4):
+            bz = 2.4 + 0.45 * k + rnd.uniform(-0.1, 0.1)
+            px = bx + rnd.uniform(-0.45, 0.45)
+            soft_blob(f"party_balloon{side}{k}", 1.0, (px, 2.6 + rnd.uniform(-0.3, 0.3), bz),
+                      colors[(k + (side == "R") * 2) % len(colors)], root, scale=(0.32, 0.32, 0.4))
+            cyl(f"party_string{side}{k}", 0.008, bz - 0.9, (px, 2.6, (bz + 0.9) / 2 - 0.4), "#ffffff", root)
+    root.scale = (0, 0, 0)
+    pieces = []
+    for i in range(120):
+        bpy.ops.mesh.primitive_plane_add(size=0.09, location=(0, 0, 0))
+        c = bpy.context.active_object
+        c.name = f"confetti{i}"
+        c.data.materials.append(mat(colors[i % len(colors)], 0.5, 0.2))
+        pieces.append((c, rnd.uniform(-4.5, 4.5), rnd.uniform(-2.5, 3.5), rnd.uniform(0, 5.5), rnd.uniform(0.7, 1.4),
+                       rnd.uniform(0, 6.28)))
+    for i, line in enumerate(lines):
+        on = 1.0 if line.get("party") else 0.0
+        start = timings[i]["start"]
+        end = timings[i + 1]["start"] if i + 1 < len(timings) else total
+        f0, f1 = round(start * fps), round(end * fps)
+        root.scale = (on, on, on)
+        root.keyframe_insert("scale", frame=f0)
+        for f in range(f0, f1, 1 if on else max(1, f1 - f0)):
+            sec = f / fps
+            for c, x, y, z0, speed, ph in pieces:
+                z = 5.5 - ((5.5 - z0) + speed * sec) % 5.5
+                c.location = (x + 0.15 * math.sin(sec * 2 + ph), y, z)
+                c.rotation_euler = (sec * 3 + ph, sec * 2.3 + ph, 0)
+                s = on
+                c.scale = (s, s, s)
+                c.keyframe_insert("location", frame=f)
+                c.keyframe_insert("rotation_euler", frame=f)
+                c.keyframe_insert("scale", frame=f)
+    # 켜고 끄는 건 딱 끊기게 (보간하면 앞 줄에서 미리 보인다)
+    for obj in [root, *(c for c, *_ in pieces)]:
+        ad = obj.animation_data
+        if ad and ad.action:
+            for fc in ad.action.fcurves:
+                for kp in fc.keyframe_points:
+                    kp.interpolation = "CONSTANT"
+
+
 class Character:
     """뿌리(root) → 엉덩이(hip) → 몸통, 다리 / 어깨 → 팔 / 목 → 머리(+얼굴). 앞은 -Y 방향."""
 
@@ -617,6 +721,10 @@ class Character:
             obj.rotation_euler = (math.radians(90), 0, 0)
             obj.scale = (0, 0, 0)
             self.emotes[key] = obj
+        # 오른손 소품 (평소엔 크기 0)
+        hand = self.arms[1]
+        hand_z = -0.34 if self.plush else -0.98
+        self.props = {k: make_prop(f"{name}_prop{k}", k, hand, (0, -0.1, hand_z)) for k in PROPS}
         # 상태 (줄이 바뀌어도 이어진다)
         self.x, self.y = float(pos[0]), float(pos[1])
         self.z = 0.0
@@ -1349,7 +1457,7 @@ FACES = {
 FACE_BY_ACTION = {
     "jump": "happy", "dance": "happy", "laugh": "happy", "wave": "happy", "bounce": "happy", "spin": "happy",
     "surprised": "surprised", "float": "surprised", "fall": "surprised", "shake": "sad", "cry": "sad",
-    "yawn": "sleepy", "run": "angry",
+    "yawn": "sleepy", "run": "angry", "give": "happy", "hug": "happy", "wipe": "happy",
 }
 DIRECTIONS = {"left": -0.9, "right": 0.9, "back": math.pi, "front": 0.0}
 
@@ -1507,6 +1615,48 @@ def pose(ch: "Character", action: dict, t: float, dur: float, frame: int, fps: i
         tilt = -math.pi / 2 * k
         arm_l_side, arm_r_side = -1.6, 1.6
         leg_l, leg_r = 0.3 * k, -0.2 * k
+    elif kind in ("give", "hug"):
+        # 있으면 먼저 다가간다 (앞 40%), 그다음 건네거나 꼭 안는다
+        tx, ty = action.get("to") or (ch.x, ch.y)
+        k = ease(min(p / 0.4, 1.0))
+        x, y = ch.x + (tx - ch.x) * k, ch.y + (ty - ch.y) * k
+        moving = 1.0 if (k < 1 and abs(tx - ch.x) + abs(ty - ch.y) > 0.01) else 0.0
+        if moving:
+            cycle = t * 2 * math.pi * 2.4
+            swing = 0.7 * math.sin(cycle)
+            leg_l, leg_r, arm_l = swing, -swing, -swing
+            z += 0.08 * abs(math.sin(cycle))
+            if not action.get("at"):
+                turn = math.atan2(tx - ch.x, -(ty - ch.y))
+        q = max(0.0, (p - 0.4) / 0.6) if action.get("to") else p
+        if kind == "give":
+            r = overshoot(min(q / 0.25, 1.0)) if q > 0 else 0.0
+            arm_r = -1.35 * r if not moving else -0.5
+            arm_r_side = 0.1
+            lean = 0.1 * r
+            talk = 0.4
+        else:
+            r = overshoot(min(q / 0.25, 1.0)) if q > 0 else 0.0
+            arm_l = arm_r = -1.25 * r if not moving else 0.0
+            arm_l_side, arm_r_side = 0.55 * r, -0.55 * r
+            lean = 0.14 * r
+            sway = 0.1 * math.sin(t * 2 * math.pi * 0.9) * r
+            z += 0.03 * abs(math.sin(t * 2 * math.pi * 1.2)) * r
+    elif kind == "wipe":
+        # 앞 절반: 손등으로 눈물 닦기, 뒤 절반: 팔 벌리고 활짝
+        if p < 0.5:
+            rub = math.sin(t * 2 * math.pi * 3)
+            arm_l, arm_r = -1.9, -1.9
+            arm_l_side, arm_r_side = 0.35 + 0.1 * rub, -0.35 - 0.1 * rub
+            head_tilt = 0.18
+            face = "sad"
+        else:
+            k = overshoot(min((p - 0.5) / 0.2, 1.0))
+            arm_l_side, arm_r_side = -1.6 * k, 1.6 * k
+            z += 0.25 * math.sin(min((p - 0.5) / 0.25, 1.0) * math.pi)
+            head_tilt = -0.15 * k
+            face = action.get("face") or "happy"
+            talk = 0.5
     elif kind == "getup":
         k = overshoot(p / 0.5)
         tilt = -math.pi / 2 * (1 - k)
@@ -1591,6 +1741,12 @@ def pose(ch: "Character", action: dict, t: float, dur: float, frame: int, fps: i
         open_ = 1.0 + 1.8 * talk * abs(math.sin(t * 2 * math.pi * 3.3))
         ch.mouth.scale = (mouth_x, 1.0, mouth_z * open_)
 
+    held = action.get("hold")
+    for key, obj in ch.props.items():
+        s = 1.0 if key == held else 0.0
+        obj.scale = (s, s, s)
+        obj.keyframe_insert("scale", frame=frame)
+
     emote = action.get("emote")
     for key, obj in ch.emotes.items():
         if key == emote:
@@ -1611,9 +1767,9 @@ def settle(ch: "Character", action: dict, targets: dict[str, tuple[float, float]
     """줄이 끝날 때 상태를 확정한다."""
     kind = action.get("do", "idle")
     ch.face = facing(ch, action, targets)
-    if kind in ("walk", "run"):
+    if kind in ("walk", "run") or (kind in ("give", "hug") and action.get("to")):
         tx, ty = action.get("to", [ch.x, ch.y])
-        if abs(tx - ch.x) + abs(ty - ch.y) > 0.01:
+        if abs(tx - ch.x) + abs(ty - ch.y) > 0.01 and not action.get("at"):
             ch.face = math.atan2(tx - ch.x, -(ty - ch.y))
         ch.x, ch.y = float(tx), float(ty)
     elif kind == "float":
@@ -1690,6 +1846,7 @@ def main(job_path: Path) -> None:
 
     # 컷은 딱 끊기게: 새 키프레임을 보간 없이 (블렌더 4/5 모두 같은 방법)
     bpy.context.preferences.edit.keyframe_new_interpolation_type = "CONSTANT"
+    build_party(plan["lines"], timings, float(job["total"]), fps)
     bpy.ops.object.camera_add()
     cam = bpy.context.active_object
     scene.camera = cam
