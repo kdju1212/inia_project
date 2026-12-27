@@ -380,7 +380,9 @@ def shade(color: str, k: float) -> str:
 STYLE = "avatar"  # main()에서 plan의 style로 바꾼다
 EYES_DIR: Path | None = None  # prepare 단계가 그린 눈 그림 폴더 (work/eyes/<캐릭터>/<표정>.png)
 EYE_EXPRS = ("neutral", "happy", "sad", "angry", "surprised", "sleepy", "closed")
-EYE_W, EYE_H = 0.31, 0.38  # 그린 눈 판 크기 (머리 지름 1.04)
+EYE_W, EYE_H = 0.31, 0.37
+MOUTHS = ("cat", "open", "sad")
+MOUTH_SIZE = (0.15, 0.094, 1.0)  # 그린 눈 판 크기 (머리 지름 1.04)
 
 
 def eye_mat(path: Path) -> bpy.types.Material:
@@ -496,7 +498,7 @@ class Character:
             self.eye_sets: list[dict[str, bpy.types.Object]] = []
             r = 0.52
             eye_dir = EYES_DIR / name if EYES_DIR is not None else None
-            drawn = eye_dir is not None and all((eye_dir / f"{e}.png").exists() for e in EYE_EXPRS)
+            drawn = eye_dir is not None and all((eye_dir / f"{e}{sfx}.png").exists() for e in EYE_EXPRS for sfx in ("", "_R"))
             for side, x in (("L", -0.19), ("R", 0.19)):
                 fy = -math.sqrt(r * r - x * x) - 0.004
                 pivot = empty(f"{name}_eyep{side}", (x, fy, 0.56), self.head)
@@ -509,9 +511,9 @@ class Character:
                         bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0, 0), rotation=(math.pi / 2, 0, 0))
                         pl = bpy.context.active_object
                         pl.name = f"{name}_eye{side}_{expr}"
-                        pl.data.materials.append(eye_mat(eye_dir / f"{expr}.png"))
+                        pl.data.materials.append(eye_mat(eye_dir / (f"{expr}_R.png" if side == "R" else f"{expr}.png")))
                         pl.parent = pivot
-                        pl.scale = (EYE_W * (1 if side == "L" else -1), EYE_H, 1.0)  # 오른쪽 눈은 좌우로 뒤집는다
+                        pl.scale = (EYE_W, EYE_H, 1.0)
                         planes[expr] = pl
                     self.eye_sets.append(planes)
                 else:
@@ -541,7 +543,19 @@ class Character:
                 for side, x in (("L", -0.32), ("R", 0.32)):
                     box(f"{name}_cheek{side}", (0.13, 0.02, 0.06), (x, -math.sqrt(r * r - x * x) - 0.003, 0.4),
                         lk["cheek"], self.head, 0.02)
-            if drawn:  # 큰 눈에 맞춰 작고 낮은 입
+            self.mouth_set: dict[str, bpy.types.Object] = {}
+            if drawn and all((eye_dir / f"mouth_{k}.png").exists() for k in MOUTHS):
+                # 그린 입: 고양이 입(ω) / 벌린 입 / 슬픈 입 중 하나만 보인다
+                self.mouth = empty(f"{name}_mouth", (0, -r - 0.012, 0.25), self.head)
+                for k in MOUTHS:
+                    bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0, 0), rotation=(math.pi / 2, 0, 0))
+                    pl = bpy.context.active_object
+                    pl.name = f"{name}_mouth_{k}"
+                    pl.data.materials.append(eye_mat(eye_dir / f"mouth_{k}.png"))
+                    pl.parent = self.mouth
+                    pl.scale = MOUTH_SIZE if k == "cat" else (0.0, 0.0, 1.0)
+                    self.mouth_set[k] = pl
+            elif drawn:
                 self.mouth = box(f"{name}_mouth", (0.09, 0.03, 0.022), (0, -r - 0.004, 0.25), "#8a3a40", self.head, 0.011,
                                  0.4)
             else:
@@ -1305,7 +1319,8 @@ def pose(ch: "Character", action: dict, t: float, dur: float, frame: int, fps: i
         stretch = 1 + 0.08 * k
         face = "sleepy"
         talk = 0.0
-        ch.mouth.scale = (1.0, 1.0, 1.0 + 5.0 * k)
+        if not getattr(ch, "mouth_set", None):
+            ch.mouth.scale = (1.0, 1.0, 1.0 + 5.0 * k)
     elif kind == "surprised":
         k = overshoot(p / 0.18)
         arm_l_side, arm_r_side = -1.4 * k, 1.4 * k
@@ -1374,7 +1389,8 @@ def pose(ch: "Character", action: dict, t: float, dur: float, frame: int, fps: i
         z += 0.04 * abs(shake)
         arm_l, arm_r = -0.5, -0.5
         arm_l_side, arm_r_side = 0.35, -0.35
-        ch.mouth.scale = (1.6, 1.0, 2.4 + 0.8 * abs(shake))
+        if not getattr(ch, "mouth_set", None):
+            ch.mouth.scale = (1.6, 1.0, 2.4 + 0.8 * abs(shake))
     elif kind == "cry":
         sob = math.sin(t * 2 * math.pi * 4)
         head_tilt = 0.25
@@ -1447,8 +1463,7 @@ def pose(ch: "Character", action: dict, t: float, dur: float, frame: int, fps: i
         for planes in ch.eye_sets:
             for key, pl in planes.items():
                 on = 1.0 if key == expr else 0.0
-                flip = -1.0 if "_eyeR_" in pl.name else 1.0
-                pl.scale = (EYE_W * on * flip, EYE_H * on, 1.0)
+                pl.scale = (EYE_W * on, EYE_H * on, 1.0)
                 pl.keyframe_insert("scale", frame=frame)
     else:
         for i, pivot in enumerate(ch.eye_pivots):
@@ -1457,7 +1472,18 @@ def pose(ch: "Character", action: dict, t: float, dur: float, frame: int, fps: i
     for i, brow in enumerate(ch.brows):
         brow.rotation_euler = (0, -brow_in if i == 0 else brow_in, 0)
         brow.location.z = (0.63 if ch.eye_sets else 0.76) + brow_up + (0.04 if eye_z > 1.2 else 0.0)
-    if kind not in ("yawn", "laugh"):
+    if getattr(ch, "mouth_set", None):
+        talking = talk * abs(math.sin(t * 2 * math.pi * 3.3)) > 0.45
+        if kind in ("yawn", "laugh") or face == "surprised" or talking:
+            mk = "open"
+        elif face in ("sad", "angry"):
+            mk = "sad"
+        else:
+            mk = "cat"
+        for k, pl in ch.mouth_set.items():
+            pl.scale = MOUTH_SIZE if k == mk else (0.0, 0.0, 1.0)
+            pl.keyframe_insert("scale", frame=frame)
+    elif kind not in ("yawn", "laugh"):
         open_ = 1.0 + 1.8 * talk * abs(math.sin(t * 2 * math.pi * 3.3))
         ch.mouth.scale = (mouth_x, 1.0, mouth_z * open_)
 

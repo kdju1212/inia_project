@@ -82,61 +82,88 @@ def _sparkle(d: ImageDraw.ImageDraw, cx: float, cy: float, r: float, color=(255,
 
 
 def _open_eye(eye: tuple[int, int, int], lid_drop: float = 0.0, lid_tilt: float = 0.0, iris_scale: float = 1.0,
-              iris_down: float = 0.0) -> Image.Image:
-    """뜬 눈: 동그란 눈동자가 윗눈썹 선 바로 아래 꽉 차고, 흰자는 양옆에만 조금. 아랫선은 없다.
+              iris_down: float = 0.0, mirror: bool = False) -> Image.Image:
+    """크고 동그란 눈: 흰자 없이 눈동자가 눈 전체. 위는 진하고 아래는 연한 노랑, 위쪽만 굵은 테두리.
 
-    lid_drop = 윗눈꺼풀이 내려온 정도(0~1), lid_tilt = 안쪽(+)/바깥쪽(-) 끝을 올린 정도.
+    lid_drop = 윗눈꺼풀이 내려와 위를 가린 정도(0~1), lid_tilt = 안쪽(+)/바깥쪽(-) 끝을 올린 정도.
     """
     s = SS
     w, h = W * s, H * s
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    left, right = 0.14 * w, 0.88 * w
-    top, bottom = 0.2 * h + lid_drop * 0.45 * h, 0.9 * h
-    outer_y = top + 0.1 * h + lid_tilt * 0.1 * h  # 바깥 끝(왼쪽)
-    inner_y = top + 0.14 * h - lid_tilt * 0.1 * h  # 안쪽 끝(오른쪽, 코 쪽)
-    upper = _bezier((left, outer_y), (0.48 * w, top - 0.1 * h * (1 - lid_drop)), (right, inner_y))
-    lower = _bezier((right, inner_y), (0.52 * w, bottom + 0.1 * h), (left, outer_y))
-    mask = Image.new("L", (w, h), 0)
-    ImageDraw.Draw(mask).polygon(upper + lower, fill=255)
-    mask = mask.filter(ImageFilter.GaussianBlur(0.004 * h))
-    img.paste(Image.new("RGBA", (w, h), (250, 247, 250, 255)), (0, 0), mask)
-    # 눈동자: 거의 동그랗고, 위가 윗선 밑으로 들어간다
-    iw, ih = 0.6 * w * iris_scale, 0.62 * h * iris_scale
-    cx, cy = 0.51 * w, max(top, 0.2 * h) + 0.36 * h + iris_down * h
-    x0, y0, x1, y1 = cx - iw / 2, cy - ih / 2, cx + iw / 2, cy + ih / 2
-    rich = tuple(min(255, round(c * 1.35 + 18)) for c in eye)
-    dark, light = _mix(rich, (20, 8, 14), 0.62), _mix(rich, (255, 236, 220), 0.45)
-    iris = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    idraw = ImageDraw.Draw(iris)
-    steps = 48
-    for i in range(steps):  # 위는 어둡고 아래로 갈수록 밝아진다
+    cx, cy = 0.5 * w, 0.54 * h
+    rx, ry = 0.38 * w * iris_scale, 0.4 * h * iris_scale
+    x0, y0, x1, y1 = cx - rx, cy - ry, cx + rx, cy + ry
+    dark = _mix(eye, (30, 34, 6), 0.35)
+    mid = tuple(min(255, round(c * 1.6 + 40)) for c in eye)
+    pale = _mix(mid, (255, 252, 200), 0.6)
+    body = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    bd = ImageDraw.Draw(body)
+    steps = 60
+    for i in range(steps):  # 위 진한 색 → 가운데 → 아래 연한 노랑
         t = i / (steps - 1)
-        col = _mix(dark, rich, min(1.0, t * 1.8)) if t < 0.55 else _mix(rich, light, (t - 0.55) / 0.45)
-        idraw.ellipse((x0, y0 + ih * 0.5 * t, x1, y1), fill=col + (255,))
-    idraw.ellipse((x0, y0, x1, y1), outline=_mix(dark, (0, 0, 0), 0.3) + (255,), width=int(0.018 * w))
-    pw, ph = iw * 0.22, ih * 0.26  # 동공은 작고, 까맣지 않고 짙은 눈동자 색
-    idraw.ellipse((cx - pw, cy - ph * 1.05, cx + pw, cy + ph * 0.75), fill=_mix(dark, (0, 0, 0), 0.35) + (235,))
-    _sparkle(idraw, cx, cy - ih * 0.05, iw * 0.2)
-    idraw.ellipse((x0 + iw * 0.12, y0 + ih * 0.2, x0 + iw * 0.3, y0 + ih * 0.38), fill=(255, 255, 255, 240))
-    idraw.ellipse((x1 - iw * 0.28, y1 - ih * 0.3, x1 - iw * 0.16, y1 - ih * 0.18), fill=(255, 255, 255, 200))
-    img.paste(iris, (0, 0), Image.composite(iris.split()[3], Image.new("L", (w, h), 0), mask))
-    # 윗선 그늘을 눈동자 위에 살짝
-    shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    _thick(ImageDraw.Draw(shadow), [(x, y + 0.04 * h) for x, y in upper], 0.09 * h, (40, 16, 30, 90), taper=False)
-    shadow = shadow.filter(ImageFilter.GaussianBlur(0.02 * h))
-    img.paste(shadow, (0, 0), Image.composite(shadow.split()[3], Image.new("L", (w, h), 0), mask))
+        col = _mix(dark, mid, min(1.0, t / 0.5)) if t < 0.5 else _mix(mid, pale, (t - 0.5) / 0.5)
+        bd.ellipse((x0, y0 + 2 * ry * 0.55 * t, x1, y1), fill=col + (255,))
+    # 동공: 가운데보다 살짝 위, 진한 눈동자 색 동그라미
+    pr = rx * 0.42
+    bd.ellipse((cx - pr, cy - pr * 1.15 - ry * 0.08, cx + pr, cy + pr * 1.0 - ry * 0.08), fill=_mix(dark, (20, 24, 4), 0.4) + (255,))
+    # 반짝이: 큰 하얀 타원(왼쪽 위) + 작은 점(오른쪽 아래)
+    bd.ellipse((cx - rx * 0.62, cy - ry * 0.66, cx - rx * 0.06, cy - ry * 0.12), fill=(255, 255, 255, 255))
+    bd.ellipse((cx + rx * 0.3, cy + ry * 0.3, cx + rx * 0.5, cy + ry * 0.5), fill=(255, 255, 255, 230))
+    # 테두리: 얇은 진한 선 한 바퀴
+    ow = int(0.024 * w)
+    bd.ellipse((x0 - ow / 2, y0 - ow / 2, x1 + ow / 2, y1 + ow / 2), outline=_mix(dark, (40, 26, 20), 0.6) + (255,),
+               width=ow)
+    # 눈꺼풀: lid_drop만큼 위를 가린다 (기울기 포함)
+    lid_y = y0 + 2 * ry * lid_drop
+    outer, inner = lid_y + lid_tilt * 0.12 * h, lid_y - lid_tilt * 0.12 * h  # 바깥 끝은 그림 왼쪽
+    if mirror:  # 오른쪽 눈: 바깥 끝이 그림 오른쪽
+        outer, inner = inner, outer
+    if lid_drop > 0 or lid_tilt:
+        cover = [(0, 0), (w, 0), (w, inner), (0, outer)]
+        ImageDraw.Draw(body).polygon(cover, fill=(0, 0, 0, 0))
+    img.alpha_composite(body)
     d = ImageDraw.Draw(img)
-    # 윗선: 가운데가 조금 굵고, 바깥 끝은 살짝 위로 올라간 날개
-    _thick(d, upper, 0.05 * h, LASH)
-    ox, oy = upper[0]
-    _thick(d, _bezier((ox + 0.06 * w, oy - 0.01 * h), (ox - 0.02 * w, oy - 0.01 * h), (ox - 0.07 * w, oy - 0.06 * h), 60),
-           0.035 * h, LASH)
-    # 아래쪽은 아주 옅은 선만 (바깥쪽 절반)
-    _thick(d, lower[70:], 0.012 * h, (110, 70, 80, 110))
+    # 위쪽 굵은 갈색 선: 눈 윗부분을 따라 (눈꺼풀이 내려오면 그 선을 따라)
+    if lid_drop > 0 or lid_tilt:
+        top_line = [(x0 - 0.02 * w + (x1 - x0 + 0.04 * w) * t, outer + (inner - outer) * t) for t in (i / 120 for i in range(121))]
+    else:
+        top_line = [(cx + (rx + 0.01 * w) * math.cos(a), cy + (ry + 0.01 * h) * math.sin(a))
+                    for a in (math.pi * (1.08 + 0.84 * i / 120) for i in range(121))]
+    _thick(d, top_line, 0.07 * h, (70, 44, 30, 255))
+    _flick(d, top_line, mirror, 0.04 * h, (70, 44, 30, 255))
     return img.resize((W, H), Image.LANCZOS)
 
 
-def _arc_eye(happy: bool) -> Image.Image:
+def _flick(d: ImageDraw.ImageDraw, line: list[tuple[float, float]], mirror: bool, width: float, color) -> None:
+    """눈꼬리 속눈썹 하나 (왼쪽 눈은 그림 왼쪽 끝, 오른쪽 눈은 오른쪽 끝)."""
+    w, h = W * SS, H * SS
+    sx = -1 if mirror else 1
+    ox, oy = line[-1] if mirror else line[0]
+    _thick(d, _bezier((ox + sx * 0.05 * w, oy + 0.01 * h), (ox - sx * 0.02 * w, oy), (ox - sx * 0.06 * w, oy - 0.07 * h), 60),
+           width, color)
+
+
+def draw_mouth(kind: str) -> Image.Image:
+    """입: cat = 고양이 입(ω), open = 말할 때 살짝 벌린 입, sad = 작은 ㅅ 모양."""
+    s = SS
+    w, h = 256 * s, 160 * s
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    line = (70, 40, 34, 255)
+    if kind == "cat":
+        left = _bezier((0.2 * w, 0.35 * h), (0.32 * w, 0.85 * h), (0.5 * w, 0.4 * h), 80)
+        right = _bezier((0.5 * w, 0.4 * h), (0.68 * w, 0.85 * h), (0.8 * w, 0.35 * h), 80)
+        _thick(d, left + right, 0.09 * h, line, taper=False)
+    elif kind == "open":
+        d.chord((0.3 * w, 0.05 * h, 0.7 * w, 0.95 * h), 0, 180, fill=(150, 50, 60, 255), outline=line, width=int(0.06 * h))
+        d.chord((0.38 * w, 0.5 * h, 0.62 * w, 0.92 * h), 0, 180, fill=(235, 120, 130, 255))
+        d.line((0.3 * w, 0.5 * h, 0.7 * w, 0.5 * h), fill=line, width=int(0.07 * h))
+    else:
+        _thick(d, _bezier((0.32 * w, 0.7 * h), (0.5 * w, 0.25 * h), (0.68 * w, 0.7 * h), 80), 0.08 * h, line, taper=False)
+    return img.resize((256, 160), Image.LANCZOS)
+
+
+def _arc_eye(happy: bool, mirror: bool = False) -> Image.Image:
     """감은 눈: happy = 위로 볼록한 ^ 모양 웃는 눈, 아니면 아래로 볼록한 깜빡임 선."""
     s = SS
     w, h = W * s, H * s
@@ -147,9 +174,7 @@ def _arc_eye(happy: bool) -> Image.Image:
     else:
         pts = _bezier((0.14 * w, 0.56 * h), (0.5 * w, 0.74 * h), (0.88 * w, 0.54 * h))
     _thick(d, pts, 0.085 * h, LASH)
-    ox, oy = pts[0]
-    _thick(d, _bezier((ox + 0.03 * w, oy), (ox - 0.05 * w, oy + 0.0), (ox - 0.09 * w, oy - 0.07 * h), 60), 0.045 * h,
-           LASH)
+    _flick(d, pts, mirror, 0.045 * h, LASH)
     return img.resize((W, H), Image.LANCZOS)
 
 
@@ -170,29 +195,29 @@ def _bead_eye(eye: tuple[int, int, int], squash: float = 1.0, half: bool = False
     return img.resize((W, H), Image.LANCZOS)
 
 
-def draw(expression: str, eye_color: str, style: str = "anime") -> Image.Image:
+def draw(expression: str, eye_color: str, style: str = "anime", mirror: bool = False) -> Image.Image:
     eye = _rgb(eye_color)
     if eye == (21, 21, 21) or sum(eye) < 90:  # 거의 까만 눈은 짙은 갈색으로 (빛이 보이게)
         eye = (78, 46, 36)
     if style == "bead":
         if expression == "happy":
-            return _arc_eye(True)
+            return _arc_eye(True, mirror)
         if expression == "closed":
-            return _arc_eye(False)
+            return _arc_eye(False, mirror)
         return _bead_eye(eye, squash={"surprised": 1.12, "sad": 0.92}.get(expression, 1.0),
                          half=expression in ("sleepy", "angry"))
     if expression == "happy":
-        return _arc_eye(True)
+        return _arc_eye(True, mirror)
     if expression == "closed":
-        return _arc_eye(False)
+        return _arc_eye(False, mirror)
     params = {
         "neutral": {},
-        "sad": {"lid_drop": 0.1, "lid_tilt": 0.7, "iris_down": 0.02},
-        "angry": {"lid_drop": 0.18, "lid_tilt": -0.8},
-        "surprised": {"iris_scale": 0.8, "lid_drop": -0.12},
-        "sleepy": {"lid_drop": 0.55},
+        "sad": {"lid_drop": 0.08, "lid_tilt": 0.6},
+        "angry": {"lid_drop": 0.18, "lid_tilt": -0.7},
+        "surprised": {"iris_scale": 0.9},
+        "sleepy": {"lid_drop": 0.5},
     }[expression]
-    return _open_eye(eye, **params)
+    return _open_eye(eye, mirror=mirror, **params)
 
 
 def draw_blush(color: str) -> Image.Image:
@@ -207,13 +232,16 @@ def draw_blush(color: str) -> Image.Image:
 
 
 def write_eye_set(out_dir: Path, eye_color: str, style: str = "anime", cheek: str | None = None) -> list[Path]:
-    """표정마다 왼쪽 눈 PNG를 만든다 (오른쪽은 블렌더에서 좌우로 뒤집는다)."""
+    """표정마다 왼쪽 눈(<표정>.png)과 오른쪽 눈(<표정>_R.png), 볼터치, 입 그림을 만든다."""
     out_dir.mkdir(parents=True, exist_ok=True)
     paths = []
     for expr in EXPRESSIONS:
         path = out_dir / f"{expr}.png"
         draw(expr, eye_color, style).save(path)
+        draw(expr, eye_color, style, mirror=True).save(out_dir / f"{expr}_R.png")  # 오른쪽 눈 (반짝이는 같은 쪽)
         paths.append(path)
     if cheek:
         draw_blush(cheek).save(out_dir / "blush.png")
+    for kind in ("cat", "open", "sad"):
+        draw_mouth(kind).save(out_dir / f"mouth_{kind}.png")
     return paths
