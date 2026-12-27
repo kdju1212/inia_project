@@ -380,7 +380,7 @@ def shade(color: str, k: float) -> str:
 STYLE = "avatar"  # main()에서 plan의 style로 바꾼다
 EYES_DIR: Path | None = None  # prepare 단계가 그린 눈 그림 폴더 (work/eyes/<캐릭터>/<표정>.png)
 EYE_EXPRS = ("neutral", "happy", "sad", "angry", "surprised", "sleepy", "closed")
-EYE_W, EYE_H = 0.31, 0.37
+EYE_W, EYE_H = 0.24, 0.29
 MOUTHS = ("cat", "open", "sad")
 MOUTH_SIZE = (0.15, 0.094, 1.0)  # 그린 눈 판 크기 (머리 지름 1.04)
 
