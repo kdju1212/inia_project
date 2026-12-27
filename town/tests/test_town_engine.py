@@ -132,3 +132,12 @@ def test_story_pages_split_into_two_rows() -> None:
     assert len(pages) == 2 and pages[0][0] == 0.0 and abs(pages[-1][1] - 4.0) < 1e-9
     assert all("\\N" in t for _, _, t in pages)
     assert all(len(t.replace("\\N", " ")) <= 22 for _, _, t in pages)
+
+
+def test_eye_set_has_every_expression(tmp_path: Path) -> None:
+    from town.engine.faces import EXPRESSIONS, write_eye_set
+
+    for style in ("anime", "bead"):
+        paths = write_eye_set(tmp_path / style, "#6b6a1e", style, cheek="#ffaaaa")
+        assert [p.stem for p in paths] == list(EXPRESSIONS)
+        assert (tmp_path / style / "blush.png").exists()

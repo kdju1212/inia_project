@@ -378,6 +378,42 @@ def shade(color: str, k: float) -> str:
 
 
 STYLE = "avatar"  # main()에서 plan의 style로 바꾼다
+EYES_DIR: Path | None = None  # prepare 단계가 그린 눈 그림 폴더 (work/eyes/<캐릭터>/<표정>.png)
+EYE_EXPRS = ("neutral", "happy", "sad", "angry", "surprised", "sleepy", "closed")
+EYE_W, EYE_H = 0.33, 0.41  # 그린 눈 판 크기 (머리 지름 1.04)
+
+
+def eye_mat(path: Path) -> bpy.types.Material:
+    """눈 그림 한 장: 투명한 곳은 비치고, 살짝 스스로 빛나서 그늘에서도 또렷하게."""
+    key = f"eye-{path}"
+    if key in _MATS:
+        return _MATS[key]
+    m = bpy.data.materials.new(key)
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(str(path), check_existing=True)
+    tex.extension = "CLIP"
+    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
+    bsdf.inputs["Roughness"].default_value = 0.45
+    for key_in in ("Specular IOR Level", "Specular"):
+        if key_in in bsdf.inputs:
+            bsdf.inputs[key_in].default_value = 0.2
+            break
+    emit = "Emission Color" if "Emission Color" in bsdf.inputs else "Emission"
+    nt.links.new(tex.outputs["Color"], bsdf.inputs[emit])
+    bsdf.inputs["Emission Strength"].default_value = 0.35
+    if hasattr(m, "blend_method"):
+        m.blend_method = "BLEND"
+    if hasattr(m, "shadow_method"):
+        m.shadow_method = "NONE"
+    if hasattr(m, "surface_render_method"):
+        m.surface_render_method = "BLENDED"
+    m.use_backface_culling = False
+    _MATS[key] = m
+    return m
 
 def empty(name: str, loc: tuple[float, float, float], parent: bpy.types.Object | None = None) -> bpy.types.Object:
     obj = bpy.data.objects.new(name, None)
@@ -457,21 +493,58 @@ class Character:
         if STYLE == "avatar":
             # 그려 넣은 듯한 얼굴: 세로로 긴 까만 눈, 굵은 눈썹, 가는 입
             self.eye_pivots, self.eyes, self.brows = [], [], []
+            self.eye_sets: list[dict[str, bpy.types.Object]] = []
             r = 0.52
+            eye_dir = EYES_DIR / name if EYES_DIR is not None else None
+            drawn = eye_dir is not None and all((eye_dir / f"{e}.png").exists() for e in EYE_EXPRS)
             for side, x in (("L", -0.19), ("R", 0.19)):
                 fy = -math.sqrt(r * r - x * x) - 0.004
                 pivot = empty(f"{name}_eyep{side}", (x, fy, 0.56), self.head)
-                self.eyes.append(cyl(f"{name}_eye{side}", 0.07, 0.03, (0, 0, 0), lk["eye"], pivot, rough=0.3,
-                                     rot=(math.pi / 2, 0, 0), scale=(1.0, 1.75, 1.0), verts=20))
+                if drawn:
+                    # 그린 애니메이션 눈: 표정마다 판 하나, 지금 표정만 보인다. 머리 곡면을 따라 살짝 돈다
+                    pivot.location = (x * 1.08, fy - 0.01, 0.5)
+                    pivot.rotation_euler = (0, 0, math.asin(x / r))
+                    planes = {}
+                    for expr in EYE_EXPRS:
+                        bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0, 0), rotation=(math.pi / 2, 0, 0))
+                        pl = bpy.context.active_object
+                        pl.name = f"{name}_eye{side}_{expr}"
+                        pl.data.materials.append(eye_mat(eye_dir / f"{expr}.png"))
+                        pl.parent = pivot
+                        pl.scale = (EYE_W * (1 if side == "L" else -1), EYE_H, 1.0)  # 오른쪽 눈은 좌우로 뒤집는다
+                        planes[expr] = pl
+                    self.eye_sets.append(planes)
+                else:
+                    self.eyes.append(cyl(f"{name}_eye{side}", 0.07, 0.03, (0, 0, 0), lk["eye"], pivot, rough=0.3,
+                                         rot=(math.pi / 2, 0, 0), scale=(1.0, 1.75, 1.0), verts=20))
                 self.eye_pivots.append(pivot)
                 brow = empty(f"{name}_browp{side}", (x, fy - 0.004, 0.76), self.head)
-                box(f"{name}_brow{side}", (0.21, 0.03, 0.055), (0, 0, 0), "#141414", brow, 0.012, 0.5)
+                if drawn:  # 가늘고 짧은 눈썹, 머리색을 어둡게
+                    box(f"{name}_brow{side}", (0.15, 0.02, 0.026), (0, 0, 0), shade(lk.get("hair") or lk["skin"], 0.55),
+                        brow, 0.01, 0.6)
+                else:
+                    box(f"{name}_brow{side}", (0.21, 0.03, 0.055), (0, 0, 0), "#141414", brow, 0.012, 0.5)
                 self.brows.append(brow)
-            if lk.get("cheek"):
+            if lk.get("cheek") and drawn and (eye_dir / "blush.png").exists():
+                for side, x in (("L", -0.33), ("R", 0.33)):
+                    bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0, 0), rotation=(math.pi / 2, 0, 0))
+                    pl = bpy.context.active_object
+                    pl.name = f"{name}_cheek{side}"
+                    pl.data.materials.append(eye_mat(eye_dir / "blush.png"))
+                    pl.parent = self.head
+                    pl.location = (x, -math.sqrt(r * r - x * x) - 0.012, 0.33)
+                    pl.rotation_euler = (math.pi / 2, 0, math.asin(x / r))
+                    pl.scale = (0.24, 0.15, 1.0)
+            elif lk.get("cheek"):
                 for side, x in (("L", -0.32), ("R", 0.32)):
                     box(f"{name}_cheek{side}", (0.13, 0.02, 0.06), (x, -math.sqrt(r * r - x * x) - 0.003, 0.4),
                         lk["cheek"], self.head, 0.02)
-            self.mouth = box(f"{name}_mouth", (0.17, 0.03, 0.028), (0, -r - 0.004, 0.3), "#2a1c1c", self.head, 0.01, 0.4)
+            if drawn:  # 큰 눈에 맞춰 작고 낮은 입
+                self.mouth = box(f"{name}_mouth", (0.1, 0.03, 0.024), (0, -r - 0.004, 0.24), "#6a2a30", self.head, 0.011,
+                                 0.4)
+            else:
+                self.mouth = box(f"{name}_mouth", (0.17, 0.03, 0.028), (0, -r - 0.004, 0.3), "#2a1c1c", self.head, 0.01,
+                                 0.4)
             if self.plush:  # 볼록한 입 주변 앞으로
                 self.mouth.location = (0, -0.585, 0.26)
         else:
@@ -510,6 +583,8 @@ class Character:
         self.x, self.y = float(pos[0]), float(pos[1])
         self.z = 0.0
         self.face = 0.0  # 몸 방향 (라디안, 0 = 카메라 쪽)
+        if not hasattr(self, "eye_sets"):
+            self.eye_sets = []
         self.down = False  # 넘어져 있는지
 
     def _person_body(self, name: str, lk: dict) -> None:
@@ -1365,9 +1440,18 @@ def pose(ch: "Character", action: dict, t: float, dur: float, frame: int, fps: i
 
     eye_z, eye_up, brow_in, brow_up, (mouth_x, mouth_z) = FACES.get(face, FACES["neutral"])
     blink = 0.1 if (sec + w * 0.37) % 3.3 < 0.11 and eye_z > 0.5 else 1.0
-    for i, pivot in enumerate(ch.eye_pivots):
-        pivot.scale = (1.0 + 0.15 * (eye_z > 1.2), 1.0, eye_z * blink)
-        pivot.location.z = 0.56 + eye_up
+    if ch.eye_sets:
+        expr = "closed" if blink < 1.0 else (face if face in EYE_EXPRS else "neutral")
+        for planes in ch.eye_sets:
+            for key, pl in planes.items():
+                on = 1.0 if key == expr else 0.0
+                flip = -1.0 if "_eyeR_" in pl.name else 1.0
+                pl.scale = (EYE_W * on * flip, EYE_H * on, 1.0)
+                pl.keyframe_insert("scale", frame=frame)
+    else:
+        for i, pivot in enumerate(ch.eye_pivots):
+            pivot.scale = (1.0 + 0.15 * (eye_z > 1.2), 1.0, eye_z * blink)
+            pivot.location.z = 0.56 + eye_up
     for i, brow in enumerate(ch.brows):
         brow.rotation_euler = (0, -brow_in if i == 0 else brow_in, 0)
         brow.location.z = 0.76 + brow_up + (0.04 if eye_z > 1.2 else 0.0)
@@ -1453,9 +1537,11 @@ def place_camera(cam: bpy.types.Object, shot: str, focus: Vector, t: float, t_no
 
 def main(job_path: Path) -> None:
     job = json.loads(job_path.read_text(encoding="utf-8"))
-    global ENERGY, STYLE
+    global ENERGY, STYLE, EYES_DIR
     ENERGY = float(job["plan"].get("energy", 0.5))
     STYLE = str(job["plan"].get("style", "avatar"))
+    eyes = Path(job.get("eyes_dir") or job_path.parent / "eyes")
+    EYES_DIR = eyes if eyes.is_dir() else None
     plan, timings = job["plan"], job["lines"]
     fps = int(job.get("fps", 30))
     scene = bpy.context.scene
