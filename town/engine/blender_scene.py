@@ -8,7 +8,7 @@ job.json (town/engine/render.py가 만든다):
      "out": "/abs/path/video.mp4", "frame_end": null}
 
 캐릭터는 이 프로젝트에서 새로 만든 블록 캐릭터다 (다른 게임의 아바타·아이템은 쓰지 않는다).
-블렌더의 bpy만 쓰고 외부 파일은 읽지 않는다 (job.json 제외).
+블렌더의 bpy만 쓴다. 읽는 파일은 job.json, town/assets, 시스템 한글 폰트(현수막 글자)뿐이다.
 """
 
 from __future__ import annotations
@@ -962,6 +962,140 @@ def build_town(seed: int, palette: dict) -> None:
     sun.rotation_euler = (math.radians(50), math.radians(10), math.radians(25))
 
 
+KO_FONT = [Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"),
+           Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc")]
+
+
+def label(name: str, text: str, loc: tuple[float, float, float], size: float, color: str,
+          emit: float = 0.0) -> bpy.types.Object | None:
+    """앞(-Y)을 보는 글자. 한글 폰트가 없으면 건너뛴다."""
+    font = next((p for p in KO_FONT if p.exists()), None)
+    if font is None or not text:
+        return None
+    bpy.ops.object.text_add(location=loc, rotation=(math.radians(90), 0, 0))
+    obj = bpy.context.active_object
+    obj.name = name
+    obj.data.body = text
+    obj.data.font = bpy.data.fonts.load(str(font), check_existing=True)
+    obj.data.size = size
+    obj.data.extrude = 0.01
+    obj.data.align_x = "CENTER"
+    obj.data.align_y = "CENTER"
+    obj.data.materials.append(mat(color, 0.7, emit))
+    return obj
+
+
+def banner(name: str, x: float, y: float, top: float, text: str, cloth: str, trim: str, w: float = 0.9,
+           h: float = 2.6) -> None:
+    """세로 현수막: 천 + 테두리 + 글자 한 자씩 세로로."""
+    box(f"{name}_rod", (w + 0.25, 0.08, 0.08), (x, y, top + 0.05), "#3a2a2a", bevel=0.02)
+    box(f"{name}_trim", (w + 0.08, 0.05, h + 0.08), (x, y + 0.03, top - h / 2), trim, bevel=0.01, rough=0.9)
+    box(f"{name}_cloth", (w, 0.06, h), (x, y, top - h / 2), cloth, bevel=0.01, rough=0.95)
+    chars = [c for c in text if not c.isspace()][:3]
+    step = h / (len(chars) + 1) if chars else 0
+    for k, c in enumerate(chars):
+        label(f"{name}_t{k}", c, (x, y - 0.05, top - step * (k + 1)), w * 1.05, trim)
+
+
+def gable_house(name: str, x: float, y: float, w: float, d: float, h: float, wall: str, roof: str, beam: str,
+                face: float, rnd: random.Random) -> None:
+    """뾰족 지붕 집. face는 정면이 보는 방향(라디안, 0 = -Y)."""
+    root = empty(f"{name}_root", (x, y, 0))
+    root.rotation_euler = (0, 0, face)
+    box(f"{name}_wall", (w, d, h), (0, 0, h / 2), wall, parent=root, bevel=0.05, rough=0.95)
+    pitch = math.radians(38)
+    half = w / 2 + 0.25
+    slope = half / math.cos(pitch)
+    for side in (-1, 1):
+        r = box(f"{name}_roof{side}", (slope, d + 0.5, 0.18),
+                (side * half / 2, 0, h + math.tan(pitch) * half / 2), roof, parent=root, bevel=0.03, rough=0.9)
+        r.rotation_euler = (0, -side * pitch, 0)
+    # 앞쪽 박공 벽(세모)은 작은 상자를 쌓아 채운다
+    rows = 5
+    for k in range(rows):
+        frac = 1 - (k + 0.5) / rows
+        box(f"{name}_gab{k}", (w * frac, 0.1, math.tan(pitch) * half / rows),
+            (0, -d / 2 + 0.05, h + math.tan(pitch) * half * (k + 0.5) / rows), wall, parent=root, bevel=0.0,
+            rough=0.95)
+    for bx in (-w / 2 + 0.08, w / 2 - 0.08):
+        box(f"{name}_post{bx:.1f}", (0.14, 0.08, h), (bx, -d / 2 - 0.02, h / 2), beam, parent=root, bevel=0.0)
+    box(f"{name}_mid", (w, 0.08, 0.14), (0, -d / 2 - 0.02, h * 0.55), beam, parent=root, bevel=0.0)
+    for k, wx in enumerate((-w / 4, w / 4)):
+        box(f"{name}_win{k}", (0.7, 0.05, 0.9), (wx, -d / 2 - 0.04, h * 0.75), "#ffcf7a", parent=root, bevel=0.02)
+    box(f"{name}_door", (0.8, 0.06, 1.5), (rnd.uniform(-0.3, 0.3), -d / 2 - 0.04, 0.75), beam, parent=root,
+        bevel=0.03)
+
+
+def street_lamp(name: str, x: float, y: float, h: float = 3.4, light: bool = False) -> None:
+    cyl(f"{name}_pole", 0.07, h, (x, y, h / 2), "#2c2326", verts=12)
+    box(f"{name}_arm", (0.5, 0.06, 0.06), (x, y, h - 0.05), "#2c2326", bevel=0.0)
+    box(f"{name}_cap", (0.42, 0.42, 0.12), (x, y, h + 0.28), "#2c2326", bevel=0.03)
+    lamp = box(f"{name}_glass", (0.32, 0.32, 0.42), (x, y, h + 0.02), "#ffd890", bevel=0.03)
+    lamp.data.materials.clear()
+    lamp.data.materials.append(mat("#ffc870", 0.5, 1.6))
+    if light:
+        bpy.ops.object.light_add(type="POINT", location=(x, y - 0.3, h))
+        pt = bpy.context.active_object
+        pt.data.energy = 120
+        pt.data.color = (1.0, 0.78, 0.5)
+        pt.data.shadow_soft_size = 0.6
+
+
+def build_plaza(seed: int, palette: dict, text: str) -> None:
+    """현수막 광장: 자줏빛 바닥, 양옆 뾰족 지붕 집과 세로 현수막, 가로등, 끝에 돔 건물. 따뜻한 저녁빛."""
+    rnd = random.Random(seed)
+    cloth, trim = palette.get("banner", "#6e2438"), palette.get("banner_text", "#f3e3c8")
+    bpy.ops.mesh.primitive_plane_add(size=160, location=(0, 0, 0))
+    ground = bpy.context.active_object
+    ground.data.materials.append(mat(palette.get("ground", "#7a4650"), 0.95))
+    box("carpet", (5.2, 60, 0.03), (0, 22, 0.015), palette.get("road", "#5e2c3a"), bevel=0, rough=0.95)
+    for i in range(40):  # 돌바닥 줄눈
+        box(f"tile{i}", (14, 0.05, 0.035), (0, -6 + i * 1.2, 0.018), "#6a3a44", bevel=0, rough=0.95)
+    walls = ["#efe0c4", "#e8d3b4", "#f2e6d0", "#e2c9a6"]
+    roofs = ["#3d3540", "#4a3a44", "#353042"]
+    for side in (-1, 1):
+        for i in range(7):
+            y = 3.5 + i * 4.2
+            x = side * (6.2 + rnd.uniform(-0.2, 0.4))
+            gable_house(f"h{side}_{i}", x, y, 3.8, 3.4, rnd.uniform(3.4, 4.4), rnd.choice(walls), rnd.choice(roofs),
+                        "#4a3436", -side * math.radians(90), rnd)
+            banner(f"b{side}_{i}", side * 4.1, y - 1.2, 4.4, text, cloth, trim)
+            street_lamp(f"l{side}_{i}", side * 3.4, y + 1.0, light=(i < 2))
+    # 끝의 돔 건물
+    hy = 34
+    box("hall", (22, 6, 8), (0, hy, 4), "#e9dcc2", bevel=0.1, rough=0.95)
+    box("hall_top", (23, 6.4, 0.6), (0, hy, 8.3), "#d8c8aa", bevel=0.08)
+    for k in range(13):
+        cyl(f"col{k}", 0.38, 7.2, (-9 + k * 1.5, hy - 3.4, 3.6), "#f4ead6", verts=16)
+    for k in range(4):
+        box(f"step{k}", (12 - k, 1.2, 0.3), (0, hy - 4.6 + k * 0.4, 0.15 + k * 0.3), "#d8c8aa", bevel=0.03)
+    cyl("drum", 6.5, 3.0, (0, hy + 1, 10), "#cfc2aa", verts=48)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=6.3, location=(0, hy + 1, 11.4))
+    dome = bpy.context.active_object
+    dome.name = "dome"
+    dome.scale = (1, 1, 0.8)
+    _finish(dome, (0, hy + 1, 11.4), palette.get("dome", "#8e93a3"), None, 0.0, 0.8)
+    for k in range(6):
+        banner(f"hb{k}", -7.5 + k * 3, hy - 3.9, 7.4, text, cloth, trim, w=1.3, h=4.2)
+    world = bpy.context.scene.world or bpy.data.worlds.new("World")
+    bpy.context.scene.world = world
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = hex_rgba(palette.get("sky", "#c9a9b6"))
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.75
+    bpy.ops.object.light_add(type="SUN", location=(5, -8, 12))
+    sun = bpy.context.active_object
+    sun.data.energy = 2.6
+    sun.data.color = (1.0, 0.84, 0.66)
+    sun.data.angle = math.radians(12)
+    sun.rotation_euler = (math.radians(55), math.radians(-15), math.radians(-20))
+    bpy.ops.object.light_add(type="AREA", location=(0, -6, 5))
+    fill = bpy.context.active_object
+    fill.data.energy = 250
+    fill.data.size = 8
+    fill.data.color = (1.0, 0.88, 0.85)
+    fill.rotation_euler = (math.radians(70), 0, 0)
+
+
 # ---------- 애니메이션 ----------
 
 
@@ -1328,7 +1462,10 @@ def main(job_path: Path) -> None:
     for obj in list(scene.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
 
-    build_town(int(plan.get("seed", 7)), plan.get("palette") or {})
+    if plan.get("place") == "plaza":
+        build_plaza(int(plan.get("seed", 7)), plan.get("palette") or {}, str(plan.get("banner") or ""))
+    else:
+        build_town(int(plan.get("seed", 7)), plan.get("palette") or {})
     chars: dict[str, Character] = {}
     for name, spec in plan["characters"].items():
         chars[name] = Character(name, spec.get("look") or {}, tuple(spec.get("pos", [0, 0])))

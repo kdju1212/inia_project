@@ -123,3 +123,12 @@ def test_captions_default_on_and_can_be_turned_off() -> None:
     base = {"title": "t", "characters": {"a": {}}, "lines": [{"text": "안녕"}]}
     assert Plan.model_validate(base).captions is True
     assert Plan.model_validate({**base, "captions": False}).captions is False
+
+
+def test_story_pages_split_into_two_rows() -> None:
+    from town.engine.render import story_pages
+
+    pages = story_pages("하루에 백 번씩 챙김 받은 사람들, 결국 이장님 피해서 숨어 버림.", 0.0, 4.0)
+    assert len(pages) == 2 and pages[0][0] == 0.0 and abs(pages[-1][1] - 4.0) < 1e-9
+    assert all("\\N" in t for _, _, t in pages)
+    assert all(len(t.replace("\\N", " ")) <= 22 for _, _, t in pages)
