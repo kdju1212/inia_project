@@ -34,8 +34,8 @@ def test_walk_needs_target() -> None:
 def test_line_timings_add_gaps() -> None:
     timings, total = line_timings([2.0, 1.0])
     assert timings[0] == {"start": 0.3, "end": 2.3}
-    assert timings[1]["start"] == pytest.approx(2.55)
-    assert total == pytest.approx(2.55 + 1.0 + 0.8)
+    assert timings[1]["start"] == pytest.approx(2.6)
+    assert total == pytest.approx(2.6 + 1.0 + 0.8)
 
 
 def test_caption_chunks_cover_the_line() -> None:
@@ -170,3 +170,31 @@ def test_mayor_sub_captions_fit():
     plan = Plan.model_validate(json.loads(Path("town/examples/mayor_sub/plan.json").read_text(encoding="utf-8")))
     for line in plan.lines:
         assert line.caption and all(len(p) <= 15 for p in line.caption)
+
+
+def test_bgm_is_mixed_under_voice(tmp_path):
+    import subprocess
+
+    from town.engine.render import MUSIC_DIR, mix_audio
+
+    voice = tmp_path / "v.wav"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=f=300:d=1", str(voice)], check=True)
+    out = mix_audio([voice], [{"start": 0.3, "end": 1.3}], [], 3.0, tmp_path, MUSIC_DIR / "happy_vibes.mp3", 0.16)
+    from town.engine.tts import audio_seconds
+
+    assert abs(audio_seconds(out) - 3.0) < 0.1
+
+
+def test_tighten_voice_cuts_silence(tmp_path):
+    import subprocess
+
+    from town.engine.render import tighten_voice
+    from town.engine.tts import audio_seconds
+
+    src = tmp_path / "line.wav"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                    "anullsrc=r=44100:cl=mono:d=0.6[a];sine=f=400:d=1[b];anullsrc=r=44100:cl=mono:d=1.2[c];"
+                    "sine=f=500:d=1[d];anullsrc=r=44100:cl=mono:d=0.7[e];[a][b][c][d][e]concat=n=5:v=0:a=1",
+                    str(src)], check=True)
+    out, dur = tighten_voice(src)
+    assert 2.2 < dur < 2.6  # 1 + 1초 소리 + 줄인 쉼, 앞뒤 빈 소리는 거의 없음

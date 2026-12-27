@@ -27,8 +27,9 @@ logger = logging.getLogger("town.render")
 TOWN_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = TOWN_DIR.parent
 BLENDER_SCRIPT = Path(__file__).resolve().parent / "blender_scene.py"
+MUSIC_DIR = Path(__file__).resolve().parents[1] / "assets" / "music"
 LEAD_IN = 0.3  # 첫 줄 전 여유
-GAP = 0.25  # 줄 사이 쉼
+GAP = 0.3  # 줄 사이 쉼 (음성 앞뒤 빈 소리는 잘라 낸 뒤)
 TAIL = 0.8  # 끝 여유
 FPS = 30
 CAPTION_WORDS = 2  # 자막 한 번에 보여 줄 어절 수
@@ -209,7 +210,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 
 def mix_audio(voice_files: list[Path], timings: list[dict], sfx: list[tuple[float, str]], total: float,
-              work: Path) -> Path:
+              work: Path, bgm: Path | None = None, bgm_volume: float = 0.16) -> Path:
     inputs: list[str] = []
     parts: list[str] = []
     labels: list[str] = []
@@ -228,9 +229,36 @@ def mix_audio(voice_files: list[Path], timings: list[dict], sfx: list[tuple[floa
         parts.append(f"[{n + j}:a]adelay={ms}|{ms},volume=0.7[s{j}]")
         labels.append(f"[s{j}]")
     out = work / "audio.wav"
-    graph = ";".join(parts) + f";{''.join(labels)}amix=inputs={len(labels)}:normalize=0,apad,atrim=0:{total}[out]"
+    graph = ";".join(parts) + f";{''.join(labels)}amix=inputs={len(labels)}:normalize=0,apad,atrim=0:{total}"
+    if bgm is not None and bgm.exists():
+        # 배경음: 영상 길이만큼 반복, 말할 때는 자동으로 작아지고(사이드체인), 끝에서 서서히 줄어든다
+        k = len(labels)
+        inputs += ["-stream_loop", "-1", "-i", str(bgm)]
+        fade = max(0.0, total - 1.5)
+        graph += (f",asplit=2[fg][key];[{k}:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:{total},"
+                  f"volume={bgm_volume},afade=t=in:d=0.6,afade=t=out:st={fade:.2f}:d=1.5[bg];"
+                  f"[bg][key]sidechaincompress=threshold=0.02:ratio=5:attack=30:release=400[duck];"
+                  f"[fg][duck]amix=inputs=2:normalize=0,atrim=0:{total}[out]")
+    else:
+        graph += "[out]"
     run(["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", graph, "-map", "[out]", str(out)])
     return out
+
+
+VOICE_PAUSE = 0.32  # 한 줄 안에서 문장 사이 쉼은 이만큼까지만
+
+
+def tighten_voice(path: Path) -> tuple[Path, float]:
+    """음성 앞뒤의 빈 소리를 잘라 내고, 문장 사이 긴 쉼을 VOICE_PAUSE로 줄인다 (줄 사이 텀이 길어지지 않게)."""
+    out = path.with_suffix(".tight.wav")
+    trim = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03"
+    graph = (f"{trim},silenceremove=stop_periods=-1:stop_duration={VOICE_PAUSE}:stop_threshold=-45dB,"
+             f"areverse,{trim.replace('0.03', '0.06')},areverse")
+    run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-af", graph, "-ar", "44100", str(out)])
+    dur = tts.audio_seconds(out)
+    if dur < 0.3:  # 잘못 잘렸으면 원래 것을 쓴다
+        return path, tts.audio_seconds(path)
+    return out, dur
 
 
 def find_blender() -> str:
@@ -266,7 +294,10 @@ def prepare(plan_path: Path, out_dir: Path, preview: bool = False, engine: str =
     voice_files, durations = [], []
     for i, line in enumerate(plan.lines, start=1):
         path = work / f"line{i:02d}.mp3"
-        durations.append(tts.synthesize(line.text, path, plan.voice, plan.rate))
+        dur = tts.synthesize(line.text, path, plan.voice, plan.rate)
+        if not tts.is_mock():
+            path, dur = tighten_voice(path)
+        durations.append(dur)
         voice_files.append(path)
     timings, total = line_timings(durations)
     logger.info("음성 %d줄, 전체 %.1f초 (%s)", len(timings), total, "목" if tts.is_mock() else "edge-tts")
@@ -293,7 +324,8 @@ def prepare(plan_path: Path, out_dir: Path, preview: bool = False, engine: str =
     job_path = work / "job.json"
     job_path.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
     sfx = [(tm["start"], line.sfx) for line, tm in zip(plan.lines, timings) if line.sfx]
-    mix_audio(voice_files, timings, sfx, total, work)
+    bgm = MUSIC_DIR / f"{plan.bgm}.mp3" if plan.bgm else None
+    mix_audio(voice_files, timings, sfx, total, work, bgm, plan.bgm_volume)
     split = {"story": story_pages, "phrase": phrase_pages}.get(plan.caption_style, caption_chunks)
     chunks = [c for line, tm in zip(plan.lines, timings)
               for c in (timed_pages(line.caption, tm["start"], tm["end"]) if line.caption
