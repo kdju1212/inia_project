@@ -568,6 +568,7 @@ class Character:
         self.root = empty(f"{name}_root", (pos[0], pos[1], 0.0))
         s = float(lk["scale"])
         self.root.scale = (s, s, s)
+        self.base_scale = s
         # 넘어질 때 발끝을 축으로 돌도록 한 단계 더 둔다
         self.tilt = empty(f"{name}_tilt", (0, 0, 0), self.root)
         self.plush = lk.get("body") == "plush"  # 인형 몸 (통통한 몸통, 짧은 팔다리, 동물 귀, 큰 꼬리, 리본)
@@ -747,6 +748,28 @@ class Character:
         if not hasattr(self, "eye_sets"):
             self.eye_sets = []
         self.down = False  # 넘어져 있는지
+        if lk.get("no_shadow"):
+            self._drop_shadow()
+
+    def _drop_shadow(self) -> None:
+        """땅에 그림자를 드리우지 않게: 이 캐릭터 재료만 따로 복사해서 그림자를 끈다."""
+        copies: dict[str, bpy.types.Material] = {}
+        stack = [self.root]
+        while stack:
+            obj = stack.pop()
+            stack.extend(obj.children)
+            if hasattr(obj, "visible_shadow"):
+                obj.visible_shadow = False
+            data = getattr(obj, "data", None)
+            for i, m in enumerate(getattr(data, "materials", None) or []):
+                if m is None:
+                    continue
+                if m.name not in copies:
+                    c = m.copy()
+                    if hasattr(c, "shadow_method"):
+                        c.shadow_method = "NONE"
+                    copies[m.name] = c
+                data.materials[i] = copies[m.name]
 
     def front(self, x: float, z: float) -> tuple[float, tuple[float, float, float]]:
         """머리 앞면에서 (x, z) 자리의 y와, 그 자리에 붙일 판의 회전(곡면을 따라). 판은 rot 안에서 -Y를 본다."""
@@ -1260,10 +1283,20 @@ class Character:
 # ---------- 세트 ----------
 
 
-def build_town(seed: int, palette: dict, night: bool = False) -> None:
+TIME_RIG: dict = {}  # 낮/밤을 줄마다 바꿀 때 쓰는 것들 (build_town이 채운다)
+NIGHT_SKY = "#141c3a"
+
+
+def build_town(seed: int, palette: dict, night: bool = False, mixed: bool = False) -> None:
+    """night = 밤 장면이 있다. mixed = 낮과 밤이 섞여 있어서 줄마다 바꾼다 (set_time)."""
     rnd = random.Random(seed)
-    if night:  # 달밤: 기본 색을 어둡고 푸르게
-        palette = {"ground": "#2f5a3c", "road": "#5d6270", "sky": "#141c3a", **palette}
+    if night and not mixed:  # 밤만: 기본 색을 어둡고 푸르게
+        palette = {"ground": "#2f5a3c", "road": "#5d6270", "sky": NIGHT_SKY, **palette}
+    win_mat = None
+    if night:  # 창문은 한 재료를 같이 써서 낮(하늘색)과 밤(불빛)을 한 번에 바꾼다
+        win_mat = mat("#ffd27a", 0.5, 3.0).copy() if not mixed else mat("#9fd6ff", 0.2, 0.001).copy()
+        win_mat.name = "window_shared"
+    clouds = []
     bpy.ops.mesh.primitive_plane_add(size=120, location=(0, 0, 0))
     ground = bpy.context.active_object
     ground.data.materials.append(mat(palette.get("ground", "#7cc96b"), 0.9))
@@ -1280,8 +1313,8 @@ def build_town(seed: int, palette: dict, night: bool = False) -> None:
         for wx in (-w / 4, w / 4):
             win = box(f"win{i}_{wx:.1f}", (0.8, 0.06, 0.8), (x + wx, y - d / 2 - 0.03, h * 0.62), "#9fd6ff",
                       bevel=0.03, rough=0.2)
-            if night:  # 불 켜진 창문
-                win.data.materials[0] = mat("#ffd27a", 0.5, 3.0)
+            if win_mat is not None:  # 불 켜지는 창문
+                win.data.materials[0] = win_mat
     for i in range(16):
         x = rnd.uniform(-26, 26)
         y = rnd.choice([rnd.uniform(-9, -5), rnd.uniform(13, 18)])
@@ -1310,13 +1343,13 @@ def build_town(seed: int, palette: dict, night: bool = False) -> None:
             r = rnd.uniform(1.6, 2.6)
             blob(f"bigtree{i}", r, (rnd.uniform(-24, 24), rnd.uniform(14, 20), rnd.uniform(3.5, 5.5)),
                  rnd.choice(["#2f6f2a", "#3a7f34", "#2a5f26"]))
-    for i in range(0 if night else 10):
+    for i in range(0 if night and not mixed else 10):
         x = rnd.uniform(-20, 20)
         y = rnd.uniform(25, 40)
         z = rnd.uniform(9, 14)
         for j in range(3):
-            box(f"cloud{i}_{j}", (rnd.uniform(2, 3.5), 1.4, rnd.uniform(1, 1.6)), (x + j * 1.6, y, z + rnd.uniform(-0.3, 0.3)),
-                "#ffffff", bevel=0.4, rough=1.0)
+            clouds.append(box(f"cloud{i}_{j}", (rnd.uniform(2, 3.5), 1.4, rnd.uniform(1, 1.6)),
+                              (x + j * 1.6, y, z + rnd.uniform(-0.3, 0.3)), "#ffffff", bevel=0.4, rough=1.0))
     world = bpy.context.scene.world or bpy.data.worlds.new("World")
     bpy.context.scene.world = world
     world.use_nodes = True
@@ -1330,6 +1363,8 @@ def build_town(seed: int, palette: dict, night: bool = False) -> None:
         sun.data.angle = math.radians(8)  # 그림자 가장자리를 부드럽게
     sun.rotation_euler = (math.radians(50), math.radians(10), math.radians(25))
     if night:
+        TIME_RIG.update(bg=world.node_tree.nodes["Background"], sun=sun, clouds=clouds, win=win_mat, stars=[],
+                        day_sky=palette.get("sky", "#8fd3ff"), day_sun=(sun.data.energy, tuple(sun.rotation_euler)))
         sun.data.energy = 1.4  # 달빛: 푸르고 약하게
         sun.data.color = (0.62, 0.72, 1.0)
         sun.rotation_euler = (math.radians(50), math.radians(-20), math.radians(-30))
@@ -1340,12 +1375,50 @@ def build_town(seed: int, palette: dict, night: bool = False) -> None:
         for k in range(70):  # 별
             star = box(f"star{k}", (0.12, 0.05, 0.12), (rnd.uniform(-30, 30), 40, rnd.uniform(9, 30)), "#ffffff", bevel=0)
             star.data.materials[0] = mat("#ffffff", 0.5, rnd.uniform(2.0, 5.0))
+            TIME_RIG["stars"].append(star)
         bpy.ops.object.light_add(type="AREA", location=(0, -6, 5))  # 캐릭터 얼굴이 보이게 은은한 앞빛
         fill = bpy.context.active_object
         fill.data.energy = 220
         fill.data.size = 8
         fill.data.color = (0.75, 0.8, 1.0)
         fill.rotation_euler = (math.radians(60), 0, 0)
+        TIME_RIG.update(moon=moon, fill=fill)
+        if mixed:
+            TIME_RIG["night_sky"] = palette.get("night_sky", NIGHT_SKY)
+
+
+def set_time(frame: int, night: bool) -> None:
+    """이 프레임부터 낮/밤 (딱 끊기게 바뀐다)."""
+    r = TIME_RIG
+    bg, sun, fill = r["bg"], r["sun"], r["fill"]
+    bg.inputs["Color"].default_value = hex_rgba(r.get("night_sky", NIGHT_SKY) if night else r["day_sky"])
+    bg.inputs["Strength"].default_value = 1.6 if night else 0.9
+    bg.inputs["Color"].keyframe_insert("default_value", frame=frame)
+    bg.inputs["Strength"].keyframe_insert("default_value", frame=frame)
+    sun.data.energy = 1.4 if night else r["day_sun"][0]
+    sun.data.color = (0.62, 0.72, 1.0) if night else (1.0, 1.0, 1.0)
+    sun.rotation_euler = (math.radians(50), math.radians(-20), math.radians(-30)) if night else r["day_sun"][1]
+    sun.data.keyframe_insert("energy", frame=frame)
+    sun.data.keyframe_insert("color", frame=frame)
+    sun.keyframe_insert("rotation_euler", frame=frame)
+    fill.data.energy = 220 if night else 0.0
+    fill.data.keyframe_insert("energy", frame=frame)
+    for obj, on in [(r["moon"], night), *((s, night) for s in r["stars"]), *((c, not night) for c in r["clouds"])]:
+        obj.hide_render = not on
+        obj.keyframe_insert("hide_render", frame=frame)
+    bsdf = r["win"].node_tree.nodes["Principled BSDF"]
+    color = hex_rgba("#ffd27a" if night else "#9fd6ff")
+    bsdf.inputs["Base Color"].default_value = color
+    bsdf.inputs["Emission Color"].default_value = color
+    bsdf.inputs["Emission Strength"].default_value = 3.0 if night else 0.0
+    for key in ("Base Color", "Emission Color", "Emission Strength"):
+        bsdf.inputs[key].keyframe_insert("default_value", frame=frame)
+    for fc_owner in (bg.id_data, sun.data, sun, fill.data, r["win"].node_tree, r["moon"], *r["stars"], *r["clouds"]):
+        ad = getattr(fc_owner, "animation_data", None)
+        if ad and ad.action:
+            for fc in ad.action.fcurves:
+                for kp in fc.keyframe_points:
+                    kp.interpolation = "CONSTANT"
 
 
 KO_FONT = [Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"),
@@ -1877,6 +1950,18 @@ SHOTS = {
 }
 
 
+def show(ch: "Character", frame: int, on: bool) -> None:
+    """캐릭터를 이 프레임부터 보이게/안 보이게 (딱 끊기게)."""
+    s = ch.base_scale if on else 0.0
+    ch.root.scale = (s, s, s)
+    ch.root.keyframe_insert("scale", frame=frame)
+    for kp in ch.root.animation_data.action.fcurves.find("scale", index=0).keyframe_points:
+        kp.interpolation = "CONSTANT"
+    for idx in (1, 2):
+        for kp in ch.root.animation_data.action.fcurves.find("scale", index=idx).keyframe_points:
+            kp.interpolation = "CONSTANT"
+
+
 def place_camera(cam: bpy.types.Object, shot: str, focus: Vector, t: float, t_norm: float, frame: int,
                  shake: bool, seed: int) -> None:
     back, height, lens, look_h = SHOTS.get(shot, SHOTS["medium"])
@@ -1922,14 +2007,21 @@ def main(job_path: Path) -> None:
     if plan.get("place") == "plaza":
         build_plaza(int(plan.get("seed", 7)), plan.get("palette") or {}, str(plan.get("banner") or ""))
     else:
-        build_town(int(plan.get("seed", 7)), plan.get("palette") or {}, plan.get("time") == "night")
+        times = [plan.get("time") or "day", *(ln.get("time") for ln in plan["lines"] if ln.get("time"))]
+        build_town(int(plan.get("seed", 7)), plan.get("palette") or {}, "night" in times, len(set(times)) > 1)
     chars: dict[str, Character] = {}
     for name, spec in plan["characters"].items():
         chars[name] = Character(name, spec.get("look") or {}, tuple(spec.get("pos", [0, 0])))
+    hidden = {name: bool(spec.get("hidden")) for name, spec in plan["characters"].items()}
 
     # 컷은 딱 끊기게: 새 키프레임을 보간 없이 (블렌더 4/5 모두 같은 방법)
     bpy.context.preferences.edit.keyframe_new_interpolation_type = "CONSTANT"
     build_party(plan["lines"], timings, float(job["total"]), fps)
+    mixed = "night_sky" in TIME_RIG
+    night_now = plan.get("time") == "night"
+    toggles = {n for ln in plan["lines"] for n, a in (ln.get("actors") or {}).items() if a.get("hidden") is not None}
+    for name in toggles | {n for n, h in hidden.items() if h}:
+        show(chars[name], 0, not hidden[name])
     bpy.ops.object.camera_add()
     cam = bpy.context.active_object
     scene.camera = cam
@@ -1944,6 +2036,13 @@ def main(job_path: Path) -> None:
         acts = line.get("actors") or {}
         shake = bool(line.get("shake")) or line.get("sfx") in ("pop", "boing")
         targets = {n: (c.x, c.y) for n, c in chars.items()}
+        if mixed and (i == 0 or line.get("time")):
+            night_now = (line.get("time") or plan.get("time") or "day") == "night"
+            set_time(f0, night_now)
+        for name, act in acts.items():
+            if act.get("hidden") is not None and act["hidden"] != hidden[name]:
+                hidden[name] = bool(act["hidden"])
+                show(chars[name], f0, not hidden[name])
         for f in range(f0, f1):
             if f >= frame_end + 1:
                 break

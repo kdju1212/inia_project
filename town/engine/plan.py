@@ -41,12 +41,14 @@ class Look(BaseModel):
     ribbon: str = "#ffffff"  # outfit의 리본/넥타이 색
     skirt: str = "#4b4d47"  # outfit의 치마 색
     body: Literal["person", "plush", "shadow"] = "person"  # plush = 인형 몸 (통통한 몸통, 동물 귀, 큰 꼬리, 리본), shadow = 새까만 그림자 (눈만 빛난다)
+    no_shadow: bool = False  # 땅에 그림자가 생기지 않는다 (그림자 없는 소년)
     scale: float = Field(1.0, ge=0.5, le=2.0)
 
 
 class CharacterSpec(BaseModel):
     pos: tuple[float, float] = (0.0, 0.0)
     look: Look = Look()
+    hidden: bool = False  # 처음에 안 보이게 (줄의 hidden: false로 나타난다)
 
 
 class ActorAction(BaseModel):
@@ -59,6 +61,7 @@ class ActorAction(BaseModel):
     emote: Emote | None = None  # 머리 위에 톡 튀어나오는 기호
     turns: float | None = Field(None, ge=0.5, le=4)  # spin
     hold: Prop | None = None  # 오른손에 드는 소품 (give = 내밀어 건네기)
+    hidden: bool | None = None  # True = 이 줄부터 안 보인다, False = 다시 보인다 (다음에 바꿀 때까지 이어진다)
 
 
 class Line(BaseModel):
@@ -69,6 +72,7 @@ class Line(BaseModel):
     sfx: Sfx | None = None
     shake: bool = False  # 화면 흔들기 (pop, boing은 자동)
     party: bool = False  # 파티 장식 (꽃가루, 깃발 줄, 풍선)
+    time: Literal["day", "night"] | None = None  # 이 줄부터 낮/밤 바꾸기 (비우면 앞 줄 그대로, 첫 줄은 Plan.time)
     caption: list[str] | None = None  # 자막을 직접 나눈 화면들 (없으면 자동으로 나눔). 목소리는 text를 읽는다
 
 

@@ -212,3 +212,15 @@ def test_shadow_village_cast_plans_validate() -> None:
     night = Plan.model_validate(json.loads(Path("town/examples/shadow_village/cast_night.json").read_text(encoding="utf-8")))
     assert night.time == "night"
     assert night.characters["gate"].look.body == "shadow"
+
+
+def test_shadow_village_plan_switches_day_night_and_hides() -> None:
+    import json
+    from pathlib import Path
+
+    from town.engine.plan import Plan
+
+    plan = Plan.model_validate(json.loads(Path("town/examples/shadow_village/plan.json").read_text(encoding="utf-8")))
+    assert {ln.time for ln in plan.lines if ln.time} == {"day", "night"}
+    assert plan.characters["gate"].hidden and plan.characters["boy"].look.no_shadow
+    assert all(len(c) <= 15 for ln in plan.lines for c in (ln.caption or []))

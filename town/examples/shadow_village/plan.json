@@ -1,0 +1,767 @@
+{
+  "title": "잠들면 그림자가 대신 일하는 마을",
+  "voice": "ko-KR-InJoonNeural",
+  "captions": true,
+  "caption_style": "phrase",
+  "time": "night",
+  "bgm": "happy_vibes",
+  "bgm_volume": 0.12,
+  "characters": {
+    "boy": {
+      "look": {
+        "skin": "#f0c9a6",
+        "hair": "#5e5852",
+        "hair_style": "spiky",
+        "shirt": "#4a5568",
+        "pants": "#5b4636",
+        "shoes": "#3a2e26",
+        "scarf": "#c0563b",
+        "no_shadow": true
+      },
+      "pos": [
+        0,
+        0
+      ],
+      "hidden": true
+    },
+    "rival": {
+      "look": {
+        "skin": "#ecc19c",
+        "hair": "#22232b",
+        "hair2": "#f2f2f2",
+        "hair_style": "spiky",
+        "shirt": "#8e2b32",
+        "inner": "#1f1f24",
+        "pants": "#2b2d38",
+        "shoes": "#1c1c20"
+      },
+      "pos": [
+        1.5,
+        0.4
+      ],
+      "hidden": true
+    },
+    "baker": {
+      "look": {
+        "skin": "#e9b892",
+        "hair": "#6b4428",
+        "hair_style": "short",
+        "shirt": "#f4efe4",
+        "apron": "#e9d8b8",
+        "hat": "#ffffff",
+        "pants": "#6d6a64",
+        "shoes": "#4b3a2c"
+      },
+      "pos": [
+        -1.5,
+        0.4
+      ],
+      "hidden": true
+    },
+    "farmer": {
+      "look": {
+        "skin": "#d9a27c",
+        "hair": "#3b2a1f",
+        "hair_style": "short",
+        "shirt": "#f1c845",
+        "overalls": "#3a64b0",
+        "hat": "#d9b35c",
+        "shoes": "#7a4b2a"
+      },
+      "pos": [
+        2.7,
+        1.0
+      ],
+      "hidden": true
+    },
+    "granny": {
+      "look": {
+        "skin": "#efc6a4",
+        "hair": "#d8d8dc",
+        "hair_style": "bob",
+        "shirt": "#7c9a6a",
+        "pants": "#5b4e63",
+        "shoes": "#3b3040",
+        "cheek": "#f2a7a0"
+      },
+      "pos": [
+        -2.7,
+        1.0
+      ],
+      "hidden": true
+    },
+    "kid": {
+      "look": {
+        "skin": "#f3cfae",
+        "hair": "#a5552f",
+        "hair_style": "ponytail",
+        "shirt": "#e86f8a",
+        "overalls": "#5f8f5a",
+        "shoes": "#ffffff",
+        "scale": 0.8
+      },
+      "pos": [
+        -0.9,
+        1.6
+      ],
+      "hidden": true
+    },
+    "shadow1": {
+      "pos": [
+        -3.5,
+        6.6
+      ],
+      "look": {
+        "body": "shadow",
+        "hair_style": "spiky"
+      }
+    },
+    "shadow2": {
+      "pos": [
+        3.5,
+        6.6
+      ],
+      "look": {
+        "body": "shadow",
+        "hair_style": "bob"
+      }
+    },
+    "shadow3": {
+      "pos": [
+        -6.5,
+        6.8
+      ],
+      "look": {
+        "body": "shadow",
+        "hat": "#000000",
+        "hair": null
+      }
+    },
+    "shadow4": {
+      "pos": [
+        6.5,
+        6.8
+      ],
+      "look": {
+        "body": "shadow",
+        "hair_style": "ponytail",
+        "scale": 0.8
+      }
+    },
+    "gate": {
+      "pos": [
+        5.9,
+        0.5
+      ],
+      "look": {
+        "body": "shadow",
+        "hair_style": "messy",
+        "scale": 2.0,
+        "eye": "#ffd76a"
+      },
+      "hidden": true
+    }
+  },
+  "lines": [
+    {
+      "text": "이 마을은 잠들면 그림자가 대신 일함.",
+      "shot": "wide",
+      "time": "night",
+      "sfx": "whoosh",
+      "actors": {
+        "shadow1": {
+          "do": "walk",
+          "to": [
+            -1.5,
+            0.6
+          ]
+        },
+        "shadow2": {
+          "do": "walk",
+          "to": [
+            1.5,
+            0.6
+          ]
+        },
+        "shadow3": {
+          "do": "walk",
+          "to": [
+            -2.8,
+            1.4
+          ]
+        },
+        "shadow4": {
+          "do": "walk",
+          "to": [
+            2.8,
+            1.4
+          ]
+        }
+      },
+      "caption": [
+        "이 마을은",
+        "잠들면 그림자가",
+        "대신 일함"
+      ]
+    },
+    {
+      "text": "밭도 갈고, 빵도 굽고, 지붕도 고침.",
+      "shot": "medium",
+      "actors": {
+        "shadow1": {
+          "do": "nod",
+          "look": "right"
+        },
+        "shadow2": {
+          "do": "bounce",
+          "look": "left"
+        },
+        "shadow3": {
+          "do": "wave"
+        },
+        "shadow4": {
+          "do": "nod"
+        }
+      },
+      "caption": [
+        "밭도 갈고, 빵도 굽고",
+        "지붕도 고침"
+      ]
+    },
+    {
+      "text": "그래서 아침이면 다들 푹 자고 일어나 기지개만 켬.",
+      "shot": "wide",
+      "time": "day",
+      "actors": {
+        "shadow1": {
+          "hidden": true
+        },
+        "shadow2": {
+          "hidden": true
+        },
+        "shadow3": {
+          "hidden": true
+        },
+        "shadow4": {
+          "hidden": true
+        },
+        "rival": {
+          "hidden": false,
+          "do": "yawn",
+          "look": "front"
+        },
+        "baker": {
+          "hidden": false,
+          "do": "yawn",
+          "look": "front"
+        },
+        "farmer": {
+          "hidden": false,
+          "do": "yawn",
+          "look": "front"
+        },
+        "granny": {
+          "hidden": false,
+          "do": "yawn",
+          "look": "front"
+        },
+        "kid": {
+          "hidden": false,
+          "do": "yawn",
+          "look": "front"
+        }
+      },
+      "caption": [
+        "그래서 아침이면",
+        "다들 푹 자고 일어나",
+        "기지개만 켬"
+      ]
+    },
+    {
+      "text": "근데 딱 한 명, 그림자가 없는 소년이 있음.",
+      "shot": "medium",
+      "focus": "boy",
+      "actors": {
+        "boy": {
+          "hidden": false,
+          "look": "front",
+          "face": "sad"
+        },
+        "rival": {
+          "look": "left"
+        },
+        "baker": {
+          "look": "right"
+        }
+      },
+      "sfx": "ding",
+      "caption": [
+        "근데 딱 한 명",
+        "그림자가 없는 소년이 있음"
+      ]
+    },
+    {
+      "text": "그래서 소년은 밤마다 혼자 일함.",
+      "shot": "medium",
+      "focus": "boy",
+      "time": "night",
+      "actors": {
+        "rival": {
+          "hidden": true
+        },
+        "baker": {
+          "hidden": true
+        },
+        "farmer": {
+          "hidden": true
+        },
+        "granny": {
+          "hidden": true
+        },
+        "kid": {
+          "hidden": true
+        },
+        "shadow1": {
+          "hidden": false,
+          "do": "nod"
+        },
+        "shadow2": {
+          "hidden": false,
+          "do": "nod"
+        },
+        "shadow3": {
+          "hidden": false,
+          "do": "nod"
+        },
+        "shadow4": {
+          "hidden": false,
+          "do": "nod"
+        },
+        "boy": {
+          "do": "shake",
+          "face": "sad",
+          "look": "front"
+        }
+      },
+      "caption": [
+        "그래서 소년은",
+        "밤마다 혼자 일함"
+      ]
+    },
+    {
+      "text": "낮에는 졸기만 하니까 다들 게으름뱅이라고 놀림.",
+      "shot": "medium",
+      "time": "day",
+      "actors": {
+        "shadow1": {
+          "hidden": true
+        },
+        "shadow2": {
+          "hidden": true
+        },
+        "shadow3": {
+          "hidden": true
+        },
+        "shadow4": {
+          "hidden": true
+        },
+        "rival": {
+          "do": "shake",
+          "face": "happy",
+          "look": "left",
+          "hidden": false
+        },
+        "baker": {
+          "do": "bounce",
+          "face": "happy",
+          "look": "right",
+          "hidden": false
+        },
+        "farmer": {
+          "look": "left",
+          "face": "happy",
+          "hidden": false
+        },
+        "granny": {
+          "look": "right",
+          "hidden": false
+        },
+        "kid": {
+          "hidden": false
+        },
+        "boy": {
+          "do": "nod",
+          "face": "sleepy",
+          "emote": "zzz",
+          "look": "front"
+        }
+      },
+      "caption": [
+        "낮에는 졸기만 하니까",
+        "다들 게으름뱅이라고 놀림"
+      ]
+    },
+    {
+      "text": "그림자도 없는 게, 일도 안 하냐?",
+      "shot": "close",
+      "focus": "rival",
+      "actors": {
+        "rival": {
+          "face": "angry",
+          "look": "left"
+        },
+        "boy": {
+          "face": "sad",
+          "look": "right"
+        }
+      },
+      "sfx": "pop",
+      "caption": [
+        "그림자도 없는 게",
+        "일도 안 하냐?"
+      ]
+    },
+    {
+      "text": "그러던 어느 날 밤, 그림자들이 일을 멈춤.",
+      "shot": "wide",
+      "time": "night",
+      "actors": {
+        "rival": {
+          "hidden": true
+        },
+        "baker": {
+          "hidden": true
+        },
+        "farmer": {
+          "hidden": true
+        },
+        "granny": {
+          "hidden": true
+        },
+        "kid": {
+          "hidden": true
+        },
+        "shadow1": {
+          "hidden": false,
+          "look": "front",
+          "emote": "..."
+        },
+        "shadow2": {
+          "hidden": false,
+          "look": "front",
+          "emote": "..."
+        },
+        "shadow3": {
+          "hidden": false,
+          "look": "front",
+          "emote": "..."
+        },
+        "shadow4": {
+          "hidden": false,
+          "look": "front",
+          "emote": "..."
+        },
+        "boy": {
+          "do": "nod",
+          "look": "front"
+        }
+      },
+      "caption": [
+        "그러던 어느 날 밤",
+        "그림자들이 일을 멈춤"
+      ]
+    },
+    {
+      "text": "그리고 다 같이 마을 밖으로 걸어가기 시작함.",
+      "shot": "wide",
+      "actors": {
+        "shadow1": {
+          "do": "walk",
+          "to": [
+            2.0,
+            0.4
+          ]
+        },
+        "shadow2": {
+          "do": "walk",
+          "to": [
+            2.5,
+            -0.5
+          ]
+        },
+        "shadow3": {
+          "do": "walk",
+          "to": [
+            3.0,
+            1.1
+          ]
+        },
+        "shadow4": {
+          "do": "walk",
+          "to": [
+            3.4,
+            0.2
+          ]
+        },
+        "boy": {
+          "do": "walk",
+          "to": [
+            -1.5,
+            -0.4
+          ],
+          "look": "right"
+        }
+      },
+      "sfx": "whoosh",
+      "caption": [
+        "그리고 다 같이",
+        "마을 밖으로",
+        "걸어가기 시작함"
+      ]
+    },
+    {
+      "text": "그림자 없는 소년만 그걸 보고 있었음.",
+      "shot": "close",
+      "focus": "boy",
+      "actors": {
+        "boy": {
+          "do": "surprised",
+          "face": "surprised",
+          "emote": "!",
+          "look": "front"
+        }
+      },
+      "caption": [
+        "그림자 없는 소년만",
+        "그걸 보고 있었음"
+      ]
+    },
+    {
+      "text": "소년은 마을 문 앞을 두 팔 벌려 막아섬.",
+      "shot": "medium",
+      "focus": "boy",
+      "actors": {
+        "boy": {
+          "do": "run",
+          "to": [
+            4.6,
+            -1.2
+          ],
+          "look": "left"
+        },
+        "gate": {
+          "do": "float",
+          "height": 5.0
+        }
+      },
+      "caption": [
+        "소년은 마을 문 앞을",
+        "두 팔 벌려 막아섬"
+      ]
+    },
+    {
+      "text": "그때 문 위에서 커다란 그림자 하나가 내려옴.",
+      "shot": "medium",
+      "actors": {
+        "boy": {
+          "do": "hug",
+          "look": "left",
+          "face": "angry"
+        },
+        "gate": {
+          "hidden": false,
+          "do": "land"
+        },
+        "shadow1": {
+          "do": "surprised",
+          "emote": "!",
+          "look": "right"
+        },
+        "shadow2": {
+          "do": "surprised",
+          "emote": "!",
+          "look": "right"
+        },
+        "shadow3": {
+          "do": "surprised",
+          "emote": "!",
+          "look": "right"
+        },
+        "shadow4": {
+          "do": "surprised",
+          "emote": "!",
+          "look": "right"
+        }
+      },
+      "sfx": "boing",
+      "caption": [
+        "그때 문 위에서",
+        "커다란 그림자 하나가",
+        "내려옴"
+      ],
+      "focus": "boy"
+    },
+    {
+      "text": "알고 보니 소년의 그림자는, 오래전부터 이 마을 문지기였음.",
+      "shot": "medium",
+      "focus": "boy",
+      "actors": {
+        "shadow1": {
+          "do": "walk",
+          "to": [
+            -3.5,
+            6.6
+          ]
+        },
+        "shadow2": {
+          "do": "walk",
+          "to": [
+            3.5,
+            6.6
+          ]
+        },
+        "shadow3": {
+          "do": "walk",
+          "to": [
+            -6.5,
+            6.8
+          ]
+        },
+        "shadow4": {
+          "do": "walk",
+          "to": [
+            6.5,
+            6.8
+          ]
+        },
+        "boy": {
+          "do": "wave",
+          "face": "happy",
+          "look": "front"
+        },
+        "gate": {
+          "do": "wave",
+          "look": "left"
+        }
+      },
+      "sfx": "ding",
+      "caption": [
+        "알고 보니 소년의 그림자는",
+        "오래전부터",
+        "이 마을 문지기였음"
+      ]
+    },
+    {
+      "text": "다음 날 아침, 처음으로 소년한테 고맙다는 말이 들림.",
+      "shot": "wide",
+      "time": "day",
+      "actors": {
+        "shadow1": {
+          "hidden": true
+        },
+        "shadow2": {
+          "hidden": true
+        },
+        "shadow3": {
+          "hidden": true
+        },
+        "shadow4": {
+          "hidden": true
+        },
+        "gate": {
+          "hidden": true
+        },
+        "rival": {
+          "hidden": false,
+          "do": "walk",
+          "to": [
+            5.9,
+            -2.0
+          ]
+        },
+        "baker": {
+          "hidden": false,
+          "do": "walk",
+          "to": [
+            3.3,
+            -2.0
+          ]
+        },
+        "farmer": {
+          "hidden": false,
+          "do": "walk",
+          "to": [
+            6.6,
+            -0.6
+          ]
+        },
+        "granny": {
+          "hidden": false,
+          "do": "walk",
+          "to": [
+            2.6,
+            -0.6
+          ]
+        },
+        "kid": {
+          "hidden": false,
+          "do": "walk",
+          "to": [
+            2.4,
+            -1.9
+          ]
+        },
+        "boy": {
+          "look": "front",
+          "face": "surprised"
+        }
+      },
+      "caption": [
+        "다음 날 아침",
+        "처음으로 소년한테",
+        "고맙다는 말이 들림"
+      ],
+      "focus": "boy"
+    },
+    {
+      "text": "고맙다, 우리 마을 문지기.",
+      "shot": "medium",
+      "focus": "boy",
+      "actors": {
+        "rival": {
+          "do": "nod",
+          "face": "happy",
+          "look": "left"
+        },
+        "baker": {
+          "do": "nod",
+          "face": "happy",
+          "look": "right"
+        },
+        "farmer": {
+          "do": "nod",
+          "face": "happy"
+        },
+        "granny": {
+          "do": "nod",
+          "face": "happy"
+        },
+        "kid": {
+          "do": "nod",
+          "face": "happy"
+        },
+        "boy": {
+          "do": "jump",
+          "face": "happy",
+          "look": "front",
+          "emote": "!"
+        }
+      },
+      "sfx": "ding",
+      "caption": [
+        "고맙다",
+        "우리 마을 문지기"
+      ]
+    }
+  ]
+}
