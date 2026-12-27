@@ -146,6 +146,6 @@ def test_eye_set_has_every_expression(tmp_path: Path) -> None:
 def test_cardigan_outfit_images(tmp_path):
     from town.engine.faces import write_outfit
 
-    for kind in ("cardigan", "blazer"):
+    for kind in ("cardigan", "blazer", "apron"):
         write_outfit(tmp_path / kind, kind, "#9fb894", "#ffffff", "#ffffff", "#4b4d47")
         assert (tmp_path / kind / "outfit_front.png").exists()

@@ -326,6 +326,10 @@ def write_outfit(out_dir: Path, outfit: str, cardigan: str, shirt: str, ribbon: 
         draw_cardigan_front(cardigan, shirt, ribbon).save(out_dir / "outfit_front.png")
     elif outfit == "blazer":
         draw_blazer_front(cardigan, shirt, ribbon).save(out_dir / "outfit_front.png")
+    elif outfit == "apron":
+        draw_apron_front(cardigan, shirt, ribbon).save(out_dir / "outfit_front.png")
+        draw_apron_skirt(skirt, shirt).save(out_dir / "outfit_skirt.png")
+        return
     draw_skirt(skirt).save(out_dir / "outfit_skirt.png")
 
 
@@ -376,3 +380,73 @@ def draw_blazer_front(jacket: str, shirt: str = "#ffffff", tie: str = "#d8303c")
     # 아래 단
     d.line((0, h - 0.01 * h, w, h - 0.01 * h), fill=dark + (255,), width=lw)
     return img.resize((400, 380), Image.LANCZOS)
+
+
+def _frill(d: ImageDraw.ImageDraw, pts: list[tuple[float, float]], r: float, fill, outline, width: int) -> None:
+    """선을 따라 동그란 프릴(작은 반원)을 줄줄이 단다."""
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        n = max(1, int(math.hypot(x1 - x0, y1 - y0) / (1.6 * r)))
+        for k in range(n + 1):
+            t = k / n
+            x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+            d.ellipse((x - r, y - r, x + r, y + r), fill=fill, outline=outline, width=width)
+
+
+def draw_apron_front(top: str, apron: str = "#ffffff", tie: str = "#d8303c") -> Image.Image:
+    """앞치마 위쪽: 상의 위로 흰 셔츠 깃과 넥타이, 어깨끈, 프릴 단 가슴판, 허리끈과 리본 매듭."""
+    s = SS
+    w, h = 400 * s, 380 * s
+    col, wh, red = _rgb(top), _rgb(apron), _rgb(tie)
+    line = _mix(wh, (70, 70, 80), 0.45) + (255,)
+    lw = int(0.008 * w)
+    img = Image.new("RGBA", (w, h), col + (255,))
+    d = ImageDraw.Draw(img)
+    # 셔츠 깃 + 넥타이
+    d.polygon([(0.36 * w, 0), (0.64 * w, 0), (0.5 * w, 0.2 * h)], fill=wh + (255,))
+    for sx in (-1, 1):
+        pts = [(0.5 * w, 0.03 * h), (0.5 * w + sx * 0.18 * w, 0.0), (0.5 * w + sx * 0.15 * w, 0.15 * h)]
+        d.polygon(pts, fill=wh + (255,))
+        d.line(pts + [pts[0]], fill=line, width=lw)
+    d.polygon([(0.465 * w, 0.03 * h), (0.535 * w, 0.03 * h), (0.525 * w, 0.1 * h), (0.475 * w, 0.1 * h)],
+              fill=_mix(red, (0, 0, 0), 0.15) + (255,))
+    d.polygon([(0.475 * w, 0.1 * h), (0.525 * w, 0.1 * h), (0.555 * w, 0.36 * h), (0.5 * w, 0.41 * h),
+               (0.445 * w, 0.36 * h)], fill=red + (255,))
+    # 가슴판 (넥타이 끝은 가슴판 뒤로 들어간다)
+    bib = (0.27 * w, 0.32 * h, 0.73 * w, 0.8 * h)
+    _frill(d, [(bib[0], bib[1]), (bib[0], bib[3])], 0.035 * w, wh + (255,), line, lw)
+    _frill(d, [(bib[2], bib[1]), (bib[2], bib[3])], 0.035 * w, wh + (255,), line, lw)
+    _frill(d, [(bib[0], bib[1]), (bib[2], bib[1])], 0.035 * w, wh + (255,), line, lw)
+    d.rectangle(bib, fill=wh + (255,))
+    # 어깨끈
+    for sx in (-1, 1):
+        x = 0.5 * w + sx * 0.21 * w
+        d.rectangle((x - 0.035 * w, 0, x + 0.035 * w, bib[1]), fill=wh + (255,), outline=line, width=lw)
+    # 가슴판 가운데 작은 체리 주머니
+    d.rounded_rectangle((0.42 * w, 0.48 * h, 0.58 * w, 0.64 * h), radius=0.02 * w, outline=line, width=lw)
+    for cx in (0.47, 0.53):
+        d.ellipse(((cx - 0.022) * w, 0.55 * h, (cx + 0.022) * w, 0.55 * h + 0.044 * w), fill=red + (255,))
+    d.line([(0.47 * w, 0.55 * h), (0.5 * w, 0.51 * h), (0.53 * w, 0.55 * h)], fill=(70, 140, 70, 255), width=lw)
+    # 허리끈 + 리본 매듭
+    d.rectangle((0, 0.8 * h, w, 0.9 * h), fill=wh + (255,))
+    d.line((0, 0.8 * h, w, 0.8 * h), fill=line, width=lw)
+    d.line((0, 0.9 * h, w, 0.9 * h), fill=line, width=lw)
+    # 허리 아래로 앞치마 시작 (치마 그림과 이어짐)
+    d.rectangle((0.2 * w, 0.9 * h, 0.8 * w, h), fill=wh + (255,))
+    return img.resize((400, 380), Image.LANCZOS)
+
+
+def draw_apron_skirt(skirt: str, apron: str = "#ffffff") -> Image.Image:
+    """치마 + 앞치마 아랫단: 주름치마 가운데에 흰 앞치마가 내려오고 밑단은 프릴."""
+    img = draw_skirt(skirt).resize((400 * SS, 160 * SS))
+    s = SS
+    w, h = 400 * s, 160 * s
+    wh = _rgb(apron)
+    line = _mix(wh, (70, 70, 80), 0.45) + (255,)
+    lw = int(0.008 * w)
+    d = ImageDraw.Draw(img)
+    d.rectangle((0.2 * w, 0, 0.8 * w, 0.78 * h), fill=wh + (255,))
+    _frill(d, [(0.2 * w, 0.78 * h), (0.8 * w, 0.78 * h)], 0.04 * w, wh + (255,), line, lw)
+    d.rectangle((0.2 * w, 0, 0.8 * w, 0.78 * h), fill=wh + (255,))
+    for x in (0.2, 0.8):
+        d.line((x * w, 0, x * w, 0.78 * h), fill=line, width=lw)
+    return img.resize((400, 160), Image.LANCZOS)

@@ -652,7 +652,7 @@ class Character:
     def _person_body(self, name: str, lk: dict) -> None:
         """사람 몸: 네모난 다리·몸통·팔과 옷 장식."""
         outfit_dir = EYES_DIR / name if EYES_DIR is not None else None
-        if lk.get("outfit") in ("cardigan", "blazer") and outfit_dir is not None and (outfit_dir / "outfit_front.png").exists():
+        if lk.get("outfit") in ("cardigan", "blazer", "apron") and outfit_dir is not None and (outfit_dir / "outfit_front.png").exists():
             self._cardigan_body(name, lk, outfit_dir)
             return
         self.legs = []
