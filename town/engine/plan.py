@@ -24,6 +24,7 @@ class Look(BaseModel):
     cheek: str | None = None  # 볼터치 색 (비우면 없음)
     inner: str | None = None  # 재킷 안에 입은 셔츠 색 (있으면 앞이 열린 재킷 + 지퍼 + 깃)
     eye: str = "#151515"
+    eye_style: Literal["anime", "bead", "dot"] | None = None  # 비우면 사람 = anime(그린 큰 눈), 인형 = bead(단추 눈)
     hair_style: Literal["short", "spiky", "bob", "slick", "ponytail", "pigtails"] = "spiky"
     ears: str | None = None  # 곰돌이 귀 헤드폰 색
     clip: str | None = None  # 앞머리 핀 색
