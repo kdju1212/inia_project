@@ -36,13 +36,13 @@ def _mock(text: str, out: Path) -> None:
                     "anullsrc=r=24000:cl=mono", "-t", f"{estimate_seconds(text):.2f}", "-q:a", "9", str(out)], check=True)
 
 
-async def _edge(text: str, out: Path, voice: str, rate: str) -> None:
+async def _edge(text: str, out: Path, voice: str, rate: str, pitch: str) -> None:
     import edge_tts
 
-    await edge_tts.Communicate(text, voice, rate=rate).save(str(out))
+    await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save(str(out))
 
 
-def synthesize(text: str, out: Path, voice: str, rate: str = "+0%") -> float:
+def synthesize(text: str, out: Path, voice: str, rate: str = "+0%", pitch: str = "+0Hz") -> float:
     """text를 읽은 mp3를 out에 쓰고 길이(초)를 돌려준다."""
     out.parent.mkdir(parents=True, exist_ok=True)
     if is_mock():
@@ -51,7 +51,7 @@ def synthesize(text: str, out: Path, voice: str, rate: str = "+0%") -> float:
         last: Exception | None = None
         for attempt in range(3):
             try:
-                asyncio.run(_edge(text, out, voice, rate))
+                asyncio.run(_edge(text, out, voice, rate, pitch))
                 break
             except Exception as exc:  # noqa: BLE001 - 네트워크 오류는 다시 시도
                 last = exc
