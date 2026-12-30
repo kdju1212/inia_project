@@ -17,6 +17,10 @@ on:
         description: "목소리 없이 (인터넷 음성 안 씀)"
         type: boolean
         default: false
+      voice_only:
+        description: "목소리만 (영상 없이 줄마다 mp3를 Releases voice-<번호>에, 1~2분)"
+        type: boolean
+        default: false
       web_only:
         description: "영상은 만들지 않고 웹 페이지만 다시 올리기"
         type: boolean
@@ -37,6 +41,8 @@ jobs:
     if: ${{ !inputs.web_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: write   # voice_only일 때 목소리 파일을 Releases에 보관
     env:
       TOWN_MOCK: ${{ inputs.mock_voice && '1' || '0' }}
     steps:
@@ -69,7 +75,20 @@ jobs:
           if [ "$PREVIEW" = "true" ]; then FLAGS="--preview"; fi
           python -m town.engine.render "$PLAN" --out "$RUNNER_TEMP/town" --stage prepare $FLAGS
 
+      - name: 목소리만 올리기
+        if: ${{ inputs.voice_only }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ inputs.plan }}
+        run: |
+          W="$RUNNER_TEMP/town/work"
+          TAG="voice-${{ github.run_number }}"
+          gh release create "$TAG" "$W"/line*.mp3 --title "목소리 샘플 ${{ github.run_number }}" --notes "plan: $PLAN" \
+            --target "$GITHUB_SHA" \
+          || gh release create "$TAG" "$W"/line*.mp3 --title "목소리 샘플 ${{ github.run_number }}" --notes "plan: $PLAN"
+
       - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.voice_only }}
         with:
           name: town-prepared
           path: ${{ runner.temp }}/town
@@ -77,6 +96,7 @@ jobs:
 
   render:
     needs: prepare
+    if: ${{ !inputs.voice_only }}
     # ubuntu-24.04의 apt 블렌더는 4.0 (예전 EEVEE). ubuntu-latest(26.04)의 블렌더 5는 그래픽카드 없이 한 프레임에 10배 넘게 느리다
     runs-on: ubuntu-24.04
     timeout-minutes: 90
