@@ -231,14 +231,14 @@ def mix_audio(voice_files: list[Path], timings: list[dict], sfx: list[tuple[floa
     out = work / "audio.wav"
     graph = ";".join(parts) + f";{''.join(labels)}amix=inputs={len(labels)}:normalize=0,apad,atrim=0:{total}"
     if bgm is not None and bgm.exists():
-        # 배경음: 영상 길이만큼 반복, 말할 때는 자동으로 작아지고(사이드체인), 끝에서 서서히 줄어든다
+        # 배경음: 영상 길이만큼 반복, 목소리 밑에 늘 같은 크기로 깔고, 끝에서 서서히 줄어든다.
+        # (말할 때만 줄이는 사이드체인은 문장 사이마다 음악이 커졌다 작아져서 울렁거렸다)
         k = len(labels)
         inputs += ["-stream_loop", "-1", "-i", str(bgm)]
         fade = max(0.0, total - 1.5)
-        graph += (f",asplit=2[fg][key];[{k}:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:{total},"
+        graph += (f"[fg];[{k}:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:{total},"
                   f"volume={bgm_volume},afade=t=in:d=0.6,afade=t=out:st={fade:.2f}:d=1.5[bg];"
-                  f"[bg][key]sidechaincompress=threshold=0.02:ratio=5:attack=30:release=400[duck];"
-                  f"[fg][duck]amix=inputs=2:normalize=0,atrim=0:{total}[out]")
+                  f"[fg][bg]amix=inputs=2:normalize=0,atrim=0:{total}[out]")
     else:
         graph += "[out]"
     run(["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", graph, "-map", "[out]", str(out)])
