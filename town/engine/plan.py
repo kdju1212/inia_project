@@ -73,6 +73,8 @@ class Line(BaseModel):
     shake: bool = False  # 화면 흔들기 (pop, boing은 자동)
     party: bool = False  # 파티 장식 (꽃가루, 깃발 줄, 풍선)
     voice: str | None = None  # 이 줄만 다른 목소리 (대사). 비우면 Plan.voice
+    rate: str | None = Field(None, pattern=r"^[+-]\d+%$")  # 이 줄만 다른 말 속도
+    pitch: str | None = Field(None, pattern=r"^[+-]\d+Hz$")  # 이 줄만 다른 높낮이
     time: Literal["day", "night"] | None = None  # 이 줄부터 낮/밤 바꾸기 (비우면 앞 줄 그대로, 첫 줄은 Plan.time)
     caption: list[str] | None = None  # 자막을 직접 나눈 화면들 (없으면 자동으로 나눔). 목소리는 text를 읽는다
 
@@ -81,6 +83,7 @@ class Plan(BaseModel):
     title: str
     voice: str = "ko-KR-SunHiNeural"
     rate: str = "+8%"
+    pitch: str = Field("+0Hz", pattern=r"^[+-]\d+Hz$")  # 목소리 높낮이 (예: -8Hz = 조금 낮고 차분하게)
     seed: int = 7
     style: Literal["avatar", "block"] = "avatar"  # avatar = 둥근 머리·뾰족 머리카락, block = 예전 네모
     energy: float = Field(0.5, ge=0.1, le=1.0)  # 움직임 크기 (1 = 크게, 0.5 = 기본, 0.3 = 차분하게)

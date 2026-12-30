@@ -295,12 +295,13 @@ def prepare(plan_path: Path, out_dir: Path, preview: bool = False, engine: str =
     for i, line in enumerate(plan.lines, start=1):
         path = work / f"line{i:02d}.mp3"
         try:
-            dur = tts.synthesize(line.text, path, line.voice or plan.voice, plan.rate)
+            dur = tts.synthesize(line.text, path, line.voice or plan.voice, line.rate or plan.rate,
+                                 line.pitch or plan.pitch)
         except RuntimeError:
             if not line.voice:
                 raise
             logger.warning("%d번째 줄 목소리 %s 실패, 기본 목소리로", i, line.voice)
-            dur = tts.synthesize(line.text, path, plan.voice, plan.rate)
+            dur = tts.synthesize(line.text, path, plan.voice, line.rate or plan.rate, line.pitch or plan.pitch)
         if not tts.is_mock():
             path, dur = tighten_voice(path)
         durations.append(dur)
