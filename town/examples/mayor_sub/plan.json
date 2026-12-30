@@ -1,6 +1,6 @@
 {
   "title": "이장님이 버찌인 마을 (자막)",
-  "voice": "ko-KR-SunHiNeural",
+  "voice": "ko-KR-InJoonNeural",
   "seed": 23,
   "energy": 0.5,
   "characters": {
@@ -502,5 +502,6 @@
     }
   ],
   "captions": true,
-  "caption_style": "phrase"
+  "caption_style": "phrase",
+  "rate": "+20%"
 }
