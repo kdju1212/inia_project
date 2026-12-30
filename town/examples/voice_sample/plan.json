@@ -1,5 +1,5 @@
 {
-  "title": "인준 기본 목소리 +10% 샘플",
+  "title": "인준 기본 목소리 +20% 샘플",
   "voice": "ko-KR-InJoonNeural",
   "captions": true,
   "caption_style": "phrase",
@@ -28,7 +28,7 @@
       "shot": "close",
       "focus": "boy",
       "voice": "ko-KR-InJoonNeural",
-      "rate": "+10%",
+      "rate": "+20%",
       "pitch": "+0Hz",
       "actors": {
         "boy": {
