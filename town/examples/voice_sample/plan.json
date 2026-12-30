@@ -1,5 +1,5 @@
 {
-  "title": "차분한 남자 목소리 샘플",
+  "title": "인준 기본 목소리 샘플",
   "voice": "ko-KR-InJoonNeural",
   "captions": true,
   "caption_style": "phrase",
@@ -24,52 +24,12 @@
   },
   "lines": [
     {
-      "text": "1번. 이 마을에선 잠들면 그림자가 대신 일해. 그걸 본 건, 깨어 있던 나 하나뿐이었어.",
-      "shot": "close",
-      "focus": "boy",
-      "voice": "ko-KR-InJoonNeural",
-      "rate": "+10%",
-      "pitch": "-6Hz",
-      "actors": {
-        "boy": {
-          "look": "front",
-          "face": "neutral"
-        }
-      },
-      "caption": [
-        "1번 목소리",
-        "이 마을에선",
-        "잠들면 그림자가 대신 일해",
-        "깨어 있던 나 하나뿐이었어"
-      ]
-    },
-    {
-      "text": "2번. 이 마을에선 잠들면 그림자가 대신 일해. 그걸 본 건, 깨어 있던 나 하나뿐이었어.",
+      "text": "이 마을에선 잠들면 그림자가 대신 일해. 그걸 본 건, 깨어 있던 나 하나뿐이었어.",
       "shot": "close",
       "focus": "boy",
       "voice": "ko-KR-InJoonNeural",
       "rate": "+0%",
-      "pitch": "-12Hz",
-      "actors": {
-        "boy": {
-          "look": "front",
-          "face": "sad"
-        }
-      },
-      "caption": [
-        "2번 목소리",
-        "이 마을에선",
-        "잠들면 그림자가 대신 일해",
-        "깨어 있던 나 하나뿐이었어"
-      ]
-    },
-    {
-      "text": "3번. 이 마을에선 잠들면 그림자가 대신 일해. 그걸 본 건, 깨어 있던 나 하나뿐이었어.",
-      "shot": "close",
-      "focus": "boy",
-      "voice": "ko-KR-HyunsuMultilingualNeural",
-      "rate": "+10%",
-      "pitch": "-4Hz",
+      "pitch": "+0Hz",
       "actors": {
         "boy": {
           "look": "front",
@@ -77,47 +37,6 @@
         }
       },
       "caption": [
-        "3번 목소리",
-        "이 마을에선",
-        "잠들면 그림자가 대신 일해",
-        "깨어 있던 나 하나뿐이었어"
-      ]
-    },
-    {
-      "text": "4번. 이 마을에선 잠들면 그림자가 대신 일해. 그걸 본 건, 깨어 있던 나 하나뿐이었어.",
-      "shot": "close",
-      "focus": "boy",
-      "voice": "ko-KR-HyunsuMultilingualNeural",
-      "rate": "+0%",
-      "pitch": "-10Hz",
-      "actors": {
-        "boy": {
-          "look": "front",
-          "face": "sad"
-        }
-      },
-      "caption": [
-        "4번 목소리",
-        "이 마을에선",
-        "잠들면 그림자가 대신 일해",
-        "깨어 있던 나 하나뿐이었어"
-      ]
-    },
-    {
-      "text": "5번. 이 마을에선 잠들면 그림자가 대신 일해. 그걸 본 건, 깨어 있던 나 하나뿐이었어.",
-      "shot": "close",
-      "focus": "boy",
-      "voice": "en-US-AndrewMultilingualNeural",
-      "rate": "+5%",
-      "pitch": "-4Hz",
-      "actors": {
-        "boy": {
-          "look": "front",
-          "face": "neutral"
-        }
-      },
-      "caption": [
-        "5번 목소리",
         "이 마을에선",
         "잠들면 그림자가 대신 일해",
         "깨어 있던 나 하나뿐이었어"
