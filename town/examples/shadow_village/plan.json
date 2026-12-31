@@ -4,8 +4,7 @@
   "captions": true,
   "caption_style": "phrase",
   "time": "night",
-  "bgm": "happy_vibes",
-  "bgm_volume": 0.12,
+  "bgm": "happy_clappy",
   "characters": {
     "boy": {
       "look": {
