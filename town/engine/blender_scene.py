@@ -1629,8 +1629,10 @@ def facing(ch: "Character", action: dict, targets: dict[str, tuple[float, float]
 
 
 def pose(ch: "Character", action: dict, t: float, dur: float, frame: int, fps: int,
-         targets: dict[str, tuple[float, float]]) -> None:
-    """한 프레임의 자세. t = 이 줄 안의 시간(초). 상태(x, y, z, 방향, 넘어짐)는 줄이 끝나면 확정된다."""
+         targets: dict[str, tuple[float, float]], rest: float = 0.0) -> None:
+    """한 프레임의 자세. t = 이 줄 안의 시간(초). 상태(x, y, z, 방향, 넘어짐)는 줄이 끝나면 확정된다.
+    rest = 대사가 끝난 뒤 다음 줄까지 지난 시간(초). 그동안은 마지막 자세를 지키면서 숨쉬고 살짝 흔들려서
+    화면이 멈춘 것처럼 보이지 않게 하고, 입은 다문다."""
     kind = action.get("do", "idle")
     sec = frame / fps
     p = t / max(dur, 0.01)
@@ -1831,6 +1833,16 @@ def pose(ch: "Character", action: dict, t: float, dur: float, frame: int, fps: i
         if not (arm_l_side or arm_r_side):
             arm_l_side, arm_r_side = -1.2, 1.2
         z = z + 0.18 * math.sin(sec * 2)
+
+    if rest > 0 and kind != "idle":
+        # 줄 사이 쉼: 마지막 자세 + 숨쉬기, 체중 옮기기, 고개 살짝
+        k = min(1.0, rest / 0.25)
+        talk = 0.0
+        if not ch.down:
+            z += k * 0.022 * math.sin(sec * 2 * math.pi * 0.9 + w)
+            sway += k * 0.04 * math.sin(sec * 2 * math.pi * 0.35 + w)
+            head_turn += k * 0.08 * math.sin(sec * 1.3 + w)
+            head_tilt += k * 0.04 * math.sin(sec * 1.7 + w * 2)
 
     # --- 움직임 크기 (plan의 energy, 1 = 원래 크기) ---
     e = ENERGY
@@ -2048,7 +2060,7 @@ def main(job_path: Path) -> None:
                 break
             t = f / fps - start
             for name, ch in chars.items():
-                pose(ch, acts.get(name, {"do": "idle"}), min(t, dur), dur, f, fps, targets)
+                pose(ch, acts.get(name, {"do": "idle"}), min(t, dur), dur, f, fps, targets, max(0.0, t - dur))
             focus_name = line.get("focus")
             if focus_name and focus_name in chars:
                 fc = chars[focus_name]
